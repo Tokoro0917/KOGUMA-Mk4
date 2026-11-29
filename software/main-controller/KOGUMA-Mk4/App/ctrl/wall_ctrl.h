@@ -88,6 +88,13 @@ sensor_scale_t wall_ctrl_get_sensor_scale(void);
 #define WALL_HOME_CENTER_LEFT  1460
 #define WALL_HOME_CENTER_RIGHT 815
 
+/* 壁があるかを決めるしきい値(倍率をかけたあとのセンサの値。wall_ctrl.c が使う)。
+ * 壁までの距離の表(ctrl/wall_dist.c)を測り直したら、test/sim_maze.c が出す「しきい値の案」を見て決め直す */
+#define FRONT_LEFT_WALL_THRESHOLD  300   /* 左前：これより大きければ前に壁（仮。ToraNeko の値） */
+#define FRONT_RIGHT_WALL_THRESHOLD 700   /* 右前：同じく（2026-11-10 に 900 → 700。横の壁がないところから行き止まりに入ると、入口で右前が 900 を下回って前の壁を見落とし、ぶつかっていた） */
+#define LEFT_WALL_THRESHOLD        500   /* 左：これより大きければ左に壁 */
+#define RIGHT_WALL_THRESHOLD       400   /* 右：これより大きければ右に壁 */
+
 /* 横の壁に沿って走る補正の目標（区画の中心にいるときの、左右のセンサの値。2026-11-10 に倍率合わせと分けた）。
  * 会場で、区画の中心に置いて測った「そのままの値（倍率で割る前）」を入れる（モード7 No.3。sys/venue.c が Flash から読んで入れる）。
  * is_set が false のあいだは、家の迷路の値（WALL_HOME_CENTER_LEFT・RIGHT）を使う */
