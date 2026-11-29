@@ -47,6 +47,7 @@
  *   ./sim_maze --sensor-scale 0.8                           ← 壁センサの値を 0.8 倍にする(表と本当のセンサが合っていないとき)
  *   ./sim_maze --home-reference                             ← 横の壁の補正の目標を、会場で合わせない(家の値のまま)にする
  *   ./sim_maze --gyro-scale 1.01 --gyro-bias-dps 0.14       ← ジャイロの倍率のずれ・かたよりを入れる(初めは どちらもなし)
+ *   ./sim_maze --no-heading-reset                           ← 両側の壁で基準の向きをリセットしない(set ctrl.heading_reset 0 と同じ)
  *   ./sim_maze --trace                                      ← 探索の区画ごとの判断を全部出す
  *   ./sim_maze --motions                                    ← 最短走行の動き(直進・ターン)と、そのときの本当の位置を出す
  *   ./sim_maze --explore 7                                  ← 探索をモード0 の No.7(吸引探索)で走らせる(初めは No.1 往復)
@@ -1275,6 +1276,8 @@ int main(int argc, char *argv[])
       i++;
     } else if (strcmp(argv[i], "--home-reference") == 0) {
       s_match_reference = false;
+    } else if (strcmp(argv[i], "--no-heading-reset") == 0) {
+      run_set_heading_auto_reset(false);  /* ctrl/run.c に残るので、このあとの探索・最短走行のどれにも効く */
     } else if (strcmp(argv[i], "--sensor-scale") == 0 && i + 1 < argc) {
       s_sensor_scale = atof(argv[i + 1]);
       i++;
