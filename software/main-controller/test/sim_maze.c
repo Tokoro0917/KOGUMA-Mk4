@@ -46,6 +46,9 @@
  *   ./sim_maze --no-noise                                   ← センサのゆれをなくす
  *   ./sim_maze --sensor-scale 0.8                           ← 壁センサの値を 0.8 倍にする(表と本当のセンサが合っていないとき)
  *   ./sim_maze --trace                                      ← 探索の区画ごとの判断を全部出す
+ *   ./sim_maze --motions                                    ← 最短走行の動き(直進・ターン)と、そのときの本当の位置を出す
+ *   ./sim_maze --explore 7                                  ← 探索をモード0 の No.7(吸引探索)で走らせる(初めは No.1 往復)
+ *   python3 ../tools/sim_maze_sweep.py                      ← 迷路をたくさん作り、探索の No.1〜8・最短走行の No.1〜12 を全部走らせる
  */
 #include <math.h>
 #include <stdbool.h>
@@ -67,6 +70,8 @@
 #include "maze/maze_map.h"
 #include "sys/explore.h"
 #include "sys/shortest.h"
+#include "sys/goal.h"
+#include "drv/fan.h"
 
 #define PI_VALUE 3.14159265f
 #define DEG_TO_RAD (PI_VALUE / 180.0f)
@@ -92,8 +97,10 @@
 static bool s_noise = true;               /* センサのゆれを入れるか */
 static float s_inductance_h = 0.0001f;    /* インダクタンス [H](test/sim_control.c と同じ仮の値) */
 static float s_friction_n = 0.04f;        /* 転がりの摩擦の力 [N](test/sim_control.c と同じ) */
+static int s_explore_number = 1;          /* 探索のモード0 の No.(1〜8。--explore) */
 static float s_sensor_scale = 1.0f;       /* 壁センサの値にかける倍率(表と本当のセンサが合っていないとき。--sensor-scale) */
-static bool s_trace = false;              /* 探索の判断を全部出すか(--trace) */
+static bool s_trace = false;
+static bool s_print_motions = false;      /* 最短走行の動き(直進・ターン)を 1 つずつ出すか(--motions) */              /* 探索の判断を全部出すか(--trace) */
 static const char *s_csv_prefix = NULL;   /* 走った跡を書くファイルの名前の始め(NULL なら書かない) */
 static FILE *s_csv = NULL;
 
@@ -719,6 +726,60 @@ void log_record_explore(int x, int y, int dir, bool wall_front, bool wall_left, 
 void flash_save_maze(void) {}
 
 /* ---------------------------------------------------------------------------
+ * 最短走行の動きを 1 つずつ出す(--motions)。
+ * リンカの --wrap(Makefile)で、sys/shortest.c から ctrl/run.c の関数を呼ぶところに割り込み、
+ * 名前と、そのときの本当の位置を出してから、本当の関数(__real_…)を呼ぶ。ファームウェアは変えない
+ * ------------------------------------------------------------------------- */
+
+void __real_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s);
+void __real_run_fast_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2,
+                              float start_in_cell_mm);
+void __real_run_fast_diag_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2);
+
+/* ターンの名前 */
+static const char *fast_turn_name(run_fast_turn_t turn)
+{
+  const char *names[7] = {"大回り90", "大回り180", "斜め入り45", "斜め入り135", "斜め出45", "斜め出135", "V90"};
+  if ((int)turn >= 0 && (int)turn < 7) {
+    return names[turn];
+  }
+  return "?";
+}
+
+void __wrap_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s)
+{
+  if (s_print_motions) {
+    const char *side = "右";
+    if (is_left) {
+      side = "左";
+    }
+    /* ジャイロの角度は、スタートの向き(北 = 90°)からの角度なので、90° を足すと本当の向きとくらべられる */
+    printf("    %7.3f 秒 (%7.1f, %7.1f) 向き %6.1f°(ジャイロ %6.1f°): %s%s %.0fmm/s\n", s_time_s, s_plant.x_mm,
+           s_plant.y_mm, s_plant.heading_rad / DEG_TO_RAD, s_gyro_angle_deg + 90.0, side, fast_turn_name(turn), speed_mm_s);
+  }
+  __real_run_fast_turn(turn, is_left, speed_mm_s);
+}
+
+void __wrap_run_fast_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2,
+                              float start_in_cell_mm)
+{
+  if (s_print_motions) {
+    printf("    %7.3f 秒 (%7.1f, %7.1f) 向き %6.1f°: 直進 %.1fmm(終わり %.0fmm/s)\n", s_time_s, s_plant.x_mm, s_plant.y_mm,
+           s_plant.heading_rad / DEG_TO_RAD, distance_mm, end_speed_mm_s);
+  }
+  __real_run_fast_straight(distance_mm, max_speed_mm_s, end_speed_mm_s, accel_mm_s2, start_in_cell_mm);
+}
+
+void __wrap_run_fast_diag_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2)
+{
+  if (s_print_motions) {
+    printf("    %7.3f 秒 (%7.1f, %7.1f) 向き %6.1f°: 斜めの直進 %.1fmm(終わり %.0fmm/s)\n", s_time_s, s_plant.x_mm,
+           s_plant.y_mm, s_plant.heading_rad / DEG_TO_RAD, distance_mm, end_speed_mm_s);
+  }
+  __real_run_fast_diag_straight(distance_mm, max_speed_mm_s, end_speed_mm_s, accel_mm_s2);
+}
+
+/* ---------------------------------------------------------------------------
  * 時間を進める(先頭のコメントの「時間の進め方」)
  * ------------------------------------------------------------------------- */
 
@@ -830,6 +891,7 @@ void imu_remeasure_offset(void)
 /* 機体をスタートに置く(お尻を南の壁に付けて北向き。タイヤの軸はスタートの区画のまん中から START_OFFSET_MM 後ろ) */
 static void place_at_start(void)
 {
+  s_random_state = 12345;  /* 乱数を初めからにする(走らせる順で結果が変わらないように) */
   memset(&s_plant, 0, sizeof(s_plant));
   s_plant.x_mm = HALF_CELL_MM;
   s_plant.y_mm = HALF_CELL_MM - START_OFFSET_MM;
@@ -961,6 +1023,45 @@ static void print_edge_correction(void)
 
 static int s_fail_count = 0;
 
+/* 探索の No. から、探索の走り方を決める(sys/mode.c の run_explore() と同じ対応) */
+static explore_type_t explore_type_of(int number)
+{
+  if (number == 2) {
+    return EXPLORE_ONE_WAY;
+  }
+  if (number == 3) {
+    return EXPLORE_UNKNOWN_WALLS;
+  }
+  if (number == 4 || number == 8) {
+    return EXPLORE_UNKNOWN_WALLS_KNOWN;
+  }
+  if (number == 5) {
+    return EXPLORE_FULL;
+  }
+  if (number == 6) {
+    return EXPLORE_FULL_KNOWN;
+  }
+  return EXPLORE_ROUND_TRIP;  /* No.1・7 */
+}
+
+/* 探索をする(sys/mode.c の run_explore() と同じく、No.7・8 は吸いながら速く走る) */
+static explore_result_t run_explore(int number)
+{
+  bool suction = number == 7 || number == 8;
+  if (suction) {
+    suction_ramp_up_to(SUCTION_SEARCH_VOLTAGE_V);
+    run_set_search_speed(SUCTION_SEARCH_SPEED_MM_S, SUCTION_SEARCH_ACCEL_MM_S2);
+  }
+  /* ゴールの大きさは、実機と同じ GOAL_WIDTH × GOAL_HEIGHT(2×2。sys/goal.h)。迷路のファイルの G の大きさは使わない
+   * (実機の探索・最短走行は、どちらも 2×2 で走る。sys/mode.c) */
+  explore_result_t result = explore_run(explore_type_of(number), s_goal_x, s_goal_y, GOAL_WIDTH, GOAL_HEIGHT);
+  if (suction) {
+    fan_stop();
+    run_set_search_speed(SEARCH_SPEED_MM_S, SEARCH_ACCEL_MM_S2);
+  }
+  return result;
+}
+
 /* 1 つの迷路で、探索(往復)と最短走行を走らせる。fast_numbers[0..fast_count) は最短走行の No. */
 static void run_maze(const char *path, const int fast_numbers[], int fast_count)
 {
@@ -977,18 +1078,18 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
     s_max_without_wall[i] = 0;
   }
 
-  /* 1. 探索(往復。モード0 No.1) */
+  /* 1. 探索(モード0 の --explore の No.。初めは No.1 往復) */
   place_at_start();
   open_csv("explore");
-  explore_result_t result = explore_run(EXPLORE_ROUND_TRIP, s_goal_x, s_goal_y, s_goal_width, s_goal_height);
+  explore_result_t result = run_explore(s_explore_number);
   close_csv();
-  const char *result_text = "スタートに戻った";
+  const char *result_text = "最後まで走った";
   if (result == EXPLORE_RESULT_FAILSAFE) {
     result_text = "フェイルセーフ";
   } else if (result == EXPLORE_RESULT_NO_ROUTE) {
     result_text = "道がない";
   }
-  printf("  探索: %s %s、%.1f 秒、調べた区画 %d、読み違えた壁 %d、横の余裕 %.1f mm\n", result_text, failure_text(), s_time_s,
+  printf("  探索 No.%d: %s %s、%.1f 秒、調べた区画 %d、読み違えた壁 %d、横の余裕 %.1f mm\n", s_explore_number, result_text, failure_text(), s_time_s,
          visited_count(), wrong_wall_count(), s_min_clearance_mm);
   if (s_crashed) {
     printf("    ぶつかった所 (%.0f, %.0f) mm = 区画 (%d, %d)\n", s_crash_x_mm, s_crash_y_mm,
@@ -1022,7 +1123,7 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
     }
     int end_x = (int)floorf(s_plant.x_mm / CELL_MM);
     int end_y = (int)floorf(s_plant.y_mm / CELL_MM);
-    bool in_goal = end_x >= s_goal_x && end_x < s_goal_x + s_goal_width && end_y >= s_goal_y && end_y < s_goal_y + s_goal_height;
+    bool in_goal = end_x >= s_goal_x && end_x < s_goal_x + GOAL_WIDTH && end_y >= s_goal_y && end_y < s_goal_y + GOAL_HEIGHT;
     const char *goal_text = "";
     if (!in_goal) {
       good = false;
@@ -1069,6 +1170,11 @@ int main(int argc, char *argv[])
       s_noise = false;
     } else if (strcmp(argv[i], "--trace") == 0) {
       s_trace = true;
+    } else if (strcmp(argv[i], "--motions") == 0) {
+      s_print_motions = true;
+    } else if (strcmp(argv[i], "--explore") == 0 && i + 1 < argc) {
+      s_explore_number = atoi(argv[i + 1]);
+      i++;
     } else if (strcmp(argv[i], "--sensor-scale") == 0 && i + 1 < argc) {
       s_sensor_scale = atof(argv[i + 1]);
       i++;

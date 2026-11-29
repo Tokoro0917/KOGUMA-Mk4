@@ -121,7 +121,8 @@ sim_control: sim_control.c $(APP_DIR)/ctrl/control.c $(APP_DIR)/ctrl/current_ctr
 	$(CC) $(CFLAGS) -o $@ sim_control.c $(APP_DIR)/ctrl/control.c $(APP_DIR)/ctrl/current_ctrl.c $(APP_DIR)/ctrl/trajectory.c $(APP_DIR)/ctrl/odometry.c -lm
 
 sim_maze: sim_maze.c $(SIM_MAZE_SOURCES) $(APP_HEADERS)
-	$(CC) $(CFLAGS) -o $@ sim_maze.c $(SIM_MAZE_SOURCES) -lm
+	$(CC) $(CFLAGS) -o $@ sim_maze.c $(SIM_MAZE_SOURCES) -lm \
+		-Wl,--wrap=run_fast_turn -Wl,--wrap=run_fast_straight -Wl,--wrap=run_fast_diag_straight
 
 clean:
 	rm -f sim_control sim_maze test_maze test_mode test_output test_flash test_trajectory test_wall_dist test_turn test_control test_wall_ctrl test_current test_cmd

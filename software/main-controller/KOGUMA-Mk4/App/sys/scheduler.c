@@ -18,7 +18,7 @@
  *
  * ■ 処理時間の記録(ToraNeko と同じ)
  * 毎回、TIM5(µs)で「始まった時刻」と「終わった時刻」を読み、かかった時間と、前の回からの間隔を記録する。
- * app.c が 1 秒ごとに scheduler_take_stats() で取り出して、シリアルに出す。
+ * コマンドの stats(sys/cmd.c)が scheduler_take_stats() で取り出して、シリアルに出す(前に取り出してからの分。BRINGUP.md の 6 章)。
  *
  * ■ 割り込みの中で気をつけること(ToraNeko と同じ)
  * - 割り込みの中では printf や待ち(timebase_wait_ms)を使わない。SysTick(ms を数える割り込み)は
@@ -212,7 +212,7 @@ void scheduler_emergency_stop(void)
   fan_stop();
 }
 
-/* 前に取り出してからの記録を stats に入れて、記録を 0 から取り直す。メインの処理(app.c)から呼ぶ */
+/* 前に取り出してからの記録を stats に入れて、記録を 0 から取り直す。メインの処理(sys/cmd.c の stats)から呼ぶ */
 void scheduler_take_stats(scheduler_stats_t *stats)
 {
   /* 写しているあいだに割り込みが入ると、半分だけ新しい記録になるので、割り込みを少しのあいだ止める。

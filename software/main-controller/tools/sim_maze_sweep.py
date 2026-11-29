@@ -1,0 +1,120 @@
+"""sim_maze_sweep.py — 迷路をたくさん作り、迷路を通しで走るシミュレーション(test/sim_maze.c)を全部の組み合わせで走らせる(2026-11-29)
+
+使い方(software/main-controller で。先に test/ で make sim_maze):
+    python3 tools/sim_maze_sweep.py                       ← 迷路 10 個 × 探索 No.1・2・4・7 × 最短走行 No.1〜12
+    python3 tools/sim_maze_sweep.py --mazes 20 --explore 1,2,3,4,5,6,7,8
+    python3 tools/sim_maze_sweep.py --keep /tmp/mazes     ← 作った迷路のファイルを残す(失敗した迷路を ./sim_maze で見直すため)
+
+迷路は test/mazes/gen_maze.py の作り方(穴掘り + ループ)で、乱数の種とゴールの位置を変えて作る。
+走りきれなかったもの(ぶつかった・フェイルセーフ・道がない・ゴールの外で止まった)を最後にまとめて出す。
+1 つでもあれば、終わりのコードを 1 にする。
+"""
+import argparse
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEST = os.path.join(HERE, '..', 'test')
+SIM = os.path.join(TEST, 'sim_maze')
+
+# ゴールの位置(左下 x, y, 幅, 高さ)。迷路ごとに順に使う
+GOALS = [(7, 7, 2, 2), (7, 7, 2, 2), (3, 10, 3, 3), (10, 4, 2, 2), (12, 12, 3, 3)]
+
+
+def load_gen_maze():
+    """test/mazes/gen_maze.py を読み込む(同じ作り方で迷路を作るため)"""
+    path = os.path.join(TEST, 'mazes', 'gen_maze.py')
+    spec = importlib.util.spec_from_file_location('gen_maze', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def make_mazes(count, folder):
+    """迷路を count 個作って folder に書き、ファイルの名前の並びを返す"""
+    gen = load_gen_maze()
+    paths = []
+    for i in range(count):
+        seed = 100 + i
+        goal_x, goal_y, goal_w, goal_h = GOALS[i % len(GOALS)]
+        loop_ratio = 0.05 + 0.05 * (i % 3)
+        north, east, in_goal = gen.make_maze(seed, goal_x, goal_y, goal_w, goal_h, loop_ratio)
+        path = os.path.join(folder, f'sweep_{seed}_g{goal_x}_{goal_y}.txt')
+        with open(path, 'w') as f:
+            f.write(gen.to_text(north, east, in_goal))
+        paths.append(path)
+    return paths
+
+
+def run_one(maze, explore, fast):
+    """1 つの迷路・探索の No. で sim_maze を走らせ、(出力, 走りきれなかった行の並び) を返す"""
+    command = [SIM, maze, '--explore', str(explore), '--fast', fast]
+    result = subprocess.run(command, capture_output=True, text=True, cwd=TEST)
+    bad = []
+    for line in result.stdout.splitlines():
+        failed = ('フェイルセーフ' in line or '道がない' in line or 'ゴールの外' in line or 'ぶつかった' in line)
+        if failed and ('探索' in line or '最短' in line):
+            bad.append(line.strip())
+    return result.stdout, bad
+
+
+def smallest_clearance(output):
+    """出力の「横の余裕 … mm」のいちばん小さい値"""
+    values = [float(v) for v in re.findall(r'横の余裕 (-?[0-9.]+) mm', output)]
+    if not values:
+        return None
+    return min(values)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='迷路をたくさん作り、sim_maze を全部の組み合わせで走らせる')
+    parser.add_argument('--mazes', type=int, default=10, help='作る迷路の数')
+    parser.add_argument('--explore', default='1,2,4,7', help='探索の No.(カンマで区切る)')
+    parser.add_argument('--fast', default='1,2,3,4,5,6,7,8,9,10,11,12', help='最短走行の No.')
+    parser.add_argument('--keep', help='作った迷路を残すフォルダ(省くと一時フォルダに作って消す)')
+    args = parser.parse_args()
+    if not os.path.exists(SIM):
+        sys.exit('先に test/ で make sim_maze')
+
+    folder = args.keep
+    temporary = None
+    if folder is None:
+        temporary = tempfile.TemporaryDirectory()
+        folder = temporary.name
+    os.makedirs(folder, exist_ok=True)
+    mazes = make_mazes(args.mazes, folder)
+
+    failures = []
+    print(f'{"迷路":<28} {"探索":>4}  結果      横の余裕のいちばん小さい値')
+    for maze in mazes:
+        for explore in args.explore.split(','):
+            output, bad = run_one(maze, explore, args.fast)
+            clearance = smallest_clearance(output)
+            mark = 'OK'
+            if bad:
+                mark = f'失敗 {len(bad)}'
+            clearance_text = '—'
+            if clearance is not None:
+                clearance_text = f'{clearance:.1f} mm'
+            print(f'{os.path.basename(maze):<28} No.{explore:<2}  {mark:<8}  {clearance_text}')
+            for line in bad:
+                failures.append(f'{os.path.basename(maze)} 探索 No.{explore}: {line}')
+
+    print()
+    if failures:
+        print(f'走りきれなかったもの {len(failures)} 件:')
+        for line in failures:
+            print('  ' + line)
+        if args.keep is None:
+            print('(迷路を残して見直すには --keep フォルダ を付ける)')
+        return 1
+    print('すべて走りきれた')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
