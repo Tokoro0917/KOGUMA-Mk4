@@ -28,14 +28,14 @@ PRO = os.path.join(HERE, NAME + ".kicad_pro")
 FOOTPRINTS = "/usr/share/kicad/footprints"
 
 # 基板の大きさ(mm)。左上の角を (ORIGIN_X, ORIGIN_Y) に置く
-BOARD_W = 64.0
+BOARD_W = 74.0
 BOARD_H = 44.0
 ORIGIN_X = 100.0
 ORIGIN_Y = 100.0
 
 # セルの列: DC-DC の 1 番ピンの x と、ピンの並び(横一列)の y
 CELL_X0 = 22.0
-CELL_Y = {1: 8.0, 2: 21.0, 3: 34.0}
+CELL_Y = {1: 7.0, 2: 20.0, 3: 33.0}
 
 
 def placements():
@@ -53,47 +53,52 @@ def placements():
     spots["R3"] = (17.5, 33.5, 0)
     spots["R4"] = (9.0, 33.5, 0)
     spots["D2"] = (9.0, 36.5, 180)
-    # セルごとの列。DC-DC はピンが横一列(左から 1 −Vin、2 +Vin、3 −Vout、4 +Vout)、本体はピンの上側
+    # セルごとの列。DC-DC(B0505S-2WR3)はピンが横一列で、左から 1 +Vin、2 −Vin、4 −Vout、6 +Vout
+    # (1 番から 0、2.54、7.62、12.7mm)。本体(19.5 × 7mm)はピンの下側
     for k in [1, 2, 3]:
         x0 = CELL_X0
         y = CELL_Y[k]
         spots[f"PS{k}"] = (x0, y, 90)
-        spots[f"C{k}1"] = (x0 + 1.27, y + 4.0, 180)
-        spots[f"C{k}2"] = (x0 + 6.35, y + 4.0, 180)
-        spots[f"R{k}1"] = (x0 + 14.0, y - 0.5, 180)
-        spots[f"U{k}"] = (x0 + 22.0, y + 0.3, 180)
-        spots[f"R{k}2"] = (x0 + 19.0, y + 4.2, 0)
-        spots[f"R{k}3"] = (x0 + 22.5, y + 4.2, 0)
-        spots[f"C{k}3"] = (x0 + 25.5, y - 2.3, 0)
-        spots[f"R{k}4"] = (x0 + 29.0, y - 2.3, 0)
-        spots[f"D{k}1"] = (x0 + 29.0, y + 1.8, 180)
+        spots[f"C{k}1"] = (x0 + 1.27, y - 3.2, 0)
+        spots[f"C{k}2"] = (x0 + 10.16, y - 3.2, 180)
+        spots[f"R{k}1"] = (x0 + 22.0, y - 0.6, 0)
+        spots[f"R{k}5"] = (x0 + 22.0, y + 3.4, 0)
+        spots[f"U{k}"] = (x0 + 30.0, y + 0.3, 180)
+        spots[f"R{k}2"] = (x0 + 28.0, y + 4.2, 0)
+        spots[f"R{k}3"] = (x0 + 31.5, y + 4.2, 0)
+        spots[f"C{k}3"] = (x0 + 33.5, y - 2.3, 0)
+        spots[f"R{k}4"] = (x0 + 37.0, y - 2.3, 0)
+        spots[f"D{k}1"] = (x0 + 37.0, y + 1.8, 180)
     # 電池のバランス端子(右の縁)。1 番(BAL0、−)が上
-    spots["J2"] = (60.0, 18.25, 270)
+    spots["J2"] = (70.0, 16.75, 270)
     # 取り付けの穴(M3)
     spots["H1"] = (4.0, 4.0, 0)
-    spots["H2"] = (60.0, 4.0, 0)
+    spots["H2"] = (70.0, 4.0, 0)
     spots["H3"] = (4.0, 40.0, 0)
-    spots["H4"] = (60.0, 40.0, 0)
+    spots["H4"] = (70.0, 40.0, 0)
     return spots
 
 
 # シルクの文字(基板の上に書く。KiCad の線の字は日本語が出ないので英語で書く)
 SILK_TEXTS = [
-    ("KOGUMA-Mk4 3S CHARGER", 32.0, 42.3, 1.0),
+    ("KOGUMA-Mk4 3S CHARGER", 37.0, 42.3, 1.0),
     ("USB-C 5V", 4.5, 13.0, 0.8),
     ("PWR", 12.0, 36.5, 0.8),
-    ("CELL1", 47.0, 3.0, 0.8),
-    ("CELL2", 47.0, 16.0, 0.8),
-    ("CELL3", 47.0, 29.0, 0.8),
-    ("1:-", 60.0, 13.6, 0.8),
-    ("4:+", 60.0, 30.6, 0.8),
+    ("CELL1", 63.0, 8.8, 0.8),
+    ("CELL2", 63.0, 21.8, 0.8),
+    ("CELL3", 63.0, 34.8, 0.8),
+    ("1:-", 69.5, 12.5, 0.8),
+    ("4:+", 69.5, 28.6, 0.8),
 ]
 
 
 # 部品の番号(シルク)の位置を変えるもの: {部品: (x, y)}
 REFERENCE_SPOTS = {}
 for _k in [1, 2, 3]:
-    REFERENCE_SPOTS[f"U{_k}"] = (CELL_X0 + 19.6, CELL_Y[_k] - 2.0)
+    REFERENCE_SPOTS[f"U{_k}"] = (CELL_X0 + 27.6, CELL_Y[_k] - 2.0)
+    REFERENCE_SPOTS[f"R{_k}5"] = (CELL_X0 + 22.0, CELL_Y[_k] + 6.1)
+    REFERENCE_SPOTS[f"C{_k}1"] = (CELL_X0 + 1.27, CELL_Y[_k] - 4.7)
+    REFERENCE_SPOTS[f"C{_k}2"] = (CELL_X0 + 10.16, CELL_Y[_k] - 4.7)
 
 
 def mm(value):

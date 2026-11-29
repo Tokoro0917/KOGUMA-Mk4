@@ -36,10 +36,9 @@
 | ファイル | 部品 |
 |---|---|
 | `BQ21040_TI_SLUSCE2D.pdf` | TI BQ21040(1 セルのリニア充電 IC、U1〜U3。SLUSCE2D)。ピンは 6 章、満充電の電圧 4.16〜4.23V・OVP 6.5〜6.8V・KISET 490〜590 は 7.5 章、TS を使わないときは 10kΩ で GND へ(6 章のピンの表) |
-| `B0505S-1WR3_YLPTEC.pdf` | YLPTEC B0505S-1WR3(絶縁の DC-DC、PS1〜PS3、LCSC C2992394。中国語)。ピンは 4 ページ(1 −Vin、2 +Vin、3 −Vout、4 +Vout)、負荷は 10% 以上・抵抗の定格は 5 倍以上(4 ページの 3.)、入出力のコンデンサは表 1 |
-| `B0505S-1WR3_MORNSUN.pdf` | MORNSUN B_S-1WR3(同じ品番の元のメーカー。英語)。入力 1% あたり出力 1.2%(Line Regulation)、負荷 10〜100% で 15% 以下 |
+| `B0505S-2WR3_YLPTEC.pdf` | YLPTEC B0505S-2WR3(絶縁の DC-DC 2W、PS1〜PS3、LCSC C5369473。中国語)。ピンは 5 ページ(1 +Vin、2 −Vin、4 −Vout、6 +Vout。本体 19.5 × 7.0 × 10mm)、誤差の図・入出力のコンデンサの表 1・負荷は 10% 以上で抵抗の定格は 5 倍以上(4 ページの 3.)、入力 1% あたり出力 1.2%(3 ページ)。2026-11-29 に 1W 品(B0505S-1WR3)から替えた |
 | `AO3401A_AOS.pdf` | AOS AO3401A(ゆっくり ON にする P-MOSFET、Q1)。VGS(th) −0.5〜−1.3V、VGS ±12V |
-| `1206L110THYR_Littelfuse.pdf` | Littelfuse 1206L110THYR(ポリスイッチ、F1)。保持 1.1A(20°C)・遮断 2.2A・8V、温度ごとの保持電流の表 |
+| `1206L_Littelfuse.pdf` | Littelfuse 1206L シリーズ(ポリスイッチ、F1 の 1206L150THWR)。1206L150TH は保持 1.5A(20°C、50°C で 1.23A)・遮断 3.0A・8V・抵抗 0.12Ω 以下。温度ごとの保持電流の表 |
 | `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1) |
 | `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2 の B4B-XH-A)。3A、2.5mm |
 
