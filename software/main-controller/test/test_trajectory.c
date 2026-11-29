@@ -396,6 +396,60 @@ static void test_short_decel(void)
   check(fabsf(trajectory_get_distance_mm() - 60.0f) < 0.001f && trajectory_get_speed_mm_s() == 0.0f, "60mm 進んで止まる");
 }
 
+/* 12. 減速を始めたあとに、壁切れで距離を縮めたとき(2026-11-29):
+ *     止まりきれるかを見直して、速さを 1 回で大きく下げない(前は減速の始めに 1 回だけ見ていたので、見直さなかった) */
+static void test_add_distance_while_braking(void)
+{
+  printf("[12] 減速中に距離を縮める\n");
+  trajectory_reset();
+  trajectory_start_straight(500.0f, 1000.0f, 0.0f, 6000.0f);
+  /* 減速を始めるまで進める(速さが下がり始めたら減速中) */
+  float last_speed = 0.0f;
+  int steps = 0;
+  while (steps < MAX_STEPS) {
+    trajectory_update();
+    steps = steps + 1;
+    if (trajectory_get_speed_mm_s() < last_speed) {
+      break;
+    }
+    last_speed = trajectory_get_speed_mm_s();
+  }
+  check(trajectory_get_speed_mm_s() > 500.0f, "(確かめ)速いうちに減速を始めた");
+  trajectory_add_distance(-10.0f);   /* 壁切れで 10mm 短くした */
+  last_speed = trajectory_get_speed_mm_s();
+  float biggest_change = 0.0f;
+  while (!trajectory_is_done() && steps < MAX_STEPS) {
+    trajectory_update();
+    float change = fabsf(trajectory_get_speed_mm_s() - last_speed);
+    if (change > biggest_change) {
+      biggest_change = change;
+    }
+    last_speed = trajectory_get_speed_mm_s();
+    steps = steps + 1;
+  }
+  printf("  1 周期でいちばん変わった速さ %.2f mm/s\n", biggest_change);
+  check(biggest_change < 10.0f, "減速中に 10mm 縮めても、速さは 1 周期で 10mm/s より大きく変えない");
+  check(fabsf(trajectory_get_distance_mm() - 490.0f) < 0.001f && trajectory_get_speed_mm_s() == 0.0f, "490mm 進んで止まる");
+
+  /* 残りが 5mm しかないところまで縮めても、減速度は決めた加速度の 3 倍まで(着いたときに終わりの速さにそろえる) */
+  trajectory_reset();
+  trajectory_start_straight(500.0f, 1000.0f, 0.0f, 6000.0f);
+  for (int i = 0; i < 400; i++) {
+    trajectory_update();   /* 0.1 秒:約 600mm/s、約 30mm */
+  }
+  trajectory_add_distance(-(500.0f - trajectory_get_distance_mm() - 5.0f));
+  float biggest_decel = 0.0f;
+  while (!trajectory_is_done() && steps < MAX_STEPS) {
+    trajectory_update();
+    if (-trajectory_get_accel_mm_s2() > biggest_decel) {
+      biggest_decel = -trajectory_get_accel_mm_s2();
+    }
+    steps = steps + 1;
+  }
+  printf("  残り 5mm まで縮めたときの、いちばん大きい減速度 %.0f mm/s²\n", biggest_decel);
+  check(biggest_decel > 17000.0f && biggest_decel <= 6000.0f * 3.0f + 1.0f, "減速度は決めた加速度の 3 倍(18000mm/s²)まで");
+}
+
 int main(void)
 {
   test_trapezoid();
@@ -410,6 +464,7 @@ int main(void)
   test_straight_back();
   test_speed_dependent_accel();
   test_short_decel();
+  test_add_distance_while_braking();
 
   if (s_fail_count == 0) {
     printf("すべて成功\n");

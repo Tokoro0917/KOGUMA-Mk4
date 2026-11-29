@@ -28,10 +28,11 @@ git pull
 
 echo "== 2/3 logs/ のファイルをコミットする"
 git add software/main-controller/logs/
-if git diff --cached --quiet; then
+# logs/ の中だけを見て、logs/ の中だけをコミットする(ほかに git add してあったファイルは入れない。2026-11-29)
+if git diff --cached --quiet -- software/main-controller/logs/; then
   echo "新しいログはありません(コミットしない)"
 else
-  git commit -m "ログ $(date '+%Y-%m-%d %H:%M')"
+  git commit -m "ログ $(date '+%Y-%m-%d %H:%M')" -- software/main-controller/logs/
 fi
 
 echo "== 3/3 GitHub に送る(git push)"
