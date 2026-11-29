@@ -16,5 +16,7 @@ void cmd_print_status(void);
 bool cmd_take_run_request(int *mode, int *number);
 bool cmd_is_link_up(void);
 void cmd_set_running(bool running);
+bool cmd_is_running(void);
+void cmd_end_run_request(void);
 
 #endif /* SYS_CMD_H */

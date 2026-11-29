@@ -20,6 +20,7 @@ typedef struct {
 } scheduler_stats_t;
 
 void scheduler_start(void);
+void scheduler_emergency_stop(void);
 void scheduler_take_stats(scheduler_stats_t *stats);
 
 /* 割り込みの入口(Core/Src/stm32h5xx_it.c から呼ばれる) */

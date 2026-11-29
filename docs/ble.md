@@ -38,7 +38,7 @@ BLE モジュール **FDK HY0020**(nRF52832、回路は `hardware/kicad/KOGUMA-M
 | 状態 | STM32 が送るもの | 受け付けるコマンド |
 |---|---|---|
 | 待ち(止まっている) | 聞かれたことへの返事だけ | すべて |
-| 探索中・最短走行中・調整の走行中 | **送らない**(ログは RAM にためる) | `stop` だけ(すぐ止まる) |
+| 探索中・最短走行中・調整の走行中(PC の `run` で頼んで、手をかざすのを待っているあいだも) | **送らない**(ログは RAM にためる) | `stop`(すぐ止まる)と `status` だけ(フェイルセーフで止まってスイッチを待っているときは `clear` も)。ほかは `#ERR busy`(2026-11-29) |
 | 終わった(止まった) | 下の手順 | すべて |
 
 探索が終わったとき(スタートに戻って止まったとき)の手順:
@@ -56,25 +56,28 @@ BLE モジュール **FDK HY0020**(nRF52832、回路は `hardware/kicad/KOGUMA-M
 
 すべて行。`#` で始まる行が見出し、それ以外はデータ。
 
+今のファームウェアが出す形(2026-11-29 に、ファームウェアに合わせて直した):
+
 ```
-#STATUS state=idle batt=11.82 maze=16x16 explored=1 log=3
+#STATUS state=idle batt=11.82 maze=16x16 explored=1 log=3 fs=none mode=0.1 link=1
 #EVENT explore_done
-#BEGIN MAZE size=16 goal=7,7
+#BEGIN MAZE size=16 goal_x=7 goal_y=7
 (tools/mazefile.py の形の迷路)
-#END MAZE crc=1a2b3c4d len=1234
-#BEGIN LOG id=3 dt=0.001 n=8000 div=1
+#END MAZE
+#BEGIN EXPLORE n=120
+(探索の判断のログ。docs/log.md の 5 章)
+#END EXPLORE
+#BEGIN LOG kind=run dt=0.00100 n=8000 div=1 full=0
 t,x,v,v_target,w,w_target,angle,...(MK3 と同じ CSV。列は足してよい)
 0.000,0.0,...
-#END LOG crc=5e6f7081 len=456789
-#BEGIN PARAMS
-turn90.entry_acc=0.7
-...
-#END PARAMS crc=... len=...
-#OK set turn90.entry_acc
+#END LOG
+#OK set turn.big90.post_mm
 #ERR unknown command: xxx
 ```
 
-- `#END` の行に、本文の **CRC32 と長さ** を付ける。PC で合わなければ、もう一度 `get` する(BLE は届かなかった分を自動で送り直すが、UART・バッファのあふれに備える)
+- `get params` は `#BEGIN`〜`#END` で囲まず、`名前=値 (下限..上限) 説明` の行を並べて、最後に `#OK get params` を返す
+- `#STATUS` の `fs=` は、フェイルセーフで止めたわけ(`none`・`control`・`overcurrent`・`motor_fault`・`encoder`・`imu`・`stall`・`stop`。`sys/failsafe.c`)
+- **まだ作っていない**: `#END` の行に、本文の CRC32 と長さを付ける(PC で合わなければ、もう一度 `get` する。BLE は届かなかった分を自動で送り直すが、UART・バッファのあふれに備える)。作るまでは、PC の道具は行の数(`n=`)で確かめる
 - ログは MK3 の形(`#BEGIN LOG dt=… n=… div=…` + 1行目が列の名前の CSV)。**MK3 のビューアでそのまま読める**
 
 ### 4.2 PC → 機体
@@ -83,17 +86,18 @@ turn90.entry_acc=0.7
 |---|---|
 | `status` | `#STATUS` を返す |
 | `get maze` | 内蔵 Flash の迷路を送る |
-| `get log [id]` | ログを送る(id を省くと最新) |
+| `get log` | 最後のログを送る(Flash に残すのは 1 つだけ) |
 | `get explore` | 探索の判断のログを送る(`docs/log.md` の 5 章。2026-11-29) |
-| `list` | Flash にあるログの一覧(id、種類、時刻、長さ) |
 | `get params` | パラメータをすべて送る |
 | `set <名前> <値>` | パラメータを変える(RAM。`save` までは Flash に書かない)。名前は `get params` で出る(ブザー・電流の上限・ログの間隔・自動で送るか・加速度を使うか・ターンの組・ターンごとの前距離・後距離に足す分 `turn.big90.pre_mm` など) |
 | `save` | パラメータを Flash に書く |
 | `run <種類> [名前=値 ...]` | 走る。種類は `explore`(モード0 No.1)・`fast <No.>`(モード1)・`turn_test <No.>`(モード3)、または `run <モード> <No.>`。名前=値 はその1回だけの値(`get params` の名前)。手をかざして離すと始まる(2026-11-28) |
-| `stop` | すぐ止まる(走っている間も受け付ける) |
+| `stop` | すぐ止まる(走っている間も受け付ける。前後の空白は気にしない) |
 | `clear` | フェイルセーフを解く(スイッチを押すのと同じ。2026-11-28) |
 | `log <種類>`・`log div <ms>` | 次に取るログ・走行ログの間隔(`docs/log.md` の 6 章) |
 | `fw begin <長さ> <crc>`・`fw <位置> <base64>`・`fw end` | プログラムの書き込み(6章)。走るプログラムは `fw begin` に `#REBOOT bootloader` を返してブートローダへ移る(走っていれば `#ERR busy`) |
+
+1 行は 300 文字まで、空白で区切った言葉は 12 個まで(`run` の 名前=値 は 9 個まで)。超えたら、後ろを捨てて使うのではなく `#ERR line too long`・`#ERR too many words` を返す(2026-11-29)。値が数として読めないとき(`abc`・`nan`)は `#ERR range`。
 
 ### 4.3 nRF52832 だけが処理する行(`@` で始まる)
 

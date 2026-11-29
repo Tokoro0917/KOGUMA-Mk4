@@ -53,5 +53,6 @@ void flash_memory_read_block(flash_block_t block, uint32_t offset, uint8_t data[
 uint32_t flash_memory_get_block_bytes(flash_block_t block);
 bool flash_memory_write_word(flash_area_t area, int index, uint32_t value);
 uint32_t flash_memory_read_word(flash_area_t area, int index);
+bool flash_memory_take_ecc_error(void);
 
 #endif /* DRV_FLASH_MEMORY_H */

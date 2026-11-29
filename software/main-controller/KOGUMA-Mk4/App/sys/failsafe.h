@@ -15,6 +15,8 @@ typedef enum {
   FAILSAFE_REASON_MOTOR_FAULT,  /* MP6551 が異常を知らせた(nFAULT) */
   FAILSAFE_REASON_ENCODER,      /* エンコーダの読み取りのエラーが続いた */
   FAILSAFE_REASON_STOP_COMMAND, /* コマンドの stop */
+  FAILSAFE_REASON_IMU,          /* IMU(ジャイロ)の読み取りのエラーが続いた(2026-11-29) */
+  FAILSAFE_REASON_STALL,        /* 4kHz の処理が 1ms 以上来なかった(SPI で固まった、など。sys/scheduler.c。2026-11-29) */
 } failsafe_reason_t;
 
 bool failsafe_is_stopped(void);

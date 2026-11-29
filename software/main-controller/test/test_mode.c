@@ -226,6 +226,7 @@ static bool s_flash_has_maze = false;    /* Flash に迷路が保存されてい
 static int s_flash_maze_load_count = 0;
 
 static int s_failsafe_clear_count = 0;
+static bool s_failsafe_stopped = false;  /* フェイルセーフで止まっているか(探索の見せかけが FAILSAFE を返すと true) */
 
 static int s_output_count = 0;    /* 出力が呼ばれた回数 */
 static int s_sensor_view_count = 0;         /* センサ値の表示が呼ばれた回数 */
@@ -277,6 +278,7 @@ static void reset_world(void)
   s_flash_has_maze = false;
   s_flash_maze_load_count = 0;
   s_failsafe_clear_count = 0;
+  s_failsafe_stopped = false;
   s_sensor_view_count = 0;
   s_sensor_view_time_ms = 0;
   s_encoder_cal_count = 0;
@@ -377,6 +379,7 @@ bool wall_ctrl_is_hand_front(void)
 void failsafe_clear(void)
 {
   s_failsafe_clear_count = s_failsafe_clear_count + 1;
+  s_failsafe_stopped = false;
 }
 
 /* 迷路の読み込み：呼ばれた回数を数え、決めておいた答え（保存した迷路があるか）を返す */
@@ -582,6 +585,9 @@ void cmd_set_running(bool running)
 {
   (void)running;
 }
+void cmd_end_run_request(void)
+{
+}
 bool cmd_take_run_request(int *mode, int *number)
 {
   (void)mode;
@@ -595,7 +601,7 @@ float current_get_battery_v(void)
 /* フェイルセーフで止まっている(ToraNeko と同じく、止まったあとはスイッチが押されるまで待つ。MK4 の clear のコマンドはここでは調べない) */
 bool failsafe_is_stopped(void)
 {
-  return true;
+  return s_failsafe_stopped;
 }
 void led_set_status0(bool on)
 {
@@ -637,6 +643,14 @@ void log_print_explore(void)
 int log_get_explore_count(void)
 {
   return 0;
+}
+bool log_is_run_log_new(void)
+{
+  return false;
+}
+bool log_is_explore_log_new(void)
+{
+  return false;
 }
 bool log_save_to_flash(void)
 {
@@ -694,6 +708,9 @@ explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int go
   s_explore_search_speed_mm_s = s_search_speed_mm_s;
   s_left_count = s_left_count + 100000;
   s_right_count = s_right_count + 77777;
+  if (s_explore_result == EXPLORE_RESULT_FAILSAFE) {
+    s_failsafe_stopped = true;
+  }
   return s_explore_result;
 }
 
@@ -820,7 +837,8 @@ static void test_goal(void)
   check(goal_is_valid(14, 14), "(14, 14) は使える(2×2 が 16×16 の迷路の右上の角に入る)");
   check(!goal_is_valid(15, 5), "(15, 5) は迷路からはみ出す");
   check(!goal_is_valid(0, 0), "(0, 0) はスタートの区画を含む");
-  check(goal_is_valid(0, 1), "(0, 1) はスタートの区画を含まない");
+  check(!goal_is_valid(0, 1), "(0, 1) はスタートの北隣を含む(最短走行の経路が作れない)");
+  check(goal_is_valid(1, 1), "(1, 1) は使える");
   check(!goal_set(0, 0), "使えない位置は設定できない");
   check(s_flash_goal_save_count == 0, "使えない位置は Flash に保存しない");
 }

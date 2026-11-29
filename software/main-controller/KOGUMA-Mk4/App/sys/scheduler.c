@@ -25,6 +25,12 @@
  *   どちらの処理より優先度が低いので、この中では ms が進まない
  * - 割り込みの中で書き換える変数には volatile を付ける。volatile がないと、コンパイラが
  *   「この変数は変わらない」と考えて、メインの処理で古い値を使い続けることがある
+ *
+ * ■ 4kHz の処理が止まったとき(2026-11-29 のコードの見直しで足した)
+ * 4kHz の処理は SPI を読むので、SPI がおかしくなると、その中で固まることがある(SPI の待ちの上限は ms で数えるが、
+ * ms を数える SysTick は優先度が低いので、4kHz の処理の中では進まない)。固まると、電流の目標が変わらないまま、
+ * 20kHz の電流の制御だけがモーターを回し続ける。ウォッチドッグのリセットまで約 50ms かかるので、
+ * 20kHz の処理の中で「前の 4kHz の処理が終わってから何回来たか」を数え、STALL_TICKS 回(1ms)になったら止める。
  */
 #include "sys/scheduler.h"
 
@@ -41,11 +47,13 @@
 #include "drv/uart.h"
 #include "drv/wall.h"
 #include "drv/watchdog.h"
+#include "sys/cmd.h"
 #include "sys/failsafe.h"
 #include "main.h"
 #include "sys/log.h"
 
 #define CONTROL_TICK_PRIORITY 2  /* 4kHz の処理(TIM6 の割り込み)の優先度 */
+#define STALL_TICKS 20           /* 4kHz の処理が終わらないまま、20kHz の処理がこれだけ来たら止める(1ms) */
 
 /* 割り込みの中で書き換える記録(volatile の理由は先頭のコメント) */
 static volatile uint32_t s_tick_count = 0;
@@ -58,6 +66,7 @@ static volatile uint32_t s_fast_count = 0;
 static volatile uint32_t s_fast_busy_max_us = 0;
 static volatile bool s_fast_alive = false;   /* 前に scheduler_check_alive() を呼んでから、20kHz の処理が来たか */
 static volatile bool s_tick_alive = false;   /* 同じく 4kHz の処理 */
+static volatile int s_ticks_since_control = 0;   /* 前の 4kHz の処理が終わってから来た 20kHz の処理の回数 */
 static volatile bool s_fast_since_tick = false;  /* 前の 4kHz の処理から、20kHz の処理が来たか(ウォッチドッグ用) */
 
 /* 20kHz の処理が、前の 4kHz の処理から 1 回でも来ていれば、ウォッチドッグに「まだ動いている」を送る。
@@ -70,11 +79,37 @@ static void refresh_watchdog(void)
   s_fast_since_tick = false;
 }
 
-/* PC・BLE から stop が来ていて、モーターを回していれば止める(drv/uart.c が受けた行を割り込みの中で見ている) */
+/* PC・BLE から stop が来ていて、モード(走る・テスト)を動かしているか、モーター・ファンを回していれば止める
+ * (drv/uart.c が受けた行を割り込みの中で見ている)。
+ * モーターを回しているかだけで決めると、探索の途中でモーターを止めて考えているあいだや、
+ * ファンだけを回すモード(モード6 No.3・4)の stop が捨てられてしまう(2026-11-29 に直した) */
 static void check_stop_command(void)
 {
-  if (uart_take_stop_request() && current_ctrl_get_mode() != CURRENT_CTRL_OFF) {
+  if (!uart_take_stop_request()) {
+    return;
+  }
+  bool moving = false;
+  if (current_ctrl_get_mode() != CURRENT_CTRL_OFF) {
+    moving = true;
+  }
+  if (fan_get_voltage() > 0.0f) {
+    moving = true;
+  }
+  if (cmd_is_running()) {
+    moving = true;
+  }
+  if (moving) {
     failsafe_stop_with_reason(FAILSAFE_REASON_STOP_COMMAND);
+  }
+}
+
+/* 4kHz の処理が STALL_TICKS 回のあいだ終わっていなければ止める(先頭のコメントの「4kHz の処理が止まったとき」)。
+ * 20kHz の処理から毎回呼ぶ */
+static void check_control_stall(void)
+{
+  s_ticks_since_control = s_ticks_since_control + 1;
+  if (s_ticks_since_control == STALL_TICKS) {
+    failsafe_stop_with_reason(FAILSAFE_REASON_STALL);  /* 1 回だけ止める(ちょうど STALL_TICKS 回目のとき) */
   }
 }
 
@@ -124,6 +159,7 @@ void scheduler_on_control_tick(void)
   }
   s_tick_count = s_tick_count + 1;
   s_tick_alive = true;
+  s_ticks_since_control = 0;
 }
 
 /* 20kHz の処理(ADC2 の割り込み)。
@@ -138,6 +174,7 @@ void scheduler_on_adc_done(void)
 
   current_read_adc();
   fan_read_adc();
+  check_control_stall();  /* 電流の制御より先に見て、止めるならこの回から duty を 0 にする */
   current_ctrl_update();
   log_record_current();  /* 20kHz の電流のログ(取っているときだけ) */
   bool cycle_done = wall_read_adc();
@@ -165,6 +202,14 @@ void scheduler_start(void)
   motor_init();
   fan_init();
   watchdog_start();
+}
+
+/* 困ったとき(HardFault・NMI・Error_Handler。Core/Src/stm32h5xx_it.c・main.c)に呼ぶ。
+ * 割り込みも HAL も当てにできないので、モーター・ファンの出力を直接止める(drv/motor.c・drv/fan.c) */
+void scheduler_emergency_stop(void)
+{
+  motor_emergency_off();
+  fan_stop();
 }
 
 /* 前に取り出してからの記録を stats に入れて、記録を 0 から取り直す。メインの処理(app.c)から呼ぶ */

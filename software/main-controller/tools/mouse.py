@@ -7,12 +7,12 @@ Claude が作者の PC の上で動かして、書き込み → 走らせる →
 使い方(software/main-controller で。つなぎ方の --ble・--port は、status などの前に書く。省くと --ble):
     python tools/mouse.py status                       ← 機体の状態(#STATUS)
     python tools/mouse.py --port COM5 status           ← 有線で
-    python tools/mouse.py send "set turn90.entry_acc 0.7"   ← 1 行送って、返事を表示
-    python tools/mouse.py send "list" --seconds 3      ← 3 秒の間、返事を表示
-    python tools/mouse.py log                          ← 最新のログを取って logs/ に保存(get log)
-    python tools/mouse.py log 3                        ← id 3 のログ
+    python tools/mouse.py send "set turn.big90.post_mm 0.5"   ← 1 行送って、返事を表示
+    python tools/mouse.py send "get params" --seconds 3      ← 3 秒の間、返事を表示
+    python tools/mouse.py log                          ← 最後のログを取って logs/ に保存(get log)
     python tools/mouse.py explore                      ← 探索の判断のログを取って保存(get explore)
-    python tools/mouse.py run turn_test right90 entry_acc=0.70   ← 走らせて、終わったら届くログを保存
+    python tools/mouse.py run turn_test 1 turn.big90.post_mm=0.5   ← 走らせて、終わったら届くログを保存
+    (機体が #ERR を返したら、待たずに止まる。走っているあいだに送ると #ERR busy)
     python tools/mouse.py listen --seconds 60          ← 60 秒の間、届いたものを表示・保存
     python tools/mouse.py fw KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin   ← プログラムを書き込む(fw.py と同じ)
     python tools/mouse.py show logs/20261128-061247_log_run.txt        ← 保存したログのまとめ(つながなくてよい)
@@ -91,7 +91,8 @@ async def open_link(args):
 
 async def receive(link, saver, timeout_s, until):
     """timeout_s 秒の間、届いた行を表示して、かたまりを保存する。
-    until が与えられていれば、その文字で始まる行が来たところで止まる。止まった行(なければ None)を返す"""
+    until が与えられていれば、その文字で始まる行が来たところで止まる。止まった行(なければ None)を返す。
+    #ERR の行が来たときも止まる(断られたのに、#END LOG などを待ち続けないため)"""
     end = time.time() + timeout_s
     while time.time() < end:
         line = await link.read_line(end - time.time())
@@ -104,6 +105,8 @@ async def receive(link, saver, timeout_s, until):
             print(line)
         if until is not None and line.startswith(until):
             return line
+        if until is not None and line.startswith('#ERR'):
+            return line
     return None
 
 
@@ -115,6 +118,8 @@ async def command_send(link, saver, text, timeout_s, until):
     if until is not None and reply is None:
         print(f'[{timeout_s} 秒待ったが「{until}」が来ない]')
         return False
+    if until is not None and until != '#' and reply.startswith('#ERR'):
+        return False        # 断られた(返事はもう表示してある)
     return True
 
 
@@ -257,7 +262,7 @@ async def main():
     p.add_argument('id', nargs='?')
     sub.add_parser('explore', help='探索の判断のログを取って保存(get explore)')
     p = sub.add_parser('run', help='走らせて、終わったら届くログを保存')
-    p.add_argument('words', nargs='+', help='run のあとに付けるもの(turn_test right90 entry_acc=0.70 など)')
+    p.add_argument('words', nargs='+', help='run のあとに付けるもの(turn_test 1 turn.big90.post_mm=0.5 など)')
     p.add_argument('--seconds', type=float, default=180.0, help='待つ長さ(秒)')
     p = sub.add_parser('listen', help='届いたものを表示・保存')
     p.add_argument('--seconds', type=float, default=30.0)
@@ -288,7 +293,7 @@ async def main():
             until = '#'
         ok = await command_send(link, saver, args.text, args.seconds, until)
         if args.until is None:
-            ok = True       # list のように # で始まらない返事もあるので、来なくても失敗にしない
+            ok = True       # get params のように # で始まらない返事もあるので、来なくても失敗にしない
     elif args.command == 'log':
         text = 'get log'
         if args.id is not None:

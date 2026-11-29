@@ -12,6 +12,7 @@ void fan_init(void);
 void fan_set_voltage(float voltage_v);
 void fan_allow_high_voltage(bool on);
 void fan_stop(void);
+void fan_lock(bool on);
 float fan_get_voltage(void);
 void fan_update(void);
 void fan_read_adc(void);
