@@ -171,6 +171,7 @@ SILK_TEXTS = [
     ("OVP", 27.0, 34.3, 1.0),
     ("SHUNT", 66.0, 31.0, 1.0),
     # JLC が注文の番号を刷る場所(注文の画面で「Specify a location」を選ぶ)
+    # JLC がこの字を注文の番号に置きかえるので、大きさは 0.8mm のまま(1.0mm にすると R118 のパッドと H2 の穴にかかる)
     ("JLCJLCJLCJLC", 71.0, 2.4, 0.8),
     # J2 の 1 番の印(XH の本体の上の外。本体の下に書くと、付けたあと見えない)
     ("1:-", 80.0, 7.2, 1.0),
@@ -183,7 +184,8 @@ SILK_TEXTS = [
 
 # 部品の番号(シルク)の位置を変えるもの: {部品: (x, y)}
 # J2 は、そのままだと番号が基板の右の縁の外に出る(JLC で切れる)ので、「1:-」の右に
-REFERENCE_SPOTS = {"D3": (16.6, 26.6), "J2": (82.6, 7.2)}
+# U100 は上だと C102 と U100 の枠の線にかかるので、下に
+REFERENCE_SPOTS = {"D3": (16.6, 26.6), "J2": (82.6, 7.2), "U100": (23.8, 16.9)}
 for _k in [1, 2, 3]:
     # 逃がす抵抗(2512)の番号は、上下の行と重ならないように部品の真ん中(パッドのない所)に
     REFERENCE_SPOTS[f"R1{_k}5"] = (SHUNT_X0 + 22.0, SHUNT_Y[_k - 1] - 2.0)
@@ -350,6 +352,19 @@ def add_silk_texts(board):
         board.Add(item)
 
 
+def thicken_silk_lines(fp):
+    """足の形のシルクの線(LED のカソードの印、SOT-23 の 1 番の印など)を、JLC の最小の 0.15mm より細ければ 0.15mm にする。
+    ライブラリの線は 0.12mm で、かすれると向きを確かめられない(7 回目のレビュー)"""
+    for item in fp.GraphicalItems():
+        if item.GetLayer() != pcbnew.F_SilkS:
+            continue
+        # 字(FP_TEXT)は太さの決め方が違うので、線と形だけ
+        if item.GetClass() == "FP_TEXT":
+            continue
+        if item.GetWidth() < mm(0.15):
+            item.SetWidth(mm(0.15))
+
+
 def remove_silk_outside_board(fp):
     """足の形のシルクの線のうち、基板の縁(x = 0)より外にかかるものを消す(USB-C は縁から外へ出すため)"""
     for item in list(fp.GraphicalItems()):
@@ -437,9 +452,10 @@ def place(parts, nets):
             # 0603・0805 の小さな部品は、熱のためのベタ(S?_C・BAL1・BAL2。じかにつなぐ設定)の中でもサーマルにする
             if "0603" in fp_name or "0805" in fp_name:
                 pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL)
-        # 部品の番号(シルク)は小さく(JLC の最小 0.8mm)。取り付けの穴の番号は出さない
-        fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
+        # 部品の番号(シルク)は JLC の最小の高さ 1.0mm・太さ 0.15mm(これより小さいと読めないことがある、と JLC の製造の能力のページ)
+        fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
         fp.Reference().SetTextThickness(mm(0.15))
+        thicken_silk_lines(fp)
         # 取り付けの穴・テスト用のパッドの番号は出さない(テスト用のパッドは「VIN」などの字がある)
         if ref.startswith("H") or ref.startswith("TP"):
             fp.Reference().SetVisible(False)
@@ -448,6 +464,10 @@ def place(parts, nets):
             put_reference_on_fab(fp)
         # 組み立て図(F.Fab)には番号だけを出す。値(「10k」など)は部品表にあり、出すと隣の部品の上に乗って読みにくい
         fp.Value().SetVisible(False)
+        # SOT-23 の番号は、1.0mm にすると 1 番の印(三角)にかかるので、0.3mm 上へ
+        if "SOT-23" in fp_name:
+            ref_position = fp.Reference().GetPosition()
+            fp.Reference().SetPosition(pcbnew.VECTOR2I(ref_position.x, ref_position.y - mm(0.3)))
         if ref in REFERENCE_SPOTS:
             rx, ry = REFERENCE_SPOTS[ref]
             fp.Reference().SetPosition(point(rx, ry))

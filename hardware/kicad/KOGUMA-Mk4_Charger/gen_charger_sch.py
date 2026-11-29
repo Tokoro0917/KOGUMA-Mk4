@@ -973,14 +973,14 @@ def dpj8_footprint_text():
     text += '  (layer "F.Cu")\n'
     text += '  (descr "TI DPJ0008A WSON-8 4x3mm P0.65mm EP2.3x2.3mm (SLUSAX1L)")\n'
     text += '  (attr smd)\n'
-    text += '  (fp_text reference "REF**" (at 0 -2.5) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))\n'
+    text += '  (fp_text reference "REF**" (at 0 -2.5) (layer "F.SilkS") (effects (font (size 1.0 1.0) (thickness 0.15))))\n'
     text += f'  (fp_text value "{name}" (at 0 2.5) (layer "F.Fab") (effects (font (size 0.8 0.8) (thickness 0.12))))\n'
     # 本体の外形(組み立て図)と、部品の場所(courtyard)
     text += '  (fp_rect (start -2 -1.5) (end 2 1.5) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))\n'
     text += '  (fp_rect (start -2.45 -1.75) (end 2.45 1.75) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))\n'
     # シルク: 上と下の縁の線と、1 番の印(左上の外の点)
-    text += '  (fp_line (start -1.2 -1.62) (end 1.2 -1.62) (stroke (width 0.12) (type default)) (layer "F.SilkS"))\n'
-    text += '  (fp_line (start -1.2 1.62) (end 1.2 1.62) (stroke (width 0.12) (type default)) (layer "F.SilkS"))\n'
+    text += '  (fp_line (start -1.2 -1.62) (end 1.2 -1.62) (stroke (width 0.15) (type default)) (layer "F.SilkS"))\n'
+    text += '  (fp_line (start -1.2 1.62) (end 1.2 1.62) (stroke (width 0.15) (type default)) (layer "F.SilkS"))\n'
     text += '  (fp_circle (center -2.2 -1.55) (end -2.1 -1.55) (stroke (width 0.2) (type default)) (fill solid) (layer "F.SilkS"))\n'
     # 1〜4 番は左の列(上から)、5〜8 番は右の列(下から)
     rows_y = [-0.975, -0.325, 0.325, 0.975]
