@@ -8,6 +8,7 @@ test_wall_table.py — tools/wall_table.py のテスト(test/ の make で走る
 4. メモの形が違う記録は使わないか
 5. tools/mouse.py の sensor が保存したファイル(1 行目にメモ)を、そのまま読めるか
 6. tools/mouse.py の listen --save が、#BEGIN 〜 #END の形でない行も全部残すか
+7. tools/mouse.py が、#END の欠けたかたまりを、次の # の行で「途中で切れた」として閉じるか(2026-11-29)
 """
 import io
 import os
@@ -137,6 +138,18 @@ def main():
         check(len(names) == 1 and names[0].endswith('_listen.txt'), 'listen --save は logs/日時_listen.txt に書く')
         saved_text = open(os.path.join(folder, names[0]), encoding='utf-8').read()
         check(saved_text == '\n'.join(received) + '\n', 'listen --save は、かたまりでない行も全部残す')
+
+    # #END が欠けたかたまり: 次の # の行(#STATUS)で閉じて、_cut を付けて残し、よくなかったものに入れる
+    with tempfile.TemporaryDirectory() as folder:
+        mouse.LOGS_DIR = folder
+        saver = mouse.BlockSaver()
+        with contextlib.redirect_stdout(io.StringIO()):
+            for line in ['#BEGIN LOG kind=run dt=0.00100 n=2 div=1 full=0', 't,x', '0.0000,0.0', '#STATUS state=idle log=2']:
+                saver.add(line)
+        names = os.listdir(folder)
+        check(saver.lines is None, '#END が欠けても、次の # の行でかたまりを閉じる(あとの返事を飲み込まない)')
+        check(len(names) == 1 and names[0].endswith('_log_run_cut.txt') and len(saver.bad) == 1,
+              '途中で切れたかたまりは、名前に _cut を付けて残し、よくなかったものに入れる')
 
     if s_failed > 0:
         print(f"{s_failed} 個 失敗")

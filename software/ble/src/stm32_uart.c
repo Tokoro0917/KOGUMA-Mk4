@@ -189,7 +189,9 @@ static void send_flow_char(uint8_t flow)
 /* PC へ送る待ちの列の埋まり方を見て、STM32 に XOFF・XON を送る。
  * 1 文字は消えることがある(STM32 の受けの取りこぼし、nRF52832 のリセット)ので、状態が同じでも時々送り直す(2026-11-29):
  *   - 列が XOFF_FILL_PERCENT を超えている、または XOFF のあと まだ XON_FILL_PERCENT まで減っていない: XOFF_REPEAT_MS ごとに XOFF
- *   - 列が XON_FILL_PERCENT より少ない: XON を送っていなければすぐ、送ってあれば XON_REPEAT_MS ごとに XON */
+ *   - 列が XON_FILL_PERCENT より少ない: XOFF のあとならすぐ XON。XON の送り直し(XON_REPEAT_MS ごと)は、PC と BLE で
+ *     つながっているあいだだけ。つながっていないときに送ると、有線(TP1)で PC が送っている文字と UART_RX の上でぶつかって、
+ *     文字が化けることがある(UART_RX はダイオードで nRF52832 と有線の両方から L に引ける。2026-11-29) */
 static void update_flow_control(void)
 {
 	int fill = ble_link_queue_fill_percent();
@@ -201,7 +203,7 @@ static void update_flow_control(void)
 			xoff_sent = true;
 		}
 	} else if (fill < XON_FILL_PERCENT) {
-		if (xoff_sent || since_ms >= XON_REPEAT_MS) {
+		if (xoff_sent || (since_ms >= XON_REPEAT_MS && ble_link_is_connected())) {
 			send_flow_char(XON_CHAR);
 			xoff_sent = false;
 		}

@@ -56,6 +56,11 @@ class BlockSaver:
     def add(self, line):
         if self.all_lines is not None:
             self.all_lines.append(line)
+        # かたまりの中身の行は # で始まらない。かたまりの途中に #END 以外の # の行(#BEGIN・#STATUS・#ERR など)が来たら、
+        # #END の行が途中で欠けたので、そのかたまりは「途中で切れた」として閉じる(閉じないと、あとの返事を全部飲み込んで、
+        # 待ちが終わらなくなる。2026-11-29)
+        if self.lines is not None and line.startswith('#') and not line.startswith('#END'):
+            self.close_cut_off()
         if line.startswith('#BEGIN '):
             self.lines = [line]
             self.name = self.make_name(line)
@@ -63,6 +68,13 @@ class BlockSaver:
             self.lines.append(line)
             if line.startswith('#END'):
                 self.save()
+
+    def close_cut_off(self):
+        """#END が来ないまま終わったかたまりを、名前に _cut を付けて残し、よくなかったものに入れる"""
+        self.name = self.name.replace('.txt', '_cut.txt')
+        self.lines.append('#END (途中で切れた。mouse.py が閉じた)')
+        self.save()
+        print('[注意] かたまりの #END が来ないまま、次の行が来た(途中で切れた)。もう一度取ってください')
 
     def make_name(self, begin_line):
         """ビューアと同じ形の名前: 20261128-061247_log_run.txt(LOG のときだけ種類を付ける)"""
@@ -116,7 +128,9 @@ class BlockSaver:
         rows = len(self.lines) - 3                    # #BEGIN・列の名前・#END を除いた行の数(だいたい)
         print(f'[保存しました] {os.path.relpath(path)}({rows} 行)')
         self.saved.append(path)
-        if not self.check_crc():
+        if self.name.endswith('_cut.txt'):
+            self.bad.append(path)        # 途中で切れたかたまり(close_cut_off)
+        elif not self.check_crc():
             print('[注意] 確かめの数(crc・len)が合わない。途中の文字が抜けた・化けたかもしれないので、もう一度取ってください')
             self.bad.append(path)
         self.lines = None
@@ -196,9 +210,11 @@ async def command_run_wired(link, saver, words, timeout_s):
       - running でないときに、ログの行の数(log=)が走る前と変わっていた(0.5 秒より短い走りで、running を見のがしたとき。
         走るたびにログを取り直すので、行の数が変わる)"""
     before = await ask_status(link, saver)
-    log_count_before = ''
-    if before is not None:
-        log_count_before = status_value(before, 'log')
+    if before is None:
+        # 走る前のログの行の数がわからないと、走り終わりをまちがえる(前の走りのログを、今の走りのものとして取ってしまう)
+        print('[走る前の status の返事が来ない。もう一度動かしてください]')
+        return False
+    log_count_before = status_value(before, 'log')
     ok = await command_send(link, saver, 'run ' + words, 5.0, '#OK run')
     if not ok:
         return False
