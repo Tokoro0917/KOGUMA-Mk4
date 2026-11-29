@@ -71,48 +71,65 @@ const VIEWER = 'file://' + path.resolve(__dirname, '..', 'viewer.html');
   console.log('本物の出力の確かめ:', problems.length ? problems : 'すべてよい');
   if (problems.length) process.exitCode = 1;
 
-  // 書き込み: にせの機体をつなぐ。30 行目を落とし、最初は走るプログラムのふり(返事なし)で @flash を使わせる
+  // 書き込み: にせの機体をつなぐ。30 行目を落とす(送り直しを試す)。
+  //   appReboots が false: 走るプログラムのふり(返事なし)で、@flash を使わせる
+  //   appReboots が true: 走るプログラムが fw begin を受けて「#REBOOT bootloader」を返してリセットし、ブートローダが
+  //     「#BOOT ready」を出す(本物の sys/cmd.c と同じ)。2 つの行を同じかたまりで届ける(取りこぼしやすい形。2026-11-29)
+  async function fwWrite(appReboots) {
+    await p.evaluate((appReboots) => {
+      const img = new Uint8Array(1 << 19).fill(0xFF);
+      let len = 0, crc = 0, until = 0, acked = 0, inBoot = false, count = 0, gapRep = -1;
+      const reply = (t) => setTimeout(() => serialParser.feed(t + '\n'), 2);
+      link = {
+        kind: 'ble',
+        send: async (text) => {
+          for (const line of text.split('\n')) {
+            if (!line) continue;
+            count++;
+            if (count === 30) continue;
+            if (!inBoot) {
+              if (line === '@flash') { inBoot = true; reply('#BOOT ready'); }
+              if (appReboots && line.startsWith('fw begin ')) { inBoot = true; reply('#REBOOT bootloader\r\n#BOOT ready'); }
+              continue;
+            }
+            if (line.startsWith('fw begin ')) {
+              const a = line.split(' '); len = +a[2]; crc = parseInt(a[3], 16); until = 0; acked = 0; reply('#OK fw begin');
+            } else if (line === 'fw end') {
+              const ok = crc32(img.subarray(0, len)) === crc;
+              reply(ok ? '#OK fw end' : '#ERR fw crc');
+              if (ok) setTimeout(() => reply('#STATUS state=idle'), 20);
+            } else if (line.startsWith('fw ')) {
+              const a = line.split(' '); const off = +a[1];
+              const d = Uint8Array.from(atob(a[2]), (c) => c.charCodeAt(0));
+              if (off > until) { if (gapRep !== until) { gapRep = until; reply('#ERR fw gap ' + until); } continue; }
+              img.set(d, off);
+              if (off + d.length > until) until = off + d.length;
+              if (Math.floor(until / 4096) > Math.floor(acked / 4096) || (until === len && acked !== len)) { acked = until; reply('#OK fw ' + until); }
+            }
+          }
+        },
+      };
+      connectedUI('接続中 にせの機体');
+    }, appReboots);
+    const start = Date.now();
+    await p.click('#bFwWrite');
+    await p.waitForFunction(() => fw.busy, null, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction(() => !fw.busy, null, { timeout: 60000 });
+    return { log: await p.evaluate(() => fw.log), seconds: (Date.now() - start) / 1000 };
+  }
   await p.click('#bFw');
   await p.waitForTimeout(200);
-  await p.evaluate(() => {
-    const img = new Uint8Array(1 << 19).fill(0xFF);
-    let len = 0, crc = 0, until = 0, acked = 0, inBoot = false, count = 0, gapRep = -1;
-    const reply = (t) => setTimeout(() => serialParser.feed(t + '\n'), 2);
-    link = {
-      kind: 'ble',
-      send: async (text) => {
-        for (const line of text.split('\n')) {
-          if (!line) continue;
-          count++;
-          if (count === 30) continue;
-          if (!inBoot) { if (line === '@flash') { inBoot = true; reply('#BOOT ready'); } continue; }
-          if (line.startsWith('fw begin ')) {
-            const a = line.split(' '); len = +a[2]; crc = parseInt(a[3], 16); until = 0; acked = 0; reply('#OK fw begin');
-          } else if (line === 'fw end') {
-            const ok = crc32(img.subarray(0, len)) === crc;
-            reply(ok ? '#OK fw end' : '#ERR fw crc');
-            if (ok) setTimeout(() => reply('#STATUS state=idle'), 20);
-          } else if (line.startsWith('fw ')) {
-            const a = line.split(' '); const off = +a[1];
-            const d = Uint8Array.from(atob(a[2]), (c) => c.charCodeAt(0));
-            if (off > until) { if (gapRep !== until) { gapRep = until; reply('#ERR fw gap ' + until); } continue; }
-            img.set(d, off);
-            if (off + d.length > until) until = off + d.length;
-            if (Math.floor(until / 4096) > Math.floor(acked / 4096) || (until === len && acked !== len)) { acked = until; reply('#OK fw ' + until); }
-          }
-        }
-      },
-    };
-    connectedUI('接続中 にせの機体');
-  });
   await p.setInputFiles('input[type=file][accept=".bin"]', OUT + '/app.bin');
   await p.waitForTimeout(300);
-  await p.click('#bFwWrite');
-  await p.waitForFunction(() => !fw.busy && fw.log.length > 2, null, { timeout: 60000 });
-  const fwLog = await p.evaluate(() => fw.log);
-  console.log(fwLog.join('\n'));
+  const first = await fwWrite(false);
+  console.log(first.log.join('\n'));
   await p.screenshot({ path: OUT + '/v_fw.png' });
-  if (!fwLog.some((l) => l.includes('書けました'))) { console.log('失敗: 書き込みが終わらない'); process.exitCode = 1; }
+  if (!first.log.some((l) => l.includes('書けました'))) { console.log('失敗: 書き込みが終わらない(@flash)'); process.exitCode = 1; }
+  const second = await fwWrite(true);
+  console.log(second.log.join('\n'));
+  console.log(`走るプログラムがリセットしてブートローダへ移るときの書き込み: ${second.seconds.toFixed(1)} 秒`);
+  if (!second.log.some((l) => l.includes('書けました'))) { console.log('失敗: 書き込みが終わらない(#REBOOT のあと)'); process.exitCode = 1; }
+  if (second.seconds > 6) { console.log('失敗: #REBOOT のあと、来ない返事を待っている(6 秒を超えた)'); process.exitCode = 1; }
   console.log('エラー:', errs);
   if (errs.length) process.exitCode = 1;	// ページのエラー(JavaScript の例外など)があれば失敗(CI で気づくため)
   await b.close();

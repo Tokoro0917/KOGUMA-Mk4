@@ -104,12 +104,15 @@ static void wait_for_firmware(void)
 			last_blink_ms = HAL_GetTick();
 			HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_11);
 		}
-		/* 受けた文字を行にまとめる。XON・XOFF(0x11・0x13)と 0(@flash の L で入ることがある)は捨てる */
+		/* 受けた文字を行にまとめる。XON・XOFF(0x11・0x13)と 0(@flash の L で入ることがある)は捨てる。
+		 * 捨てる文字は「受けた」と数えない(last_receive_ms を進めない)。HY0020 は PC がいなくても 1 秒ごとに XON を送る
+		 * (software/ble/src/stm32_uart.c の XON_REPEAT_MS)ので、数えると下の 10 秒の待ちが終わらず、
+		 * 走るプログラムに戻らなくなる(2026-11-29) */
 		while (boot_uart_get_byte(&byte)) {
-			last_receive_ms = HAL_GetTick();
 			if (byte == 0x11U || byte == 0x13U || byte == 0U) {
 				continue;
 			}
+			last_receive_ms = HAL_GetTick();
 			line[line_length] = (char)byte;
 			line_length = line_length + 1U;
 			if (byte == '\n' || line_length >= LINE_MAX) {
