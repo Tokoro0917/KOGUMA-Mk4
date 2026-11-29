@@ -70,7 +70,7 @@ jobs:
             exit 1
           fi
 
-      - name: PC 上のテスト(書き込みの流れ。本物の App/boot_lines.c・boot_flash.c を、Flash の代わりのメモリで動かす。本物の tools/fw.py もつないで書く)
+      - name: PC 上のテスト(書き込みの流れ・起動の判断。本物の App/boot_lines.c・boot_flash.c・boot_main.c を動かす。本物の tools/fw.py もつないで書く)
         run: |
           python3 -m pip install --quiet pyserial
           make -C test
