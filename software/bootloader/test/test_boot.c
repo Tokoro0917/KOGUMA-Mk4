@@ -6,10 +6,7 @@
  * 変わらずに守られているかを、毎回確かめる。
  *
  * ■ Flash の代わり
- * 本物と同じ番地(0x08000000〜、512KB = バンク 1)にメモリを置く(mmap)。boot_flash.c はそこを読み書きする。
- * 消す・書くは HAL の代わり(stub/stm32h5xx_hal.h)をこのファイルで作り、本物と同じ決まりを確かめる:
- *   - 消すのはバンク 1 のセクタ 8〜63 だけ(ブートローダのセクタ 0〜7 を消さない)
- *   - 書くのは 16 バイトずつ、16 バイトそろえの番地、消えている所(0xFF)だけ(二度書きしない)
+ * fake_flash.c(本物と同じ番地 0x08000000 に置いたメモリと、HAL の代わり。決まりは fake_flash.h の先頭)
  *
  * ■ テストの内容
  *   1. ふつうの書き込み: 消す範囲、書いた中身、残りは 0xFF、終わったら「正しい」
@@ -22,37 +19,21 @@
  *
  * ビルドと実行(このフォルダで): make
  */
-#define _GNU_SOURCE  /* mmap の MAP_FIXED_NOREPLACE を使うため */
-
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
 
 #include "boot_config.h"
 #include "boot_flash.h"
 #include "boot_lines.h"
 #include "crc32.h"
-#include "stm32h5xx_hal.h"
+#include "fake_flash.h"
 
-#define FLASH_BASE_ADDRESS 0x08000000U
-#define BANK_SIZE (512U * 1024U)
 #define LINE_BYTES 192U                 /* tools/fw.py の LINE_BYTES と同じ(1 行で送る中身の大きさ) */
 
-SysTick_Type fake_systick;
-SCB_Type fake_scb;
-NVIC_Type fake_nvic;
-
-static uint8_t *s_flash = NULL;         /* 0x08000000 からのバンク 1 */
 static int s_fail_count = 0;
-static int s_reprogram_count = 0;       /* 消えていない所に書こうとした回数(0 でないといけない) */
-static int s_bad_address_count = 0;     /* 走るプログラムの外・そろっていない番地に書こうとした回数 */
-static int s_bad_erase_count = 0;       /* セクタ 8〜63 の外を消そうとした回数 */
-static int s_erase_count = 0;
-static uint32_t s_erased_first = 0;     /* 最後に消した最初のセクタ */
-static uint32_t s_erased_count = 0;     /* 最後に消したセクタの数 */
-static char s_replies[64][64];          /* ブートローダの返事(新しいものから消す) */
+static char s_replies[64][64];          /* ブートローダの返事(64 個まで。それより後は残さない。fill_old_app で空にする) */
 static int s_reply_count = 0;
 
 static void check(bool ok, const char *message)
@@ -65,60 +46,7 @@ static void check(bool ok, const char *message)
   }
 }
 
-/* ---- HAL と UART の代わり ---- */
-
-HAL_StatusTypeDef HAL_FLASH_Unlock(void)
-{
-  return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_FLASH_Lock(void)
-{
-  return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_FLASH_Program(uint32_t type, uint32_t address, uintptr_t data_address)
-{
-  uint32_t aligned = address / PROGRAM_UNIT * PROGRAM_UNIT;
-  if (type != FLASH_TYPEPROGRAM_QUADWORD || aligned != address || address < APP_BASE
-      || address + PROGRAM_UNIT > APP_BASE + APP_MAX_SIZE) {
-    s_bad_address_count = s_bad_address_count + 1;
-    return HAL_ERROR;
-  }
-  uint8_t *place = &s_flash[address - FLASH_BASE_ADDRESS];
-  for (uint32_t i = 0; i < PROGRAM_UNIT; i++) {
-    if (place[i] != 0xFFU) {
-      s_reprogram_count = s_reprogram_count + 1;
-      return HAL_ERROR;
-    }
-  }
-  memcpy(place, (const void *)data_address, PROGRAM_UNIT);
-  return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_FLASHEx_Erase(FLASH_EraseInitTypeDef *erase, uint32_t *sector_error)
-{
-  (void)sector_error;
-  s_erase_count = s_erase_count + 1;
-  if (erase->Banks != FLASH_BANK_1 || erase->Sector < APP_FIRST_SECTOR || erase->Sector + erase->NbSectors > 64U) {
-    s_bad_erase_count = s_bad_erase_count + 1;
-    return HAL_ERROR;
-  }
-  s_erased_first = erase->Sector;
-  s_erased_count = erase->NbSectors;
-  memset(&s_flash[erase->Sector * SECTOR_SIZE], 0xFF, erase->NbSectors * SECTOR_SIZE);
-  return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_RCC_DeInit(void)
-{
-  return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_DeInit(void)
-{
-  return HAL_OK;
-}
+/* ---- UART の代わり(ブートローダの返事を覚える) ---- */
 
 void boot_uart_send(const char *text)
 {
@@ -146,11 +74,11 @@ static void encode_base64(const uint8_t *data, uint32_t length, char *out)
     if (i + 2 < length) {
       b2 = data[i + 2];
     }
-    uint32_t n = b0 * 65536U + b1 * 256U + b2;       /* 24 ビットの数 */
-    uint32_t c0 = n / 262144U;                        /* 上から 6 ビットずつ */
-    uint32_t c1 = n / 4096U - c0 * 64U;
-    uint32_t c2 = n / 64U - (n / 4096U) * 64U;
-    uint32_t c3 = n - (n / 64U) * 64U;
+    uint32_t bits24 = b0 * 65536U + b1 * 256U + b2;  /* 3 バイトを 1 つの 24 ビットの数にする */
+    uint32_t c0 = bits24 / 262144U;                   /* 上から 6 ビットずつ(0〜63)に分ける */
+    uint32_t c1 = bits24 / 4096U - c0 * 64U;
+    uint32_t c2 = bits24 / 64U - (bits24 / 4096U) * 64U;
+    uint32_t c3 = bits24 - (bits24 / 64U) * 64U;
     out[out_pos] = table[c0];
     out[out_pos + 1] = table[c1];
     out[out_pos + 2] = '=';
@@ -249,10 +177,10 @@ static void make_image(uint8_t *image, uint32_t length, unsigned int seed)
   memcpy(&image[4], &reset_handler, 4);
 }
 
-/* 前の走るプログラムが入っていたことにする(消えていない、0 でうめる) */
+/* 前の走るプログラムが入っていたことにして、返事を空にする */
 static void fill_old_app(void)
 {
-  memset(&s_flash[APP_BASE - FLASH_BASE_ADDRESS], 0x00, APP_MAX_SIZE);
+  fake_flash_fill_old_app();
   s_reply_count = 0;
 }
 
@@ -269,12 +197,12 @@ static void test_normal_write(void)
   fill_old_app();
   send_begin(length, crc);
   check(last_reply_is("#OK fw begin"), "fw begin に #OK fw begin を返す");
-  check(s_erased_first == 8 && s_erased_count == 7, "消すのはバンク 1 のセクタ 8 から、50001 バイトが入る 7 つ(56KB)だけ");
+  check(fake_flash_erased_first == 8 && fake_flash_erased_count == 7, "消すのはバンク 1 のセクタ 8 から、50001 バイトが入る 7 つ(56KB)だけ");
   send_all(s_image, length, 0xFFFFFFFFU);
   check(count_replies("#OK fw ") - 1 == 13, "4KB ごと(と最後)に #OK fw <位置> を返す(12 回 + 最後の 1 回)");
   send_line("fw end\n");
   check(last_reply_is("#OK fw end"), "fw end に #OK fw end を返す(CRC が合った)");
-  const uint8_t *app = &s_flash[APP_BASE - FLASH_BASE_ADDRESS];
+  const uint8_t *app = fake_flash_app();
   check(memcmp(app, s_image, length) == 0, "書いた中身が、送った中身と同じ");
   bool tail_erased = true;
   for (uint32_t i = length; i < 7U * SECTOR_SIZE; i++) {
@@ -297,7 +225,7 @@ static void test_interrupted(void)
   for (uint32_t offset = 0; offset < 10000; offset = offset + LINE_BYTES) {
     send_data_line(s_image, length, offset);
   }
-  const uint8_t *app = &s_flash[APP_BASE - FLASH_BASE_ADDRESS];
+  const uint8_t *app = fake_flash_app();
   bool first_erased = true;
   for (uint32_t i = 0; i < FIRST_BLOCK_SIZE; i++) {
     if (app[i] != 0xFFU) {
@@ -325,7 +253,7 @@ static void test_resend(void)
     offset = offset + send_data_line(s_image, length, offset);
   }
   check(count_replies("#OK fw 4224") == 2, "送り直された組にも、もう一度 #OK fw 4224 を返す");
-  check(s_reprogram_count == 0, "同じ中身は書き直さない(二度書きしない)");
+  check(fake_flash_reprogram_count == 0, "同じ中身は書き直さない(二度書きしない)");
   send_all(s_image, length, 0xFFFFFFFFU);
   send_line("fw end\n");
   check(last_reply_is("#OK fw end"), "そのまま最後まで書ける");
@@ -356,16 +284,17 @@ static void test_bad_crc(void)
   send_line("fw end\n");
   check(last_reply_is("#ERR fw crc"), "CRC が合わなければ #ERR fw crc を返す");
   check(boot_flash_app_is_valid() == 0, "先頭を書かないので、走るプログラムは「正しくない」のまま");
+  check(boot_lines_finished() == 0, "走るプログラムへ移らない(書き込みを待つ)");
 }
 
 static void test_too_long(void)
 {
   printf("[6] 長さが大きすぎるとき\n");
   fill_old_app();
-  int erase_count_before = s_erase_count;
+  int erase_count_before = fake_flash_erase_count;
   send_begin(APP_MAX_SIZE + 1U, 0);
   check(last_reply_is("#ERR fw length"), "448KB を超える長さには #ERR fw length を返す");
-  check(s_erase_count == erase_count_before, "何も消さない");
+  check(fake_flash_erase_count == erase_count_before, "何も消さない");
 }
 
 static void test_other_lines(void)
@@ -381,25 +310,24 @@ static void test_other_lines(void)
 
 int main(void)
 {
-  void *place = mmap((void *)(uintptr_t)FLASH_BASE_ADDRESS, BANK_SIZE, PROT_READ | PROT_WRITE,
-                     MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-  if (place != (void *)(uintptr_t)FLASH_BASE_ADDRESS) {
+  if (!fake_flash_init()) {
     printf("Flash の代わりのメモリを 0x08000000 に置けない\n");
     return 1;
   }
-  s_flash = (uint8_t *)place;
-  memset(s_flash, 0x00, BANK_SIZE);
 
-  test_normal_write();
+  /* 「書き終わった」の印(boot_lines_finished)は、本物では fw end のあとすぐ走るプログラムへ移るので、0 に戻さない。
+   * そこで、書き終わらないテスト([7]・[6]・[2]・[5])を先に走らせ、印が 1 にならないことを確かめる */
+  check(boot_lines_finished() == 0, "起動したときは、書き終わっていない");
+  test_other_lines();
+  test_too_long();
   test_interrupted();
+  test_bad_crc();
+  test_normal_write();
   test_resend();
   test_gap();
-  test_bad_crc();
-  test_too_long();
-  test_other_lines();
-  check(s_bad_address_count == 0, "走るプログラムの外・そろっていない番地には、一度も書かない");
-  check(s_bad_erase_count == 0, "バンク 1 のセクタ 8〜63 の外は、一度も消さない");
-  check(s_reprogram_count == 0, "消えていない所には、一度も書かない");
+  check(fake_flash_bad_address_count == 0, "走るプログラムの外・そろっていない番地には、一度も書かない");
+  check(fake_flash_bad_erase_count == 0, "バンク 1 のセクタ 8〜63 の外は、一度も消さない");
+  check(fake_flash_reprogram_count == 0, "消えていない所には、一度も書かない");
 
   if (s_fail_count == 0) {
     printf("すべて成功\n");
