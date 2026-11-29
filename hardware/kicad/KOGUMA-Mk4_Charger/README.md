@@ -7,8 +7,8 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 | ファイル | 中身 |
 |---|---|
 | `KOGUMA-Mk4_Charger.kicad_sch` | 回路図(A2 1 枚)。左上に入力(USB-C、ポリスイッチ、HUSB238、TVS、15V の LED)、左下に守り(過電圧の見張り BQ771817、ラッチ、基板の温度)、真ん中の上に LTC4079、その下にシャント 3 つ、右上に J2・ヒューズ・0Ω(R301〜R304)。シャントとラッチはブロックの中を線でつなぎ、ブロックの間はラベル(ネットの名前)でつなぐ |
-| `KOGUMA-Mk4_Charger.kicad_pcb` | 基板(84 × 36mm、2 層、1.6mm)。配線済み(表に信号、裏はほぼ全面 GND のベタ)。KiCad 7 の DRC でエラー 0・つながっていないもの 0 |
-| `KOGUMA-Mk4_Charger.kicad_pro` | プロジェクト。ネットクラス Power(0.5mm: GND、/VBUS、/VBUS_F、/BAL*、/BAT_*、/S?_C)と Default(0.25mm) |
+| `KOGUMA-Mk4_Charger.kicad_pcb` | 基板(84 × 36mm、2 層、1.6mm)。配線済み(表に信号、裏はほぼ全面 GND のベタ)。KiCad 7 の DRC でエラー 0・つながっていないもの 0。U100 の足の形はペーストの窓を変えてある(ライブラリから更新しない) |
+| `KOGUMA-Mk4_Charger.kicad_pro` | プロジェクト。ネットクラス Power(0.5mm: GND、/VBUS、/VBUS_F、/IN_SW、/BAL*、/S?_C)、Battery(0.25mm・間 0.45mm: /BAT_*)と Default(0.25mm) |
 | `KOGUMA-Mk4_Charger.kicad_sym` | このプロジェクト用の記号: LTC4079(データシート Rev.A の PIN FUNCTIONS)、HUSB238(データシート Rev.2.5 の表 1)、TLV431(Diodes の SOT23: 1 REF・2 K・3 A)、D_TVS_Uni(単方向の TVS)、BQ7718(データシート SLUSAX1L の表 6-1) |
 | `sym-lib-table` | 上の記号をプロジェクトのライブラリとして登録する |
 | `KOGUMA-Mk4_Charger.pretty/` | このプロジェクト用の足の形: BQ7718 の WSON-8(TI の DPJ0008A、4 × 3mm、データシートの Land Pattern から。KiCad の標準にない) |

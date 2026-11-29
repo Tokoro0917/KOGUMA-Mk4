@@ -464,7 +464,11 @@ def symbol_text(lib_id, reference, value, x, y, angle, footprint, lcsc, datashee
     if mirror:
         mirror_text = " (mirror x)"
     text = f'  (symbol (lib_id "{lib_id}") (at {fmt(x)} {fmt(y)} {angle}){mirror_text} (unit 1)\n'
-    text += '    (in_bom yes) (on_board yes) (dnp no)\n'
+    # テスト用のパッドと取り付けの穴は部品がないので BOM に入れない(JLC の BOM で「LCSC の番号がない」と出ないように)
+    in_bom = "yes"
+    if reference.startswith("TP") or reference.startswith("H"):
+        in_bom = "no"
+    text += f'    (in_bom {in_bom}) (on_board yes) (dnp no)\n'
     text += f'    (uuid {new_uuid()})\n'
     text += f'    (property "Reference" "{reference}" (at {fmt(ref_place[0])} {fmt(ref_place[1])} {field_angle})\n      {effects_text(ref_place[2], ref_place[3])}\n    )\n'
     text += f'    (property "Value" "{value}" (at {fmt(val_place[0])} {fmt(val_place[1])} {field_angle})\n      {effects_text(val_place[2], val_place[3])}\n    )\n'

@@ -65,6 +65,9 @@ EP_VIAS = {
 # 裏の GND のベタのすぐそば(0.2mm)はなるべく通さない(裏は 6 倍の重さ。表だけに限ると J2 のまわりで交差が解けない)
 TOP_PREFERRED_NETS = ["/BAT_P", "/BAT_B1", "/BAT_B2"]
 COST_BACK_TOP_PREFERRED = 6.0
+# 電池の線(ヒューズの前)とほかの銅の間(mm)。ふつうの 0.2mm より広く(ヒューズで守られない電池の銅なので、
+# 製造の欠陥でほかのネットとつながりにくいように)。.kicad_pro のネットクラス Battery と同じ
+BATTERY_CLEARANCE = 0.45
 
 # 最初に引くネット(LTC4079 のピンのまわり)
 FIRST_NETS = ["/FB", "/FBG", "/TIMER", "/PROG", "/EN", "/NTCBIAS", "/NTC", "/CHRG"]
@@ -101,6 +104,7 @@ class Board:
         # ビアを置いてはいけない升目(IC の本体の下)
         self.via_keepout = numpy.zeros((self.nx, self.ny), dtype=bool)
         self.net_items = {}
+        self.battery_codes = []
         # GND をもうつないだパッドの位置(stitch_ground が使う)
         self.ground_done = []
         # 通れない升目の地図の使い回し: 銅を書くたびに version を 1 つ進め、同じ version なら前に作った地図を使う
@@ -109,6 +113,8 @@ class Board:
         self.via_cache = {}
         for name, item in board.GetNetInfo().NetsByName().items():
             self.net_items[str(name)] = item
+            if str(name) in TOP_PREFERRED_NETS:
+                self.battery_codes.append(item.GetNetCode())
         self.mark_edges()
 
     # --- 座標の変換 ---
@@ -225,12 +231,24 @@ class Board:
         key = ("blocked", net, width, self.version)
         if key in self.map_cache:
             return self.map_cache[key]
-        limit = (width / 2 + CLEARANCE + MARGIN) / GRID
+        # 間の決まり: ふつうは CLEARANCE。電池の線(BATTERY_NETS)とほかのネットの間は BATTERY_CLEARANCE
+        clearance = CLEARANCE
+        if net in self.battery_codes:
+            clearance = BATTERY_CLEARANCE
+        limit = (width / 2 + clearance + MARGIN) / GRID
+        limit_battery = (width / 2 + BATTERY_CLEARANCE + MARGIN) / GRID
         maps = []
         for layer_index in [0, 1]:
-            other = (self.owner[layer_index] != FREE) & (self.owner[layer_index] != net)
+            owner = self.owner[layer_index]
+            other = (owner != FREE) & (owner != net)
             distance = ndimage.distance_transform_edt(~other)
-            maps.append(distance < limit)
+            blocked = distance < limit
+            # 電池の線からは、どのネットも BATTERY_CLEARANCE 離す
+            battery = numpy.isin(owner, self.battery_codes) & (owner != net)
+            if battery.any():
+                distance_battery = ndimage.distance_transform_edt(~battery)
+                blocked = blocked | (distance_battery < limit_battery)
+            maps.append(blocked)
         self.map_cache = {key: maps}
         return maps
 
@@ -239,12 +257,21 @@ class Board:
         key = ("via", net, self.version)
         if key in self.via_cache:
             return self.via_cache[key]
-        limit = (VIA_DIAMETER / 2 + CLEARANCE + MARGIN) / GRID
+        clearance = CLEARANCE
+        if net in self.battery_codes:
+            clearance = BATTERY_CLEARANCE
+        limit = (VIA_DIAMETER / 2 + clearance + MARGIN) / GRID
+        limit_battery = (VIA_DIAMETER / 2 + BATTERY_CLEARANCE + MARGIN) / GRID
         ok = numpy.ones((self.nx, self.ny), dtype=bool)
         for layer_index in [0, 1]:
-            other = (self.owner[layer_index] != FREE) & (self.owner[layer_index] != net)
+            owner = self.owner[layer_index]
+            other = (owner != FREE) & (owner != net)
             distance = ndimage.distance_transform_edt(~other)
             ok &= distance >= limit
+            # 電池の線からは BATTERY_CLEARANCE 離す
+            battery = numpy.isin(owner, self.battery_codes) & (owner != net)
+            if battery.any():
+                ok &= ndimage.distance_transform_edt(~battery) >= limit_battery
         pad_distance = ndimage.distance_transform_edt(~self.pad_cells_any)
         ok &= pad_distance >= limit
         ok &= ~self.via_keepout
@@ -674,6 +701,67 @@ def stitch_ground(grid, only=None):
     return failed
 
 
+def remove_dangling_tracks(board):
+    """端が何にもつながっていない線(道をならしたときに残る短いかけら)を消す。消すものがなくなるまでくり返す。
+    pcbnew の Python は、たくさんの物を何度も取り出すと形が崩れることがあるので、先に座標を数字で取り出しておく"""
+    pads = None
+    removed = 0
+    while True:
+        items = []
+        for item in board.GetTracks():
+            if item.GetClass() == "PCB_VIA":
+                p = item.GetPosition()
+                items.append(("via", item.GetNetCode(), -1, p.x, p.y, p.x, p.y, item.GetWidth(), item))
+            else:
+                a = item.GetStart()
+                b = item.GetEnd()
+                items.append(("track", item.GetNetCode(), item.GetLayer(), a.x, a.y, b.x, b.y, item.GetWidth(), item))
+        # パッドは、線を取り出したあとで一度だけ取り出す(先に部品を取り出すと、線の取り出しに失敗することがあった)
+        if pads is None:
+            pads = []
+            for fp in board.GetFootprints():
+                for pad in fp.Pads():
+                    box = pad.GetBoundingBox()
+                    pads.append((pad.GetNetCode(), pad.IsOnLayer(pcbnew.F_Cu), pad.IsOnLayer(pcbnew.B_Cu),
+                                 box.GetLeft(), box.GetTop(), box.GetRight(), box.GetBottom()))
+        dangling = []
+        for index, entry in enumerate(items):
+            if entry[0] != "track":
+                continue
+            for end in [(entry[3], entry[4]), (entry[5], entry[6])]:
+                if not end_connected(entry, index, end, items, pads):
+                    dangling.append(entry[8])
+                    break
+        if not dangling:
+            break
+        for track in dangling:
+            board.Remove(track)
+            removed = removed + 1
+    print(f"ぶら下がった線を消した: {removed} 本")
+
+
+def end_connected(entry, index, end, items, pads):
+    """線の端 end(x, y)が、同じネットのパッド・ビア・ほかの線の端につながっているか"""
+    kind, net, layer, x0, y0, x1, y1, width, item = entry
+    ex, ey = end
+    for pad_net, on_front, on_back, left, top, right, bottom in pads:
+        on_layer = (layer == pcbnew.F_Cu and on_front) or (layer == pcbnew.B_Cu and on_back)
+        if pad_net == net and on_layer and left <= ex <= right and top <= ey <= bottom:
+            return True
+    for other_index, other in enumerate(items):
+        if other_index == index or other[1] != net:
+            continue
+        if other[0] == "via":
+            if math.hypot(other[3] - ex, other[4] - ey) <= other[7] / 2:
+                return True
+        elif other[2] == layer:
+            # KiCad は線どうしを端の点でつながっていると見る(相手の線の途中に乗っているだけだと「ぶら下がり」)
+            for ox, oy in [(other[3], other[4]), (other[5], other[6])]:
+                if math.hypot(ox - ex, oy - ey) <= max(width, other[7]) / 2:
+                    return True
+    return False
+
+
 def add_ground_grid(grid):
     """空いている所に 2mm ごとに GND のビアを打つ(表の GND のベタが島になって消えないように、熱も裏へ広げる)。
     ほかのネットの銅から 1mm 以上離れた所だけ"""
@@ -858,6 +946,7 @@ def main():
     vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
     print(f"線 {len(tracks)} 本、ビア {len(vias)} 個")
 
+    remove_dangling_tracks(board)
     add_ground_grid(grid)
     add_zones(board)
     filler = pcbnew.ZONE_FILLER(board)

@@ -99,9 +99,11 @@ def placements():
     spots["R207"] = (25.0, 29.4, 0)
     spots["C205"] = (28.0, 29.4, 0)
     spots["R205"] = (31.0, 29.4, 0)
-    spots["D202"] = (24.0, 32.4, 0)
-    spots["R206"] = (28.2, 32.4, 0)
-    spots["D201"] = (31.6, 32.4, 0)
+    # 下の列: 左から R206(VBUS_F から)→ D201(OVP の LED、アノードを左)→ D202(OVP は右の U200 から来る)。
+    # VBUS_F は左から、OVP は右から来るので、2 本が交差しない
+    spots["R206"] = (24.0, 32.4, 0)
+    spots["D201"] = (27.0, 32.4, 180)
+    spots["D202"] = (31.6, 32.4, 0)
     # シャント(セル 1〜3 を上から)。左から 分圧 → TLV431 → ベースの抵抗 → PNP → 逃がす抵抗 2 本 → コンデンサ → ダンパ
     for k in [1, 2, 3]:
         n = f"1{k}"
@@ -165,7 +167,7 @@ SILK_TEXTS = [
     ("VIN", 19.0, 21.0, 1.0),
     ("GND", 19.1, 23.6, 1.0),
     ("PROG", 11.2, 21.2, 1.0),
-    ("OVP", 31.6, 34.3, 1.0),
+    ("OVP", 27.0, 34.3, 1.0),
     ("SHUNT", 66.0, 31.0, 1.0),
     # JLC が注文の番号を刷る場所(注文の画面で「Specify a location」を選ぶ)
     ("JLCJLCJLCJLC", 71.0, 2.4, 0.8),
@@ -275,6 +277,12 @@ def write_project():
                  "diff_pair_gap": 0.25, "diff_pair_width": 0.2, "diff_pair_via_gap": 0.25,
                  "microvia_diameter": 0.3, "microvia_drill": 0.1, "line_style": 0, "wire_width": 6,
                  "bus_width": 12, "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)"},
+                # Battery: ヒューズの前の電池の線(J2 → ヒューズ・見張りの入力)。ほかの銅から 0.45mm 離す。
+                # 流れるのは充電の 0.2A とシャントの電流くらい(0.25mm で足りる)
+                {"name": "Battery", "clearance": 0.45, "track_width": 0.25, "via_diameter": 0.6, "via_drill": 0.3,
+                 "diff_pair_gap": 0.25, "diff_pair_width": 0.2, "diff_pair_via_gap": 0.25,
+                 "microvia_diameter": 0.3, "microvia_drill": 0.1, "line_style": 0, "wire_width": 6,
+                 "bus_width": 12, "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)"},
                 {"name": "Power", "clearance": 0.2, "track_width": 0.5, "via_diameter": 0.8, "via_drill": 0.4,
                  "diff_pair_gap": 0.25, "diff_pair_width": 0.2, "diff_pair_via_gap": 0.25,
                  "microvia_diameter": 0.3, "microvia_drill": 0.1, "line_style": 0, "wire_width": 6,
@@ -289,7 +297,7 @@ def write_project():
                 {"netclass": "Power", "pattern": "/VBUS_F"},
                 {"netclass": "Power", "pattern": "/BAL*"},
                 {"netclass": "Power", "pattern": "/S?_C"},
-                {"netclass": "Power", "pattern": "/BAT_*"},
+                {"netclass": "Battery", "pattern": "/BAT_*"},
                 {"netclass": "Power", "pattern": "/IN_SW"},
             ],
         },
@@ -419,6 +427,10 @@ def place(parts, nets):
                 pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
             if key in WIDE_CLEARANCE_PADS:
                 pad.SetLocalClearance(mm(WIDE_CLEARANCE_PADS[key]))
+            # J2 の穴は 1.0mm(足の形は 0.95mm)。XH のピンは 0.64mm 角(対角 0.905mm)で、JLC の穴の誤差(±0.08mm)で
+            # きつくならないように。データシートの図の数字はこの環境では読めなかった
+            if ref == "J2":
+                pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
             # 0603・0805 の小さな部品は、熱のためのベタ(S?_C・BAL1・BAL2。じかにつなぐ設定)の中でもサーマルにする
             if "0603" in fp_name or "0805" in fp_name:
                 pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL)
