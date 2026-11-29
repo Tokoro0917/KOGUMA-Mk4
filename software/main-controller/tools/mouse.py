@@ -39,7 +39,8 @@ import zlib
 
 import fw   # 同じフォルダの fw.py(つなぎ方と書き込みの手順を使う)
 
-LOGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'logs')   # software/main-controller/logs
+# 保存する場所: software/main-controller/logs。環境変数 KOGUMA_LOGS_DIR があれば、そこ(試すとき。test/check_bringup_commands.py)
+LOGS_DIR = os.environ.get('KOGUMA_LOGS_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'logs'))
 
 
 class BlockSaver:

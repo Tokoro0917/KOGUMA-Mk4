@@ -19,6 +19,7 @@
 #   test_wall_ctrl  壁の終わりの見分け（App/ctrl/wall_ctrl.c）、壁の終わり・柱の端（App/ctrl/side_edge.c）。壁センサは仮。
 #                   ./test_wall_ctrl --replay ファイル… で、実機の走行ログから端を見つける
 #   test_wall_table.py  壁までの距離の表を作る道具(../tools/wall_table.py)と、mouse.py の sensor の保存(Python)
+#   check_bringup_commands.py  BRINGUP.md の PC の命令を、にせの機体で全部打ってみる(make では走らせない。pyserial がいる。CI の viewer-test で走る)
 
 APP_DIR = ../KOGUMA-Mk4/App
 
