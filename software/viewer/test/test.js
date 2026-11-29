@@ -68,6 +68,23 @@ const VIEWER = 'file://' + path.resolve(__dirname, '..', 'viewer.html');
     return first[0].crcOk === true && again[0].crcOk === true;
   });
   if (!resultOk) problems.push('行の頭に空白がある RESULT を保存して読み直すと、確かめの数が合わない');
+  // メモ(壁までの距離の表を作るとき): 欄に書いてから届いたセンサ値の記録は、名前と 1 行目にメモが入り、開き直しても読める
+  const memoResult = await p.evaluate(() => {
+    $('memo').value = 'R 104mm';
+    const body = ['sensor,average,min,max,mm', 'FL,3243.9,3239,3249,84.0', 'L,1490.0,1484,1497,84.0', 'R,952.0,946,958,84.0', 'FR,3240.2,3234,3248,84.0'];
+    const bytes = new TextEncoder().encode(body.map((l) => l + '\n').join(''));
+    serialParser.feed('#BEGIN SENSOR n=1000\r\n' + body.map((l) => l + '\r\n').join('') + `#END SENSOR crc=${crc32(bytes).toString(16).padStart(8, '0')} len=${bytes.length}\r\n`);
+    $('memo').value = '';
+    const b = blocks[blocks.length - 1];
+    const again = [];
+    new Parser(() => {}, (x) => again.push(x)).feed(b.raw);
+    return { name: fileName(b), first: b.raw.split('\n')[0], crcOk: b.crcOk, againMemo: again.length ? again[0].memo : null, againCrc: again.length ? again[0].crcOk : null };
+  });
+  await p.waitForTimeout(600);	// 届いた記録をビューアが選んで描き終わるのを待つ(このあとの書き込みの画面を、上書きされないように)
+  console.log('メモ:', JSON.stringify(memoResult));
+  if (!memoResult.name.endsWith('_sensor_R-104mm.txt')) problems.push('メモがファイル名に入らない: ' + memoResult.name);
+  if (memoResult.first !== '# memo: R 104mm') problems.push('メモがファイルの 1 行目に入らない');
+  if (memoResult.againMemo !== 'R 104mm' || memoResult.againCrc !== true) problems.push('メモ付きのファイルを開き直すと、メモか確かめの数が読めない');
   console.log('本物の出力の確かめ:', problems.length ? problems : 'すべてよい');
   if (problems.length) process.exitCode = 1;
 
