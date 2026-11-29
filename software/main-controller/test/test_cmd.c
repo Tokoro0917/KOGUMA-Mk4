@@ -12,6 +12,7 @@
  */
 #define _POSIX_C_SOURCE 200809L  /* fileno・dup を使うため(test_output.c と同じ) */
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -108,6 +109,10 @@ void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
   }
 }
 float current_get_battery_v(void) { return 11.82f; }
+static bool s_turn_heading_fix = false;
+void run_set_turn_heading_fix(bool on) { s_turn_heading_fix = on; }
+static float s_gyro_scale = 0.0f;
+void imu_set_gyro_scale(float scale) { s_gyro_scale = scale; }
 /* stats のための仮の値 */
 void scheduler_take_stats(scheduler_stats_t *stats)
 {
@@ -237,6 +242,13 @@ static void test_set(void)
   check(reply_has("#ERR unknown name: nothing"), "知らない名前は断る");
   send("set buzzer.mute 1\n");
   check(s_mute, "buzzer.mute 1 でブザーを鳴らさない");
+  check(s_turn_heading_fix && s_gyro_scale == 1.0f, "初めは turn.fix_heading 1(直す)、imu.gyro_scale 1.0");
+  send("set turn.fix_heading 0\n");
+  check(!s_turn_heading_fix, "turn.fix_heading 0 で、ターンの向きを直さない(ctrl/run.c に渡る)");
+  send("set imu.gyro_scale 1.012\n");
+  check(fabsf(s_gyro_scale - 1.012f) < 1e-6f, "imu.gyro_scale がジャイロに渡る");
+  send("set imu.gyro_scale 1.2\n");
+  check(reply_has("#ERR range"), "imu.gyro_scale は 0.95〜1.05 まで");
   send("get params\n");
   check(reply_has("current.limit_mA=2500") && reply_has("#OK get params"), "get params で 名前=値 と #OK get params");
 }

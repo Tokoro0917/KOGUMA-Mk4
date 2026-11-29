@@ -26,6 +26,7 @@ float imu_get_gyro_z_dps(void);
 /* ゼロ点を測り終えてからの角度 [deg]（左回りが +） */
 float imu_get_angle_deg(void);
 uint32_t imu_get_error_count(void);
+void imu_set_gyro_scale(float scale);
 /* 加速度 [m/s²]。x・y がどちら向きかは、ステップ7 で使うときに実機で確かめる */
 float imu_get_accel_x_mps2(void);
 float imu_get_accel_y_mps2(void);

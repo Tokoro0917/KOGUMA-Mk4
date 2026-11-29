@@ -65,6 +65,10 @@ static volatile float s_gyro_z_dps = 0.0f;
 static volatile double s_angle_sum_deg = 0.0;
 static volatile float s_angle_deg = 0.0f;     /* s_angle_sum_deg の写し(読む用) */
 static volatile uint32_t s_error_count = 0;   /* SPI のやり取りに失敗した回数(sys/failsafe.c が見る) */
+/* 角速度にかける倍率(1.0 で直さない)。LSM6DSR の倍率は部品ごとに ±1% ばらつく(データシートの表 2、G_So%)。
+ * 1% ずれると 90° 曲がるたびに 0.9° ずれ、シミュレーションでは最短走行の約 3 割が柱に当たった。
+ * 実機で測って(BRINGUP.md の 7 章)、set imu.gyro_scale で入れる(2026-11-29) */
+static volatile float s_gyro_scale = 1.0f;
 static volatile float s_accel_x_mps2 = 0.0f;
 static volatile float s_accel_y_mps2 = 0.0f;
 static volatile float s_gyro_offset_dps = 0.0f;
@@ -200,10 +204,16 @@ void imu_update(void)
     return;
   }
 
-  s_gyro_z_dps = raw_dps - s_gyro_offset_dps;
+  s_gyro_z_dps = (raw_dps - s_gyro_offset_dps) * s_gyro_scale;
   /* 角度 = 角速度 × 時間 を足していく(1 回は 1 / CTRL_FREQ_HZ 秒 = 0.25ms) */
   s_angle_sum_deg = s_angle_sum_deg + s_gyro_z_dps / CTRL_FREQ_HZ;
   s_angle_deg = s_angle_sum_deg;
+}
+
+/* 角速度にかける倍率を決める(sys/params.c の imu.gyro_scale) */
+void imu_set_gyro_scale(float scale)
+{
+  s_gyro_scale = scale;
 }
 
 /* SPI のやり取りに失敗した回数(起動してから) */
