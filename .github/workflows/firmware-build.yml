@@ -4,12 +4,13 @@ name: firmware-build
 # ARM 向けにビルドできることと、App/ の PC 上のテスト(software/main-controller/test の make)が通ることを確かめる。
 # ToraNeko.Mk3 の .github/workflows/firmware-build.yml と同じ形(2026-11-28)。
 # 2026-11-29: ビューアの試験(software/viewer/test)を足した。本物のファームウェアの出力を、ビューアが読めるかを確かめる。
+#   BRINGUP.md の PC の命令を、にせの機体(tools/fake_mouse.py)で全部打ってみる確かめも足した(命令の書き間違いを見つける)。
 #   道具(software/main-controller/tools。wall_table.py・mouse.py は make の test_wall_table.py で試す)とビューアを変えたときも走らせる
 on:
   push:
-    paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/main-controller/tools/**', 'software/bootloader/**', 'software/viewer/**', '.github/workflows/firmware-build.yml']
+    paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/main-controller/tools/**', 'software/main-controller/BRINGUP.md', 'software/bootloader/**', 'software/viewer/**', '.github/workflows/firmware-build.yml']
   pull_request:
-    paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/main-controller/tools/**', 'software/bootloader/**', 'software/viewer/**', '.github/workflows/firmware-build.yml']
+    paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/main-controller/tools/**', 'software/main-controller/BRINGUP.md', 'software/bootloader/**', 'software/viewer/**', '.github/workflows/firmware-build.yml']
 
 jobs:
   build:
@@ -101,3 +102,9 @@ jobs:
       - name: ビューアの試験(見本・本物の出力を読めるか、にせの機体に書き込めるか。software/viewer/README.md の「試験」)
         working-directory: software/viewer/test
         run: OUT_DIR=/tmp python3 make_sample.py && OUT_DIR=/tmp node test.js
+
+      - name: BRINGUP.md の PC の命令を、にせの機体で全部打ってみる(software/main-controller/test/check_bringup_commands.py)
+        working-directory: software/main-controller/test
+        run: |
+          python3 -m pip install --quiet pyserial
+          python3 check_bringup_commands.py

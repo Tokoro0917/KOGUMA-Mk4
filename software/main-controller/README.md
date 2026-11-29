@@ -10,7 +10,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 - RAM・キャッシュ・DMA の決まり: [../../docs/firmware_memory.md](../../docs/firmware_memory.md)
 - 無線(BLE)とブートローダ: [../../docs/ble.md](../../docs/ble.md)。ブートローダは [../bootloader/](../bootloader/README.md)、HY0020 は [../ble/](../ble/README.md)、無線で書き込む道具は [tools/fw.py](tools/fw.py)
 - ビューア(ログを見る・コマンドを送る・書き込む。Chrome・Edge で開く): [../viewer/](../viewer/README.md)
-- コマンドで動かす道具: [tools/mouse.py](tools/mouse.py)(状態・コマンド・走らせてログを取る・書き込み・ログのまとめ。Claude が作者の PC の上で動かせるように作った)。試すときは、にせの機体 [tools/fake_mouse.py](tools/fake_mouse.py) を相手にする
+- コマンドで動かす道具: [tools/mouse.py](tools/mouse.py)(状態・コマンド・走らせてログを取る・書き込み・ログのまとめ。Claude が作者の PC の上で動かせるように作った)。試すときは、にせの機体 [tools/fake_mouse.py](tools/fake_mouse.py) を相手にする([test/check_bringup_commands.py](test/check_bringup_commands.py) が、BRINGUP.md の PC の命令を、にせの機体で全部打ってみる。CI でも走る)
 - 実機の出力を残すフォルダ: [logs/](logs/README.md)(ビューア・`mouse.py` が保存する。`git logs` で GitHub に送る: [tools/push_logs.sh](tools/push_logs.sh))
 - 壁までの距離の表を作る道具: [tools/wall_table.py](tools/wall_table.py)(`mouse.py sensor` で保存したセンサ値の記録から、表と、横の壁の補正の強さを出す。BRINGUP.md の 10 章)
 - コードの書き方: リポジトリの一番上の [CLAUDE.md](../../CLAUDE.md)(ToraNeko と同じ)

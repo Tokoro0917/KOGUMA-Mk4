@@ -111,7 +111,7 @@ class FakeMouse:
         self.mode = (0, 0)                # 今のモードと No.
         self.run_until = 0.0              # この時刻までは「走っている」
         self.log = sample_log('run')      # get log で返すログ
-        self.log_rows = 0                 # #STATUS の log=(ログの行の数。走るたびに変わる)
+        self.log_rows = 500               # #STATUS の log=(ログの行の数。走るたびに変わる)。初めから前の走りのログがあることにする
 
     def status_line(self):
         state = 'idle'
@@ -132,6 +132,10 @@ class FakeMouse:
     def handle_app(self, line):
         if line == 'status':
             return [self.status_line()]
+        if line == 'stats':
+            # 本物(sys/cmd.c の command_stats)と同じ項目と並び
+            return ['#STATS n20k=20000 n4k=4000 busy20k_us=6 busy4k_us=70 period4k_us=249..251 encL=0 encR=0 '
+                    'encErrL=0 encErrR=0 imuErr=0 gyro_deg=0.03 iL_mA=2 iR_mA=-1 batt=11.82 rxErr=0 rxDrop=0 txDrop=0']
         if time.time() < self.run_until and line != 'stop':
             return ['#ERR busy']
         if line.startswith('set '):
@@ -139,6 +143,8 @@ class FakeMouse:
             old = self.params.get(words[1], ('0', '0..1', ''))
             self.params[words[1]] = (words[2], old[1], old[2])
             return ['#OK set ' + words[1]]
+        if line == 'save':
+            return ['#OK save']
         if line == 'get params':
             result = []
             for name in self.params:
