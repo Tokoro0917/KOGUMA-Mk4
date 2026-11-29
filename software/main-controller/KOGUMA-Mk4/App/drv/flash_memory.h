@@ -10,6 +10,9 @@
  *   FLASH_AREA_GOAL    0x08080000〜(32KB = セクタ 4 つ): ゴールの位置・感度の倍率・壁制御の目標
  *   FLASH_AREA_MAZE    0x08088000〜(32KB): 迷路
  *   FLASH_AREA_PARAMS  0x08090000〜(32KB): コマンドで変えた値(sys/params.c)
+ *   FLASH_BLOCK_LOG     0x08098000〜(264KB = セクタ 33 個): 最後のログ(256KB + 見出し。sys/log.c)
+ *   FLASH_BLOCK_EXPLORE 0x080DA000〜(48KB = セクタ 6 個): 最後の探索の判断のログ
+ * ログは大きいので、語(4 バイト)ずつではなく、16 バイトずつそのまま書く(flash_memory_write_block16)。
  * バンク 2 を消している・書いているあいだも、CPU はバンク 1 のプログラムを読み続けられる(止まらない)。
  *
  * ■ H562 の Flash の性質(ToraNeko の F411 と違う所)
@@ -37,7 +40,17 @@ typedef enum {
 /* 消したあとの語の値 */
 #define FLASH_ERASED_WORD 0xFFFFFFFF
 
+/* ログの保存場所(16 バイトずつ書く) */
+typedef enum {
+  FLASH_BLOCK_LOG = 0,      /* 走行ログなど(256KB + 見出し) */
+  FLASH_BLOCK_EXPLORE = 1,  /* 探索の判断のログ(48KB) */
+} flash_block_t;
+
 bool flash_memory_erase(flash_area_t area);
+bool flash_memory_erase_block(flash_block_t block);
+bool flash_memory_write_block16(flash_block_t block, uint32_t offset, const uint8_t data[16]);
+void flash_memory_read_block(flash_block_t block, uint32_t offset, uint8_t data[], uint32_t length);
+uint32_t flash_memory_get_block_bytes(flash_block_t block);
 bool flash_memory_write_word(flash_area_t area, int index, uint32_t value);
 uint32_t flash_memory_read_word(flash_area_t area, int index);
 

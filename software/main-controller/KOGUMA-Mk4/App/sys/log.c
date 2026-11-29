@@ -22,6 +22,13 @@
  *   - log_start() は、ほかの変数を全部書いてから、最後に s_recording を true にする
  *   - log_print() は、log_stop() のあと(記録していないとき)に呼ぶ
  *
+ * ■ Flash に残す(log_save_to_flash()。走り終わったら sys/mode.c が呼ぶ)
+ * 電源を切っても見られるように、最後のログと探索の判断のログを Flash(バンク 2。drv/flash_memory.h)に写す。
+ * 電源を入れたら log_load_from_flash() で RAM に戻す(get log でまた出せる)。形:
+ *   ログ: 先頭の 32 バイトが見出し(目印・種類・行数・次に書く行・間隔・何回に 1 行・確かめの数)、32 バイト目から RAM の中身そのまま
+ *   探索の判断: 先頭の 16 バイトが見出し(目印・行数・確かめの数)、16 バイト目から行の並びそのまま
+ * 見出しは最後に書く(書いている途中で電源が切れたら、目印がないので読まない)。確かめの数は、中身のバイトを全部足したもの。
+ *
  * ■ 出力の形(ビューア software/viewer/viewer.html で読める。KOGUMA・ToraNeko と同じ形に kind を足した)
  *   #BEGIN LOG kind=種類 dt=間隔[s] n=行数 div=間隔[ms] full=一周したか(1/0)
  *   列名の行
@@ -38,8 +45,11 @@
 #include "config/robot_params.h"
 #include "ctrl/current_ctrl.h"
 #include "ctrl/odometry.h"
+#include "ctrl/wall_ctrl.h"
 #include "drv/current.h"
+#include "drv/flash_memory.h"
 #include "drv/imu.h"
+#include "drv/timebase.h"
 #include "drv/uart.h"
 #include "drv/wall.h"
 #include "sys/params.h"
@@ -119,6 +129,25 @@ typedef struct {
 } sensor_row_t;
 
 static uint8_t s_area[LOG_AREA_BYTES] SRAM3_DATA;
+
+/* 探索の判断の 1 行(24 バイト。docs/log.md の 5 章) */
+typedef struct {
+  uint32_t time_ms;        /* t_ms: 探索の始めからの時刻 [ms] */
+  int16_t sensor[4];       /* s_FL・s_L・s_R・s_FR */
+  uint16_t calc_us;        /* calc_us: 行き先の計算にかかった時間 [µs](65535 で頭打ち) */
+  int16_t speed;           /* v: そのときの速度 [mm/s] */
+  int8_t x;                /* cell_x */
+  int8_t y;                /* cell_y */
+  int8_t dir;              /* dir(0 北、1 東、2 南、3 西) */
+  int8_t walls[3];         /* wall_F・wall_L・wall_R(1 あり、0 なし) */
+  int8_t action;           /* action(0 直進、1 左、2 右、3 反転、4 止まる、5 既知区間をまとめて走る) */
+  int8_t reserved;         /* そろえるための空き */
+} explore_row_t;
+
+/* 探索の判断の行の場所。s_area と同じく、バイトの並びとして持ち、行の番号 × 24 の所に memcpy で写す */
+static uint8_t s_explore_area[LOG_EXPLORE_ROW_MAX * sizeof(explore_row_t)] SRAM3_DATA;
+static int s_explore_count = 0;           /* 書いた行の数(いっぱいになったら、それより先は残さない) */
+static uint32_t s_explore_start_ms = 0;   /* 探索を始めた時刻 [ms] */
 
 /* 割り込み(log_record など)と普通の処理の両方から使う変数 */
 static volatile bool s_recording = false;         /* 記録中か */
@@ -504,4 +533,222 @@ void log_print(void)
 
   uart_wait_free(LINE_LENGTH_MAX);
   printf("#END LOG\r\n");
+}
+
+/* 探索の判断のログを最初から取る(探索の始めに sys/explore.c が呼ぶ) */
+void log_explore_start(void)
+{
+  s_explore_count = 0;
+  s_explore_start_ms = timebase_get_ms();
+}
+
+/* bool を 0・1 にする */
+static int8_t bool_to_int8(bool value)
+{
+  if (value) {
+    return 1;
+  }
+  return 0;
+}
+
+/* 探索の判断を 1 行残す(区画で動きを決めるたびに sys/explore.c が呼ぶ。メインの処理の中)。
+ * 壁センサの値と速さは、ここで今の値を読む。2000 行(2000 区画)でいっぱいになったら、それより先は残さない */
+void log_record_explore(int x, int y, int dir, bool wall_front, bool wall_left, bool wall_right, int action, uint32_t calc_us)
+{
+  if (s_explore_count >= LOG_EXPLORE_ROW_MAX) {
+    return;
+  }
+  explore_row_t row;
+  row.time_ms = timebase_get_ms() - s_explore_start_ms;
+  row.sensor[0] = to_int16((float)wall_ctrl_get_front_left(), 1.0f);
+  row.sensor[1] = to_int16((float)wall_ctrl_get_left(), 1.0f);
+  row.sensor[2] = to_int16((float)wall_ctrl_get_right(), 1.0f);
+  row.sensor[3] = to_int16((float)wall_ctrl_get_front_right(), 1.0f);
+  if (calc_us > 65535) {
+    calc_us = 65535;
+  }
+  row.calc_us = (uint16_t)calc_us;
+  row.speed = to_int16(odometry_get_speed_mm_s(), SCALE_SPEED);
+  row.x = (int8_t)x;
+  row.y = (int8_t)y;
+  row.dir = (int8_t)dir;
+  row.walls[0] = bool_to_int8(wall_front);
+  row.walls[1] = bool_to_int8(wall_left);
+  row.walls[2] = bool_to_int8(wall_right);
+  row.action = (int8_t)action;
+  row.reserved = 0;
+  memcpy(&s_explore_area[s_explore_count * sizeof(explore_row_t)], &row, sizeof(row));
+  s_explore_count = s_explore_count + 1;
+}
+
+/* 探索の判断のログの行数 */
+int log_get_explore_count(void)
+{
+  return s_explore_count;
+}
+
+/* 探索の判断のログを、ビューアで読める形で出す(docs/log.md の 5 章)。
+ *   #BEGIN EXPLORE n=行数
+ *   列名の行
+ *   値の行(CSV)
+ *   #END EXPLORE */
+void log_print_explore(void)
+{
+  uart_wait_free(LINE_LENGTH_MAX);
+  printf("\r\n#BEGIN EXPLORE n=%d\r\n", s_explore_count);
+  uart_wait_free(LINE_LENGTH_MAX);
+  printf("t_ms,cell_x,cell_y,dir,wall_F,wall_L,wall_R,s_FL,s_L,s_R,s_FR,action,calc_us,v\r\n");
+  for (int i = 0; i < s_explore_count; i++) {
+    explore_row_t row;
+    memcpy(&row, &s_explore_area[i * sizeof(explore_row_t)], sizeof(row));
+    unsigned long time_ms = row.time_ms;  /* PC のテストでも %lu で出せるように、unsigned long の変数に入れる */
+    uart_wait_free(LINE_LENGTH_MAX);
+    printf("%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d\r\n",
+           time_ms, row.x, row.y, row.dir, row.walls[0], row.walls[1], row.walls[2],
+           row.sensor[0], row.sensor[1], row.sensor[2], row.sensor[3], row.action, row.calc_us, row.speed);
+  }
+  uart_wait_free(LINE_LENGTH_MAX);
+  printf("#END EXPLORE\r\n");
+}
+
+/* ---------------------------------------------------------------------------
+ * Flash に残す・戻す
+ * ------------------------------------------------------------------------- */
+
+#define LOG_FLASH_MARK 0x4C4F4731      /* ログを残した目印("LOG1") */
+#define EXPLORE_FLASH_MARK 0x45584C31  /* 探索の判断を残した目印("EXL1") */
+#define LOG_HEADER_BYTES 32
+#define EXPLORE_HEADER_BYTES 16
+
+/* ログの見出し(32 バイト) */
+typedef struct {
+  uint32_t mark;
+  uint32_t kind;
+  uint32_t count;
+  uint32_t write_row;
+  uint32_t interval_ms;
+  uint32_t periods_per_row;
+  uint32_t checksum;
+  uint32_t reserved;
+} log_flash_header_t;
+
+/* 探索の判断の見出し(16 バイト) */
+typedef struct {
+  uint32_t mark;
+  uint32_t count;
+  uint32_t checksum;
+  uint32_t reserved;
+} explore_flash_header_t;
+
+/* data の length バイトを全部足した数(確かめの数) */
+static uint32_t byte_sum(const uint8_t data[], uint32_t length)
+{
+  uint32_t sum = 0;
+  for (uint32_t i = 0; i < length; i++) {
+    sum = sum + data[i];
+  }
+  return sum;
+}
+
+/* data の length バイトを、block の offset バイト目から 16 バイトずつ書く(最後の半端は 0xFF で埋める)。うまくいったら true */
+static bool write_bytes(flash_block_t block, uint32_t offset, const uint8_t data[], uint32_t length)
+{
+  uint8_t chunk[16];
+  for (uint32_t done = 0; done < length; done = done + 16) {
+    uint32_t size = length - done;
+    if (size > 16) {
+      size = 16;
+    }
+    memset(chunk, 0xFF, sizeof(chunk));
+    memcpy(chunk, &data[done], size);
+    if (!flash_memory_write_block16(block, offset + done, chunk)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* 今 RAM にあるログの、使っているバイトの数 */
+static uint32_t used_log_bytes(void)
+{
+  return (uint32_t)s_count * (uint32_t)s_row_bytes;
+}
+
+/* 最後のログと探索の判断のログを Flash に残す(止まっているときに呼ぶ。約 1〜2 秒)。うまくいったら true */
+bool log_save_to_flash(void)
+{
+  log_stop();  /* 写しているあいだに中身が変わらないように、記録を止める */
+  bool ok = true;
+  if (s_count > 0) {
+    /* 一周していれば、場所の全部(s_capacity 行)を写す */
+    uint32_t length = used_log_bytes();
+    log_flash_header_t header = {0};
+    header.mark = LOG_FLASH_MARK;
+    header.kind = (uint32_t)s_recorded_kind;
+    header.count = (uint32_t)s_count;
+    header.write_row = (uint32_t)s_write_row;
+    header.interval_ms = (uint32_t)s_interval_ms;
+    header.periods_per_row = (uint32_t)s_periods_per_row;
+    header.checksum = byte_sum(s_area, length);
+    uint8_t header_bytes[LOG_HEADER_BYTES];
+    memcpy(header_bytes, &header, sizeof(header));  /* 見出しを、バイトの並びにする */
+    ok = flash_memory_erase_block(FLASH_BLOCK_LOG)
+         && write_bytes(FLASH_BLOCK_LOG, LOG_HEADER_BYTES, s_area, length)
+         && write_bytes(FLASH_BLOCK_LOG, 0, header_bytes, LOG_HEADER_BYTES);
+  }
+  if (s_explore_count > 0) {
+    uint32_t length = (uint32_t)s_explore_count * sizeof(explore_row_t);
+    explore_flash_header_t header = {0};
+    header.mark = EXPLORE_FLASH_MARK;
+    header.count = (uint32_t)s_explore_count;
+    header.checksum = byte_sum(s_explore_area, length);
+    uint8_t header_bytes[EXPLORE_HEADER_BYTES];
+    memcpy(header_bytes, &header, sizeof(header));
+    ok = ok && flash_memory_erase_block(FLASH_BLOCK_EXPLORE)
+         && write_bytes(FLASH_BLOCK_EXPLORE, EXPLORE_HEADER_BYTES, s_explore_area, length)
+         && write_bytes(FLASH_BLOCK_EXPLORE, 0, header_bytes, EXPLORE_HEADER_BYTES);
+  }
+  return ok;
+}
+
+/* Flash に残したログを RAM に戻す(電源を入れたときに 1 回呼ぶ)。何か戻せたら true。確かめの数が合わないものは戻さない */
+bool log_load_from_flash(void)
+{
+  bool loaded = false;
+  log_flash_header_t header;
+  uint8_t header_bytes[LOG_HEADER_BYTES];
+  flash_memory_read_block(FLASH_BLOCK_LOG, 0, header_bytes, LOG_HEADER_BYTES);
+  memcpy(&header, header_bytes, sizeof(header));
+  if (header.mark == LOG_FLASH_MARK && header.kind <= LOG_KIND_SENSOR) {
+    log_kind_t kind = (log_kind_t)header.kind;
+    int row_bytes = row_bytes_of(kind);
+    int capacity = LOG_AREA_BYTES / row_bytes;
+    if (header.count > 0 && header.count <= (uint32_t)capacity && header.write_row < (uint32_t)capacity) {
+      uint32_t length = header.count * (uint32_t)row_bytes;
+      flash_memory_read_block(FLASH_BLOCK_LOG, LOG_HEADER_BYTES, s_area, length);
+      if (byte_sum(s_area, length) == header.checksum) {
+        s_recorded_kind = kind;
+        s_row_bytes = row_bytes;
+        s_capacity = capacity;
+        s_count = (int)header.count;
+        s_write_row = (int)header.write_row;
+        s_interval_ms = (int)header.interval_ms;
+        s_periods_per_row = (int)header.periods_per_row;
+        loaded = true;
+      }
+    }
+  }
+  explore_flash_header_t explore_header;
+  uint8_t explore_header_bytes[EXPLORE_HEADER_BYTES];
+  flash_memory_read_block(FLASH_BLOCK_EXPLORE, 0, explore_header_bytes, EXPLORE_HEADER_BYTES);
+  memcpy(&explore_header, explore_header_bytes, sizeof(explore_header));
+  if (explore_header.mark == EXPLORE_FLASH_MARK && explore_header.count > 0 && explore_header.count <= LOG_EXPLORE_ROW_MAX) {
+    uint32_t length = explore_header.count * sizeof(explore_row_t);
+    flash_memory_read_block(FLASH_BLOCK_EXPLORE, EXPLORE_HEADER_BYTES, s_explore_area, length);
+    if (byte_sum(s_explore_area, length) == explore_header.checksum) {
+      s_explore_count = (int)explore_header.count;
+      loaded = true;
+    }
+  }
+  return loaded;
 }

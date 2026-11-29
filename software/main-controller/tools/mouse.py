@@ -11,6 +11,7 @@ Claude が作者の PC の上で動かして、書き込み → 走らせる →
     python tools/mouse.py send "list" --seconds 3      ← 3 秒の間、返事を表示
     python tools/mouse.py log                          ← 最新のログを取って logs/ に保存(get log)
     python tools/mouse.py log 3                        ← id 3 のログ
+    python tools/mouse.py explore                      ← 探索の判断のログを取って保存(get explore)
     python tools/mouse.py run turn_test right90 entry_acc=0.70   ← 走らせて、終わったら届くログを保存
     python tools/mouse.py listen --seconds 60          ← 60 秒の間、届いたものを表示・保存
     python tools/mouse.py fw KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin   ← プログラムを書き込む(fw.py と同じ)
@@ -254,6 +255,7 @@ async def main():
     p.add_argument('--seconds', type=float, default=3.0, help='待つ長さ(秒)')
     p = sub.add_parser('log', help='ログを取って保存(get log)')
     p.add_argument('id', nargs='?')
+    sub.add_parser('explore', help='探索の判断のログを取って保存(get explore)')
     p = sub.add_parser('run', help='走らせて、終わったら届くログを保存')
     p.add_argument('words', nargs='+', help='run のあとに付けるもの(turn_test right90 entry_acc=0.70 など)')
     p.add_argument('--seconds', type=float, default=180.0, help='待つ長さ(秒)')
@@ -292,6 +294,8 @@ async def main():
         if args.id is not None:
             text = 'get log ' + args.id
         ok = await command_send(link, saver, text, 60.0, '#END LOG')
+    elif args.command == 'explore':
+        ok = await command_send(link, saver, 'get explore', 60.0, '#END EXPLORE')
     elif args.command == 'run':
         ok = await command_send(link, saver, 'run ' + ' '.join(args.words), args.seconds, '#END LOG')
     elif args.command == 'listen':

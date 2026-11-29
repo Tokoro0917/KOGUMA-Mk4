@@ -11,6 +11,7 @@
  *   status                    #STATUS を返す
  *   get maze                  迷路を送る(sys/output.c)
  *   get log                   ログを送る(sys/log.c。RAM にある最後の 1 つ)
+ *   get explore               探索の判断のログを送る
  *   get params                値を全部送る(sys/params.c)
  *   set <名前> <値>           値を変える(RAM。save までは Flash に書かない)
  *   save                      値を Flash に書く
@@ -244,11 +245,17 @@ static void command_get(char *words[], int count)
     } else {
       printf("#ERR no log\r\n");
     }
+  } else if (count >= 2 && strcmp(words[1], "explore") == 0) {
+    if (log_get_explore_count() > 0) {
+      log_print_explore();
+    } else {
+      printf("#ERR no explore log\r\n");
+    }
   } else if (count >= 2 && strcmp(words[1], "params") == 0) {
     params_print_all();
     printf("#OK get params\r\n");
   } else {
-    printf("#ERR usage: get maze|log|params\r\n");
+    printf("#ERR usage: get maze|log|explore|params\r\n");
   }
 }
 

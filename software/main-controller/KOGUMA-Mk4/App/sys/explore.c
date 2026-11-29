@@ -54,9 +54,11 @@
 #include "ctrl/run.h"
 #include "ctrl/wall_ctrl.h"
 #include "maze/maze_map.h"
+#include "drv/timebase.h"
 #include "maze/search.h"
 #include "sys/failsafe.h"
 #include "sys/flash.h"
+#include "sys/log.h"
 
 /* 1 つの区間（行き、未知壁探索、帰り）で、これだけ動いても終わらなければ、おかしいとみなしてやめる。
  * 壁の読み間違いなどで、同じところを回り続けないようにするため。
@@ -71,6 +73,14 @@ static bool s_stopped = true;
 
 static bool s_use_known = false;  /* 既知区間加速をするか（No.4 のときだけ true） */
 
+/* 探索の判断のログ(MK4。docs/log.md の 5 章)に使う: 最後に見た壁と、行き先を考え始めた時刻 */
+static bool s_wall_front = false;
+static bool s_wall_left = false;
+static bool s_wall_right = false;
+static uint32_t s_plan_start_us = 0;
+
+#define LOG_ACTION_KNOWN_STRAIGHT 5  /* 探索の判断のログの action の列: 既知区間をまとめて走った(0〜4 は action_t と同じ) */
+
 /* ---------------------------------------------------------------------------
  * 1 区画ぶんの動き
  * ------------------------------------------------------------------------- */
@@ -82,6 +92,22 @@ static void record_walls_here(void)
   bool wall_left = wall_ctrl_has_wall_left();
   bool wall_right = wall_ctrl_has_wall_right();
   maze_map_record_walls(s_x, s_y, s_dir, wall_front, wall_left, wall_right);
+  s_wall_front = wall_front;
+  s_wall_left = wall_left;
+  s_wall_right = wall_right;
+}
+
+/* 行き先を考え始めた時刻を覚える(探索の判断のログの calc_us 用) */
+static void start_planning(void)
+{
+  s_plan_start_us = timebase_get_us();
+}
+
+/* 今の区画で決めた動き action(0〜5)を、探索の判断のログに 1 行残す(sys/log.c) */
+static void record_decision(int action)
+{
+  uint32_t calc_us = timebase_get_us() - s_plan_start_us;
+  log_record_explore(s_x, s_y, (int)s_dir, s_wall_front, s_wall_left, s_wall_right, action, calc_us);
 }
 
 /* 今入った区画の真ん中で止まる。もう止まっていれば何もしない */
@@ -198,6 +224,7 @@ static bool try_known_straight(void)
   if (count < 2) {
     return false;  /* 1 区画だけなら、ふだんの直進と同じ */
   }
+  record_decision(LOG_ACTION_KNOWN_STRAIGHT);
   run_search_known_straight(count);
   for (int i = 0; i < count; i++) {
     s_x = maze_next_x(s_x, s_dir);
@@ -248,6 +275,7 @@ static explore_result_t run_to_target(void)
     if (align_if_too_close() && failsafe_is_stopped()) {
       return EXPLORE_RESULT_FAILSAFE;
     }
+    start_planning();
     search_update_step_map();
     if (try_known_straight()) {
       if (failsafe_is_stopped()) {
@@ -261,6 +289,7 @@ static explore_result_t run_to_target(void)
       return result_after_stop(EXPLORE_RESULT_NO_ROUTE);
     }
 
+    record_decision((int)action);
     move(action);
     if (failsafe_is_stopped()) {
       return EXPLORE_RESULT_FAILSAFE;
@@ -323,6 +352,7 @@ static explore_result_t scan_unknown_walls(int goal_x, int goal_y, int goal_widt
     /* UNKNOWN_WALL_FOUND：見ていない壁の手前の区画 (cell_x, cell_y) へ向かう。
      * その区画に入れば、センサでその壁を見られる */
     search_set_target(cell_x, cell_y, 1, 1);
+    start_planning();
     search_update_step_map();
     if (try_known_straight()) {
       if (failsafe_is_stopped()) {
@@ -354,6 +384,7 @@ static explore_result_t scan_unknown_walls(int goal_x, int goal_y, int goal_widt
     if (align_if_too_close() && failsafe_is_stopped()) {
       return EXPLORE_RESULT_FAILSAFE;
     }
+    record_decision((int)action);
     move(action);
     if (failsafe_is_stopped()) {
       return EXPLORE_RESULT_FAILSAFE;
@@ -375,6 +406,7 @@ static explore_result_t run_full_search(void)
     if (align_if_too_close() && failsafe_is_stopped()) {
       return EXPLORE_RESULT_FAILSAFE;
     }
+    start_planning();
     search_update_step_map();
     if (try_known_straight()) {
       if (failsafe_is_stopped()) {
@@ -386,6 +418,7 @@ static explore_result_t run_full_search(void)
     if (action == ACTION_STOP) {
       return EXPLORE_RESULT_DONE;  /* 見に行ける区画がなくなった（全部見た） */
     }
+    record_decision((int)action);
     move(action);
     if (failsafe_is_stopped()) {
       return EXPLORE_RESULT_FAILSAFE;
@@ -461,6 +494,7 @@ explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int go
 
   /* この走行で記録した壁だけを、フェイルセーフのときに戻すようにする */
   maze_map_clear_recent_cells();
+  log_explore_start();  /* 探索の判断のログを最初から取る(MK4) */
 
   /* 1. スタート区画から走り出し、北隣の区画 (0, 1) の入口の辺まで進む */
   run_search_start();

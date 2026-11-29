@@ -34,6 +34,13 @@
  * （MK3 は 5000mm/s²。実機の前なので控えめにした） */
 #define SEARCH_ACCEL_MM_S2 3000.0f
 
+/* 吸引探索(モード0 No.7・8。MK4 で足した。KOGUMA MK3 の SEARCH_SUCTION と同じ考え: 吸いながら 1000mm/s で探索する)。
+ * スラロームの形は 500mm/s と同じにする(角速度を 2 倍、角加速度を 4 倍。ctrl/run.c の run_set_search_speed())。
+ * 横向きの加速度は 500mm/s の 4 倍(約 17400mm/s² ≒ 1.8G)になるので、吸わないと滑る。値は仮(実機で合わせる) */
+#define SUCTION_SEARCH_SPEED_MM_S 1000.0f
+#define SUCTION_SEARCH_ACCEL_MM_S2 6000.0f
+#define SUCTION_SEARCH_VOLTAGE_V 5.0f   /* 吸引の電圧 [V](仮。MK4 のファンで吸引の力を測って決める) */
+
 /* ---- 全面探索（モード0 No.5・6。2026-11-21。sys/explore.c） ----
  * ゴールのあとに動く回数の上限。1 回は 1 区画（既知区間加速でまとめて走ったときも 1 回と数える）。
  * これだけ動いたら、見に行く区画が残っていてもスタートへ戻る。

@@ -14,6 +14,7 @@
  *   止まった・ぶつかった・フェイルセーフのときに、直前の分が残る
  * - 種類(log_set_kind): run(走行ログ)、tune(調整のログ。4kHz の毎回)、current(電流のログ。20kHz)、
  *   sensor(壁センサの生の値。4kHz)。同じ 256KB(SRAM3)を使うので、1 回にどれか 1 つ。初めは run
+ * - 探索の判断(explore): 区画ごとに 1 行。別の 48KB(SRAM3)なので、run などと一緒に取れる
  */
 #ifndef SYS_LOG_H
 #define SYS_LOG_H
@@ -48,6 +49,8 @@ typedef enum {
 #define LOG_FLAG_ENCODER_ERROR 1   /* この周期にエンコーダの読み取りのエラーが増えた */
 #define LOG_FLAG_CURRENT_LIMIT 2   /* 電流の目標が上限で頭打ちになった */
 #define LOG_FLAG_MOTOR_FAULT   4   /* MP6551 が異常を知らせている */
+#define LOG_FLAG_BATTERY_LIMIT 8   /* 電池の電流の見張りで、電流の上限を下げている */
+#define LOG_FLAG_HEAT_LIMIT    16  /* モーターの温度の見張りで、電流の上限を 3A に下げている */
 
 /* 記録する値(1 行ぶん)。記録する側(ctrl/control.c)が、今の値を入れて log_record() に渡す。列は docs/log.md の 2 章 */
 typedef struct {
@@ -98,5 +101,17 @@ bool log_has_data(void);
 bool log_is_full(void);
 int log_get_count(void);
 void log_print(void);
+
+/* 探索の判断のログ(区画ごと。docs/log.md の 5 章)。sys/explore.c が探索の始めに log_explore_start()、
+ * 区画で動きを決めるたびに log_record_explore() を呼ぶ */
+#define LOG_EXPLORE_ROW_MAX 2000
+void log_explore_start(void);
+void log_record_explore(int x, int y, int dir, bool wall_front, bool wall_left, bool wall_right, int action, uint32_t calc_us);
+int log_get_explore_count(void);
+void log_print_explore(void);
+
+/* Flash に残す・Flash から戻す(走り終わったら残し、電源を入れたら戻す。docs/log.md の 1 章) */
+bool log_save_to_flash(void);
+bool log_load_from_flash(void);
 
 #endif /* SYS_LOG_H */

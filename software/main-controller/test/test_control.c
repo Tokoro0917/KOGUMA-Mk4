@@ -141,9 +141,24 @@ bool motor_is_fault(void)
   return false;
 }
 
+bool current_ctrl_is_battery_limited(void)
+{
+  return false;
+}
+
+bool current_ctrl_is_heat_limited(void)
+{
+  return false;
+}
+
 float fan_get_current_mA(void)
 {
   return 0.0f;
+}
+
+float odometry_get_estimated_speed_mm_s(void)
+{
+  return s_fake_speed_mm_s;
 }
 
 float odometry_get_left_speed_mm_s(void)

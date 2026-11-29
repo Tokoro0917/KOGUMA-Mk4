@@ -33,6 +33,7 @@
 #include <unistd.h>
 
 #include "config/robot_params.h"
+#include "drv/flash_memory.h"
 #include "drv/uart.h"
 #include "maze/dijkstra.h"
 #include "maze/maze_map.h"
@@ -512,6 +513,45 @@ uint16_t wall_get_lit_a(int num) { (void)num; return 0; }
 uint16_t wall_get_lit_b(int num) { (void)num; return 0; }
 uint16_t wall_get_extra(int num) { (void)num; return 0; }
 float params_get(param_id_t id) { (void)id; return 0.0f; }
+int32_t wall_ctrl_get_front_left(void) { return 300; }
+int32_t wall_ctrl_get_left(void) { return 1200; }
+int32_t wall_ctrl_get_right(void) { return 34; }
+int32_t wall_ctrl_get_front_right(void) { return 310; }
+static uint32_t s_fake_ms = 0;  /* 仮の時計 [ms](探索の判断のログの t_ms) */
+uint32_t timebase_get_ms(void) { return s_fake_ms; }
+float odometry_get_speed_mm_s(void) { return 500.0f; }
+
+/* 仮の Flash(ログの保存場所。drv/flash_memory.c の代わり) */
+static uint8_t s_fake_flash[2][270336];  /* 264KB(ログ)と 48KB(探索の判断)。大きいほうにそろえた */
+uint32_t flash_memory_get_block_bytes(flash_block_t block)
+{
+  if (block == FLASH_BLOCK_EXPLORE) {
+    return 49152;
+  }
+  return 270336;
+}
+bool flash_memory_erase_block(flash_block_t block)
+{
+  memset(s_fake_flash[block], 0xFF, sizeof(s_fake_flash[block]));
+  return true;
+}
+bool flash_memory_write_block16(flash_block_t block, uint32_t offset, const uint8_t data[16])
+{
+  if (offset + 16 > flash_memory_get_block_bytes(block)) {
+    return false;
+  }
+  for (int i = 0; i < 16; i++) {
+    if (s_fake_flash[block][offset + i] != 0xFF) {
+      return false;  /* 消したあとにしか書けない */
+    }
+  }
+  memcpy(&s_fake_flash[block][offset], data, 16);
+  return true;
+}
+void flash_memory_read_block(flash_block_t block, uint32_t offset, uint8_t data[], uint32_t length)
+{
+  memcpy(data, &s_fake_flash[block][offset], length);
+}
 
 /* i 回目に記録する値(テスト用に、i から決める。列は docs/log.md の 2 章) */
 static log_values_t make_values(int i)
@@ -637,6 +677,65 @@ static void test_log(void)
   }
   log_stop();
   check(log_get_count() == 10 && !log_is_full(), "2ms おき:4kHz の処理 8 回に 1 行。始め直すと前のログは消える");
+
+  printf("[4b] 探索の判断のログ(docs/log.md の 5 章)\n");
+  s_fake_ms = 1000;
+  log_explore_start();
+  s_fake_ms = 1180;
+  log_record_explore(0, 1, 0, false, true, false, 0, 120);
+  s_fake_ms = 1360;
+  log_record_explore(0, 2, 1, true, false, true, 2, 70000);
+  begin_capture();
+  log_print_explore();
+  end_capture();
+  begin = find_line("#BEGIN EXPLORE");
+  check(begin >= 0 && strcmp(s_lines[begin], "#BEGIN EXPLORE n=2") == 0, "1 行目は #BEGIN EXPLORE n=2");
+  check(begin >= 0 && strcmp(s_lines[begin + 1], "t_ms,cell_x,cell_y,dir,wall_F,wall_L,wall_R,s_FL,s_L,s_R,s_FR,action,calc_us,v") == 0,
+        "2 行目は docs/log.md の 5 章の列名");
+  check(begin >= 0 && strcmp(s_lines[begin + 2], "180,0,1,0,0,1,0,300,1200,34,310,0,120,500") == 0, "1 行目の値(時刻は探索の始めから)");
+  check(begin >= 0 && strcmp(s_lines[begin + 3], "360,0,2,1,1,0,1,300,1200,34,310,2,65535,500") == 0, "計算の時間は 65535µs で頭打ち");
+  check(find_line("#END EXPLORE") == begin + 4, "最後は #END EXPLORE");
+
+  printf("[4c] Flash に残して、戻す\n");
+  flash_memory_erase_block(FLASH_BLOCK_LOG);
+  flash_memory_erase_block(FLASH_BLOCK_EXPLORE);
+  check(!log_load_from_flash(), "残したことがなければ戻さない");
+  log_start(8);
+  for (int i = 0; i < 40 * CTRL_FREQ_HZ; i++) {
+    log_record(make_values(i));  /* [4] と同じ、一周したログ */
+  }
+  log_stop();
+  begin_capture();
+  log_print();
+  log_print_explore();
+  end_capture();
+  int before_count = s_line_count;
+  char before_first[200];
+  char before_last[200];
+  strncpy(before_first, s_lines[find_line("#BEGIN LOG") + 2], sizeof(before_first) - 1);
+  before_first[sizeof(before_first) - 1] = '\0';
+  strncpy(before_last, s_lines[find_line("#END LOG") - 1], sizeof(before_last) - 1);
+  before_last[sizeof(before_last) - 1] = '\0';
+  check(log_save_to_flash(), "Flash に残せる");
+  log_start(1);          /* 電源を入れ直したことにする(RAM のログを消す) */
+  log_stop();
+  log_explore_start();
+  check(!log_has_data() && log_get_explore_count() == 0, "(確かめ)RAM のログは消えた");
+  check(log_load_from_flash(), "Flash から戻せる");
+  begin_capture();
+  log_print();
+  log_print_explore();
+  end_capture();
+  check(s_line_count == before_count, "戻したログは、残す前と同じ行数");
+  check(strcmp(s_lines[find_line("#BEGIN LOG") + 2], before_first) == 0, "最初の行が同じ(一周したログの古い順も同じ)");
+  check(strcmp(s_lines[find_line("#END LOG") - 1], before_last) == 0, "最後の行が同じ");
+  check(find_line("#BEGIN EXPLORE n=2") >= 0, "探索の判断も戻る");
+  s_fake_flash[FLASH_BLOCK_LOG][100] = s_fake_flash[FLASH_BLOCK_LOG][100] + 1;  /* 中身を壊す */
+  log_start(1);
+  log_stop();
+  log_explore_start();
+  log_load_from_flash();
+  check(!log_has_data(), "壊れたログは戻さない(確かめの数が合わない)");
 }
 
 /* ---------------------------------------------------------------------------

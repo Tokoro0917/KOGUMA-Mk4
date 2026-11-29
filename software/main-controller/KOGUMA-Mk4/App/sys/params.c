@@ -14,6 +14,10 @@
  * 名前で照らし合わせるので、表に値を足したり並べ替えたりしても、前に保存した値はそのまま読める
  * (表にない名前は読み飛ばし、Flash にない値は初めの値のまま)。
  *
+ * ■ ターンの調整(docs/ble.md の 5 章)
+ * turn.<ターン>.pre_mm・post_mm は、そのターンの前距離・後距離に足す(ToraNeko の *_ADJUST_MM を、ビルドし直さずに変える)。
+ * 例: run turn_test 1 turn.big90.post_mm=2.5 → 大回り 90° の後距離を 2.5mm 長くして 1 回走り、ログを返す。
+ *
  * ■ その 1 回だけ変える(コマンドの run <種類> 名前=値 …。docs/ble.md の 5 章)
  * params_backup() で今の値を写しておき、走り終わったら params_restore() で戻す。
  */
@@ -23,7 +27,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config/turn_params.h"
+#include "ctrl/control.h"
 #include "ctrl/current_ctrl.h"
+#include "ctrl/run.h"
 #include "drv/buzzer.h"
 #include "drv/flash_memory.h"
 
@@ -44,6 +51,22 @@ static const param_entry_t s_params[PARAM_COUNT] = {
   {"current.limit_mA", 3000.0f, 0.0f, 5000.0f, "motor current limit [mA]"},
   {"log.div_ms", 0.0f, 0.0f, 100.0f, "run log interval [ms] (0 = default of each run)"},
   {"link.auto_send", 1.0f, 0.0f, 1.0f, "1 = send log after each run when BLE is connected"},
+  {"ctrl.use_accel", 0.0f, 0.0f, 1.0f, "1 = speed feedback uses encoder + accelerometer (complementary filter)"},
+  {"turn.test_set", (float)TURN_TEST_TURN_SET, 1.0f, 6.0f, "turn set for mode 3 (turn test)"},
+  {"turn.big90.pre_mm", 0.0f, -30.0f, 30.0f, "added to the big90 pre straight [mm]"},
+  {"turn.big90.post_mm", 0.0f, -30.0f, 30.0f, "added to the big90 post straight [mm]"},
+  {"turn.big180.pre_mm", 0.0f, -30.0f, 30.0f, "added to the big180 pre straight [mm]"},
+  {"turn.big180.post_mm", 0.0f, -30.0f, 30.0f, "added to the big180 post straight [mm]"},
+  {"turn.in45.pre_mm", 0.0f, -30.0f, 30.0f, "added to the in45 pre straight [mm]"},
+  {"turn.in45.post_mm", 0.0f, -30.0f, 30.0f, "added to the in45 post straight [mm]"},
+  {"turn.in135.pre_mm", 0.0f, -30.0f, 30.0f, "added to the in135 pre straight [mm]"},
+  {"turn.in135.post_mm", 0.0f, -30.0f, 30.0f, "added to the in135 post straight [mm]"},
+  {"turn.out45.pre_mm", 0.0f, -30.0f, 30.0f, "added to the out45 pre straight [mm]"},
+  {"turn.out45.post_mm", 0.0f, -30.0f, 30.0f, "added to the out45 post straight [mm]"},
+  {"turn.out135.pre_mm", 0.0f, -30.0f, 30.0f, "added to the out135 pre straight [mm]"},
+  {"turn.out135.post_mm", 0.0f, -30.0f, 30.0f, "added to the out135 post straight [mm]"},
+  {"turn.v90.pre_mm", 0.0f, -30.0f, 30.0f, "added to the v90 pre straight [mm]"},
+  {"turn.v90.post_mm", 0.0f, -30.0f, 30.0f, "added to the v90 post straight [mm]"},
 };
 
 static float s_values[PARAM_COUNT];   /* 今の値 */
@@ -145,6 +168,15 @@ void params_apply(void)
 {
   buzzer_set_mute(s_values[PARAM_BUZZER_MUTE] > 0.5f);
   current_ctrl_set_limit_mA(s_values[PARAM_CURRENT_LIMIT_MA]);
+  control_set_use_estimated_speed(s_values[PARAM_CTRL_USE_ACCEL] > 0.5f);
+  /* ターンごとの前距離・後距離に足す分(ctrl/run.c。並びは run_fast_turn_t と同じ) */
+  run_fast_set_turn_extra(RUN_FAST_TURN_BIG90, s_values[PARAM_TURN_BIG90_PRE_MM], s_values[PARAM_TURN_BIG90_POST_MM]);
+  run_fast_set_turn_extra(RUN_FAST_TURN_BIG180, s_values[PARAM_TURN_BIG180_PRE_MM], s_values[PARAM_TURN_BIG180_POST_MM]);
+  run_fast_set_turn_extra(RUN_FAST_TURN_IN45, s_values[PARAM_TURN_IN45_PRE_MM], s_values[PARAM_TURN_IN45_POST_MM]);
+  run_fast_set_turn_extra(RUN_FAST_TURN_IN135, s_values[PARAM_TURN_IN135_PRE_MM], s_values[PARAM_TURN_IN135_POST_MM]);
+  run_fast_set_turn_extra(RUN_FAST_TURN_OUT45, s_values[PARAM_TURN_OUT45_PRE_MM], s_values[PARAM_TURN_OUT45_POST_MM]);
+  run_fast_set_turn_extra(RUN_FAST_TURN_OUT135, s_values[PARAM_TURN_OUT135_PRE_MM], s_values[PARAM_TURN_OUT135_POST_MM]);
+  run_fast_set_turn_extra(RUN_FAST_TURN_V90, s_values[PARAM_TURN_V90_PRE_MM], s_values[PARAM_TURN_V90_POST_MM]);
 }
 
 /* 番号 id の今の値 */

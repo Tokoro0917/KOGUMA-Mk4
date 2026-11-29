@@ -60,4 +60,12 @@
 #define CURRENT_TRIP_MA 6000.0f
 #define CURRENT_TRIP_TICKS 20
 
+/* 電流の見張り(docs/control.md の 4 章「電流」。ctrl/current_ctrl.c)。値は仮(実機で電池・モーターの温度を測って決める) */
+#define BATTERY_CURRENT_LIMIT_MA 7500.0f  /* 電池から出る電流の上限 [mA](3S 180mAh 45C で 8.1A) */
+#define MOTOR_HEAT_TAU_S 2.0f             /* モーターの温まり方の時定数 [s](電流の 2 乗をこの時間で平均する) */
+#define MOTOR_HEAT_LIMIT_MA 2500.0f       /* 平均した電流(2 乗の平均の平方根)がこれを超えたら、電流の上限を 3A に下げる [mA] */
+#define MOTOR_HEAT_RELEASE_MA 2000.0f     /* これより下がったら、上限を戻す [mA] */
+#define REGEN_LIMIT_V 13.5f               /* 電池の電圧がこれを超えたら、ブレーキ(回生)の電流を抑える [V](MP6551・DC-DC は 14V まで) */
+#define REGEN_BRAKE_LIMIT_MA 500.0f       /* そのときのブレーキの電流の上限 [mA] */
+
 #endif /* CONFIG_ROBOT_PARAMS_H */

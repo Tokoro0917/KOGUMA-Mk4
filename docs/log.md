@@ -21,7 +21,7 @@
 - `run`・`tune`・`current`・`sensor` は **同じ 256KB(SRAM3)を使うので、1 回にどれか 1 つ**。走る前に `log <種類>` で選ぶ(初めは `run`)
 - `explore` は別の 48KB(SRAM3 の残り)なので、`run` と一緒に取れる
 - 値は RAM を節約するため、**決まった単位の整数(int16)** で持ち、送るときに元の単位に戻す(MK3 と同じ)。走った距離だけは float
-- 走り終わったら Flash に書き(`run`・`tune`・`current`・`sensor` のうち最後の 1 つと、`explore`)、つながっていれば送る。**2026-11-28: Flash に書くのと `explore` はまだ作っていない**(RAM に残し、BLE でつながっていれば走り終わりに送る)
+- 走り終わったら Flash に書き(`run`・`tune`・`current`・`sensor` のうち最後の 1 つと、`explore`)、つながっていれば送る。**2026-11-29 に作った**: 走り終わりに Flash(バンク 2 の 264KB と 48KB)に残し、電源を入れたら RAM に戻す(`get log`・`get explore` で出せる。BLE でつながっていれば走り終わりに送る)
 
 ## 2. `run`・`tune` の列(64 バイト)
 
@@ -86,7 +86,7 @@ MK3 の列(t、x、v、v_target、w、w_target、angle、sensor_L/R、dist_L/R�
 | `cell_x`・`cell_y`・`dir` | 区画と向き(int8) |
 | `wall_F`・`wall_L`・`wall_R` | 見た壁(1 あり、0 なし、int8) |
 | `s_FL`・`s_L`・`s_R`・`s_FR` | 判断したときの壁センサの値 |
-| `action` | 選んだ動き(0 直進、1 左、2 右、3 反転、4 止まる、int8) |
+| `action` | 選んだ動き(0 直進、1 左、2 右、3 反転、4 止まる、5 既知区間をまとめて走る、int8) |
 | `calc_us` | 行き先の計算にかかった時間(µs) |
 | `v` | そのときの速度(mm/s) |
 
@@ -97,11 +97,11 @@ MK3 の列(t、x、v、v_target、w、w_target、angle、sensor_L/R、dist_L/R�
 | `log <種類>` | 次に走るときに取るログを選ぶ(`run`・`tune`・`current`・`sensor`)。初めは `run` |
 | `log div <n>` | `run` を n 回に 1 回にする(n = 4 なら 4ms ごと、約 17 秒) |
 | `get log [id]` | ログを送る(`#BEGIN LOG kind=… dt=… n=… div=… full=…` から)。今は RAM の最後の 1 つだけ(id はまだ使わない) |
-| `get explore` | 探索の判断を送る(`#BEGIN EXPLORE …`)。**まだ作っていない** |
+| `get explore` | 探索の判断を送る(`#BEGIN EXPLORE …`)。2026-11-29 |
 
 ## 7. まだ決めていないこと
 
 - 「直前の約 4 秒」で足りるか(探索で止まった原因が 4 秒より前にあるときは、`log div 4` で約 17 秒にする)
 - `tune` で「この区間を取る」の始めと終わりの決め方(動作の番号で決めるか、走った距離で決めるか)
-- 異常の印(`flags`)の中身の割り当て
+- 異常の印(`flags`)の中身の割り当て(2026-11-29: 1 エンコーダのエラー、2 電流の頭打ち、4 MP6551 の異常、8 電池の電流の見張り、16 モーターの温度の見張り。`App/sys/log.h`)
 - 1Mbaud で送ると、`run` の 256KB は約 3 秒、BLE では 3〜13 秒(`docs/ble.md` の 4.4)

@@ -12,6 +12,9 @@
  *   [4] 電流が大きすぎる状態が 1ms 続いたら止める。止めたら duty は 0
  *   [5] 電圧で回すときは duty = 電圧 ÷ 電池の電圧
  *   [6] 電池の電圧が読めていない(0V)ときは回さない
+ *   [7] 電池から出る電流が 7.5A を超えたら、電流の上限を下げる
+ *   [8] 5A を流し続けると、モーターの温度の見張りで 3A に下がる
+ *   [9] 電池の電圧が高いときは、ブレーキの電流を抑える(回生)
  */
 #include <math.h>
 #include <stdbool.h>
@@ -20,6 +23,7 @@
 #include "config/robot_params.h"
 #include "ctrl/current_ctrl.h"
 #include "drv/current.h"
+#include "drv/fan.h"
 #include "drv/motor.h"
 
 #define MODEL_INDUCTANCE_H 0.0001f   /* 仮のモーターのインダクタンス(100µH。まだ測っていない) */
@@ -44,6 +48,12 @@ static float s_duty_right = 0.0f;
 static float s_battery_v = 12.0f;
 static float s_forced_current_mA = 0.0f;  /* 0 でなければ、測った電流をこの値にする(守りのテスト) */
 static bool s_enabled = false;
+static float s_fan_mA = 0.0f;  /* 仮のファンの電流 [mA] */
+
+float fan_get_current_mA(void)
+{
+  return s_fan_mA;
+}
 
 float current_get_left_mA(void)
 {
@@ -111,6 +121,7 @@ static void reset(void)
   s_current_right_mA = 0.0f;
   s_battery_v = 12.0f;
   s_forced_current_mA = 0.0f;
+  s_fan_mA = 0.0f;
   current_ctrl_set_wheel_speed(0.0f, 0.0f);
   current_ctrl_set_limit_mA(CURRENT_LIMIT_MA);
 }
@@ -197,6 +208,68 @@ static void test_no_battery(void)
   check(s_duty_left == 0.0f, "電池 0V なら duty 0");
 }
 
+static void test_battery_limit(void)
+{
+  printf("[7] 電池から出る電流の見張り\n");
+  reset();
+  for (int i = 0; i < 4000; i++) {
+    run_ticks(1, 0.0f);  /* (確かめ)温度の見張りを冷ます: 0A で 0.2 秒 */
+  }
+  s_fan_mA = 6000.0f;    /* ファンが 6A(わざと大きく)。モーターは 5000mm/s で回っている */
+  current_ctrl_set_limit_mA(CURRENT_LIMIT_MAX_MA);
+  current_ctrl_set_wheel_speed(5000.0f, 5000.0f);
+  current_ctrl_set_target_mA(3000.0f, 3000.0f);
+  run_ticks(400, 5000.0f);  /* 20ms */
+  float battery_mA = current_ctrl_get_battery_mA();
+  printf("  電池の電流の見積もり %.0f mA、モーターの電流 %.0f mA、duty %.3f\n", battery_mA, s_current_left_mA, s_duty_left);
+  check(current_ctrl_is_battery_limited(), "電池の見張りで上限を下げている");
+  check(battery_mA < BATTERY_CURRENT_LIMIT_MA * 1.05f, "電池の電流は 7.5A の 5% 以内に収まる");
+  check(s_current_left_mA < 3000.0f, "モーターの電流は目標の 3A より小さくなる");
+  s_fan_mA = 0.0f;
+  run_ticks(4000, 5000.0f);  /* 0.2 秒 */
+  check(!current_ctrl_is_battery_limited() && fabsf(s_current_left_mA - 3000.0f) < 60.0f, "超えなくなったら、元の 3A に戻る");
+}
+
+static void test_heat_limit(void)
+{
+  printf("[8] モーターの温度の見張り(I²t)\n");
+  reset();
+  current_ctrl_set_limit_mA(CURRENT_LIMIT_MAX_MA);
+  current_ctrl_set_target_mA(5000.0f, 5000.0f);
+  run_ticks(200, 0.0f);  /* 10ms */
+  check(!current_ctrl_is_heat_limited() && fabsf(s_current_left_mA - 5000.0f) < 100.0f, "はじめは 5A 流せる");
+  int ticks = 0;
+  while (!current_ctrl_is_heat_limited() && ticks < 20 * CURRENT_CTRL_FREQ_HZ) {
+    run_ticks(1, 0.0f);
+    ticks = ticks + 1;
+  }
+  printf("  %.2f 秒で上限を 3A に下げた\n", ticks * CURRENT_CTRL_PERIOD_S);
+  check(current_ctrl_is_heat_limited(), "5A を流し続けると、上限を下げる");
+  /* 冷えたところから 5A なら、2 乗の平均が 2.5A の 2 乗に届くのは 2 秒 × ln(4/3) ≒ 0.58 秒。前のテストで少し温まっているので、もう少し早い */
+  check(ticks * CURRENT_CTRL_PERIOD_S > 0.3f && ticks * CURRENT_CTRL_PERIOD_S < 0.6f, "下げるまでの時間は 0.3〜0.6 秒(時定数 2 秒、冷えていれば 0.58 秒)");
+  run_ticks(200, 0.0f);
+  check(fabsf(s_current_left_mA - CURRENT_LIMIT_MA) < 60.0f, "下げたあとは 3A");
+  current_ctrl_set_target_mA(0.0f, 0.0f);
+  run_ticks(5 * CURRENT_CTRL_FREQ_HZ, 0.0f);  /* 5 秒止める */
+  check(!current_ctrl_is_heat_limited(), "冷めたら戻す");
+}
+
+static void test_regen(void)
+{
+  printf("[9] 電池の電圧が高いときの回生の見張り\n");
+  reset();
+  s_battery_v = 13.8f;
+  current_ctrl_set_wheel_speed(2000.0f, 2000.0f);
+  current_ctrl_set_target_mA(-2000.0f, 2000.0f);  /* 左はブレーキ、右は加速 */
+  run_ticks(200, 2000.0f);
+  printf("  左(ブレーキ)%.0f mA、右(加速)%.0f mA\n", s_current_left_mA, s_current_right_mA);
+  check(fabsf(s_current_left_mA + REGEN_BRAKE_LIMIT_MA) < 20.0f, "ブレーキは REGEN_BRAKE_LIMIT_MA までに抑える");
+  check(fabsf(s_current_right_mA - 2000.0f) < 40.0f, "加速の向きは抑えない");
+  s_battery_v = 12.0f;
+  run_ticks(200, 2000.0f);
+  check(fabsf(s_current_left_mA + 2000.0f) < 40.0f, "電池の電圧が戻れば、ブレーキも目標どおり");
+}
+
 int main(void)
 {
   test_step();
@@ -205,6 +278,9 @@ int main(void)
   test_trip();
   test_voltage_mode();
   test_no_battery();
+  test_battery_limit();
+  test_heat_limit();
+  test_regen();
   if (s_fail_count == 0) {
     printf("すべて成功\n");
     return 0;
