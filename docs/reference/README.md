@@ -45,7 +45,7 @@
 | `NCP18_Murata.pdf` | Murata NCP18 シリーズ(0603 の NTC、TH1 は NCP18XH103F03RB = 10kΩ・B 3380K)。温度と抵抗の表: 75°C で 1.925kΩ、80°C で 1.669kΩ(基板の温度で充電を止める所 1.87kΩ ≈ 76°C の確かめ) |
 | `2N7002_onsemi.pdf` | onsemi 2N7002(N チャネル MOSFET 60V、SOT-23、Q201・Q203・Q206。部品は CJ の 2N7002)。ピンは 1 ゲート・2 ソース・3 ドレイン、しきい値 最大 2.5V |
 | `AO3401A_AOS.pdf` | AOS AO3401A(P チャネル MOSFET 30V、SOT-23、ラッチの Q204 と入力のスイッチの Q205)。ピンは 1 ゲート・2 ソース・3 ドレイン、VGS は ±12V まで(15V のときは R207・R208、R209・R210 で半分にする)、しきい値 −0.5〜−1.3V |
-| `CL21A226MAQNNNE_Samsung.pdf` | Samsung CL21A226MAQNNNE(22µF 25V X5R 0805、シャントのダンパの C112・C122・C132)。品番の A = X5R、A = 25V |
+| `CL21A226MAQNNNE_Samsung.pdf` | Samsung CL21A226MAQNNNE(22µF 25V X5R 0805、シャントのダンパの C112・C122・C132)。品番の A = X5R、A = 25V。DC バイアスの図: 4.2V で約 −45〜−50%(実際は約 11µF) |
 | `0805W8F330LT5E_UniRoyal.pdf` | UNI-ROYAL 0805W8F330LT5E(0.33Ω ±1% 1/8W 0805、ダンパの R117・R127・R137) |
 | `1N4148W_Semtech.pdf` | 1N4148W(小信号ダイオード 75V、SOD-123、ラッチの D202)。1 番がカソード |
 | `BZT52C10_CJ.pdf` | CJ BZT52C10(10V のツェナー、D3。15V が来たときだけ電源の LED を点ける)。9.4〜10.6V |
