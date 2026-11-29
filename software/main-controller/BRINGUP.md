@@ -6,7 +6,9 @@ KOGUMA MK4 のメイン基板(t24)が届いたら、上から順に進めます�
 - コマンドは、どれも `software/main-controller` のフォルダで打ちます(Windows のターミナル・PowerShell)
 - `COM5` は、STLINK の仮想 COM ポートの番号に読み替えます(デバイスマネージャーの「ポート (COM と LPT)」の「STMicroelectronics STLink Virtual COM Port」)
 - シリアルの画面は、ビューア(`../viewer/viewer.html` を Chrome で開いて「有線で接続」)か、`python tools/mouse.py --port COM5 listen --seconds 30` で見ます。どちらも 115200bps です
-- 出てきたもの(シリアルの文字・ログ)は `logs/` に残します(ビューアの保存、`mouse.py` は自動で保存)。値を決めるときに使います
+- 出てきたもの(シリアルの文字・ログ)は `logs/` に残します。値を決めるときに使います
+  - `#BEGIN 〜 #END` のかたまり(走行ログ・センサ値の記録など)は、ビューア(「保存先フォルダ」)も `mouse.py` も自動で保存する
+  - それ以外の行(起動の行・`#STATS`・モーターの同定の表など)は、ビューアの「ぜんぶ保存」か、`python tools/mouse.py --port COM5 listen --seconds 60 --save`(届いた行を全部 `logs/日時_listen.txt` に残す)で残す
 
 ## 0. 用意するもの
 
@@ -14,15 +16,15 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 
 | もの | 使う所 |
 |---|---|
-| 電流の上限を決められる電源装置(12V・1A 以上) | 2 章〜 7 章。初めは電池を使わない(ショートしていても壊れないように) |
+| 電流の上限を決められる電源装置(12V・1A 以上) | 2 章〜 9 章。初めは電池を使わない(ショートしていても壊れないように)。電池は 10 章から |
 | テスター | 1・2 章 |
 | STLINK-V3MODS と、ToraNeko と同じケーブル(J7) | 3 章の書き込み、シリアル(仮想 COM ポート) |
 | TP1 につなぐ線 | PC から機体へコマンドを送るとき(`docs/ble.md` の 6.4。J7 だけでは機体の受ける線(UART_RX)がつながらない) |
 | Raspberry Pi Pico(debugprobe を入れたもの) | 9 章の HY0020 の書き込み(`docs/ble.md` の 6.6) |
-| タイヤを浮かせる台 | 6〜8 章 |
+| タイヤを浮かせる台 | 7〜8 章 |
 | PC: VS Code と STM32Cube の拡張(STM32CubeProgrammer はなくてもよい)、Python(`pip install pyserial bleak`)、ビルドの道具(`KOGUMA-Mk4/` で `cmake --preset Release && cmake --build --preset Release` が通ること) | 3・4 章 |
 
-モーター・ファンは、7 章まではつながなくてかまいません(つないであってもよいが、回るのは 7 章から)。
+モーター・ファンは、7 章まではつながなくてかまいません(つないであってもよいが、回るのは 8 章から)。
 
 ## 1. 電源を入れる前(テスター)
 
@@ -72,10 +74,13 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 2. TP1 に線をつなぐ(PC から機体へ送る線)
 3. `python tools/fw.py KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin --port COM5`
 
-**成功のしるし**: 「ブートローダに入りました」→ 0〜100% → 「書けました」→ `#STATUS state=idle …` の行。
+**成功のしるし**: 0〜100% → 「書けました」。そのあと `python tools/mouse.py --port COM5 status` で `#STATUS state=idle …` の行が返ってくる。
+(2 回目からは、0% の前に「ブートローダに入りました」も出る。最初の 1 回は、ブートローダがもう待っているので出ない)
 
 **だめなとき**
-- 「返事がない。有線では @flash が使えないので…」→ 機体の電源を入れ直してから、10 秒以内にもう一度(ブートローダが待っているあいだに送る)
+- 「返事がない。有線では @flash が使えないので…」
+  - 最初の 1 回(走るプログラムがまだないとき): ブートローダは時間の切れ目なく待っているので、返事がないのは線のせい。下の TP1 の線を確かめる
+  - 書いたプログラムが動かないとき: 電源を入れ直しても、ブートローダは「走るプログラムが正しい」と見て、すぐそちらへ移る(待たない)。走るプログラムが `fw begin` に返事をしなければ、有線では入れないので、下の STLINK で書く(無線なら `fw.py --ble` が `@flash` でブートローダに入れる)
 - 「送り直しても返事がない」→ TP1 の線(PC → 機体)を確かめる。`#BOOT ready` が見えていれば、機体 → PC の線はよい
 - STLINK で直接書いてもよい: `STM32_Programmer_CLI -c port=SWD -w KOGUMA-Mk4/build/Release/KOGUMA-Mk4.hex -v -rst`(または CubeProgrammer)で書く(番地は 0x08010000 から。**「Full chip erase」は押さない**。押すとブートローダも消えるので、3 章をやり直す)
 
@@ -92,7 +97,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 | `Battery 12.00 V` | 電源装置の電圧と ±0.2V | 違えば、分圧の抵抗(47k・10k)か `drv/current.c` の倍率 |
 | `#STATUS state=idle batt=…` | 出ること | — |
 
-あわせて: 7 個の LED が「ロード中」の合図をし、ブザーが鳴る(`MODES.md`)。
+あわせて: 7 個の LED が「ロード中」の合図をする(1 個ずつ順に点いて、全部点いたら消える。約 1 秒。起動のときは、ブザーは鳴らない)。
 
 ## 6. 20kHz・4kHz の処理が回っているか(`stats`)
 
@@ -112,7 +117,11 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 | `encErrL`・`encErrR`・`imuErr` | 0(増えない) |
 | `rxErr`・`rxDrop`・`txDrop` | 0 |
 
-**だめなとき**: `n20k` が 0 → TIM1・ADC2 が動いていない(`Core/Src/tim.c`・`adc.c`)。`n4k` だけ 0 → TIM6 の割り込み(`sys/scheduler.c`)。結果の行を Claude に見せてください。
+**だめなとき**:
+- 20kHz・4kHz の処理のどちらかが止まると、ウォッチドッグ(約 50ms)でリセットされるので、`stats` は返ってこない。かわりに、5 章の起動の行が何度もくり返し出て、`Watchdog reset happened before this boot` も出る
+  - 20kHz の処理: TIM1・ADC2(`Core/Src/tim.c`・`adc.c`)。4kHz の処理: TIM6 の割り込み(`sys/scheduler.c`)
+  - `python tools/mouse.py --port COM5 listen --seconds 10 --save` で、くり返す行を残して Claude に見せてください
+- 数が合わないとき(`n20k`・`n4k` が少ない、`busy`・`period` が大きい)も、結果の行を Claude に見せてください
 
 ## 7. 向きを合わせる(手で動かす。タイヤは浮かせる)
 
@@ -126,7 +135,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    - よい: `gyro_deg` が約 **+90** 増える。置いたまま 10 秒で 1° も動かない
    - −90 なら: `App/drv/imu.c` の `GYRO_Z_SIGN`
 3. **ジャイロの倍率を測る**(大事。2026-11-29): LSM6DSR の倍率は部品ごとに ±1% ばらつく。1% ずれると、迷路のシミュレーションでは最短走行の約 3 割が柱に当たった(0.2% でも少し当たる)。0.1% より正しく合わせる
-   1. `python tools/mouse.py --port COM5 send "set imu.gyro_scale 1"`(測るあいだは直さない)
+   1. `python tools/mouse.py --port COM5 send "set imu.gyro_scale 1"` → `send save`(測るあいだは直さない。次で電源を入れ直すので、`save` までしておく。しないと、前に保存した値に戻る)
    2. 机の上に、まっすぐな板か定規を置く。機体の後ろ(または横)をぴったり当てて置き、電源を入れて 2 秒待つ(ジャイロのゼロ点を測る)
    3. `stats` → `gyro_deg` を書き留める(A)
    4. 機体を机に置いたまま、上から見て**左回りに 10 回転**させる(手で、ゆっくり。速さは何でもよい)。もう一度、同じ板にぴったり当てる
@@ -145,7 +154,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    - シリアルに `MOTOR_ID,voltage_V,i_L_mA,i_R_mA,v_L_mm_s,v_R_mm_s` の表が出る(0.5〜2.0V を段ごとに)
    - よい: 電圧が + のとき、**どちらのタイヤも前に進む向きに回り**、`v_L`・`v_R` が + になる。電圧に比べて速さがだいたい比例する
    - 後ろに回ったら: `App/config/robot_params.h` の `MOTOR_LEFT_SIGN`・`MOTOR_RIGHT_SIGN`
-   - この表を `logs/` に残す → Claude が巻線の抵抗 R と Ke を計算し、`robot_params.h` とシミュレーションのモデルを実測の値にする
+   - この表を `logs/` に残す(`#BEGIN 〜 #END` の形ではないので、自動では保存されない。走らせる前に別のターミナルで `python tools/mouse.py --port COM5 listen --seconds 120 --save` を動かしておくか、ビューアの「ぜんぶ保存」)→ Claude が巻線の抵抗 R と Ke を計算し、`robot_params.h` とシミュレーションのモデルを実測の値にする
 3. **電流のステップの応答**: モード4 No.14 → 終わったら `python tools/mouse.py --port COM5 log`(kind=current のログ)
    - よい: 目標の 500mA に 1ms くらいで追いつき、行きすぎ・ゆれが小さい
    - ログを Claude に見せる → `CURRENT_KP`・`CURRENT_KI`(`ctrl/current_ctrl.c`)を決める
@@ -166,7 +175,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 1. 電池(3S)につなぎ替える。`status` の `batt=` が 11.1V より高いこと(低いと「電池が少ない」の合図)
 2. **直進**: モード6 No.1(スタート区画に、お尻を後ろの壁に付けて置く。574mm を 200mm/s)→ 終わったら `python tools/mouse.py --port COM5 log`
    - よい: まっすぐ走って止まる。ログの `v` が `v_target` に付いていく
-   - 走った距離が 574mm とずれていれば、タイヤの直径(`TIRE_DIAMETER_MM`)を直す。長い直進(モード6 No.6、2734mm)で合わせると精しい
+   - 止まったら、後ろの壁からお尻までをものさしで測る(走った距離)。モード7 No.1 の `RESULT` の `encoder`(エンコーダで測った距離)とくらべて、タイヤの直径(`TIRE_DIAMETER_MM`)を「今の直径 × ものさしの距離 ÷ encoder の距離」にする(574mm とくらべない。止まるときのずれで、encoder は 574mm より短くなることがあるため。`sys/adjust.c` の先頭)。長い直進(モード6 No.6、2734mm)で合わせると精しい
 3. **その場 180°**: モード2 No.3 → ログ。角度が 180° で止まるか
    - 最短走行の大回り・斜めのターンは、始めるときの向きのずれ(横の壁の補正で 1〜2° 傾いていることがある)の分だけ曲がる角度を直す(2026-11-29。`ctrl/run.c` の `fast_turn()`)。ターンの調整(モード3)のログで、ターンのあとの向きが迷路の向きにそろっているかを見る
 4. **壁までの距離の表を作る**(`App/ctrl/wall_dist.c` の先頭の「表の作り方」):
@@ -174,13 +183,13 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    2. `python tools/mouse.py --port COM5 sensor "R 104mm"` → 機体に触らずに、前センサへ手をかざして離す。`[保存しました] logs/…_sensor_R-104mm.txt` と出れば成功
    3. 距離を変えて 1〜2 をくり返す。横は 56・68・80・92・104・116・128mm くらい(まん中の 84mm をはさむ 78mm と 90mm より外にも点を取る)、前は区画の入口(174mm)より遠くまで
    4. `python tools/wall_table.py`(`logs/` の sensor のファイルを全部読む)→ 出た表の行を `wall_dist.c` の同じ名前の行と置きかえる。「注意」が出たら、その点を測り直す
-   - 表を変えたら、`test/` で `./sim_maze` を走らせて、壁のしきい値(`ctrl/wall_ctrl.c`)を決め直す(README の「迷路を通しで走るシミュレーション」)
-   - **横の壁の補正の目標も合わせる**: モード7 No.3(区画のまん中で測って保存)。家の値のままだと、まん中からずれた所を走る(シミュレーションでは、これだけで柱に当たる数が 3 倍になった)
+   - 表を変えたら、`test/` で `make sim_maze && ./sim_maze` を走らせて、壁のしきい値(`ctrl/wall_ctrl.c`)を決め直す(README の「迷路を通しで走るシミュレーション」)。Windows には、このためのコンパイラを入れていないので、表を push して Claude に頼む
+   - **横の壁の補正の目標も合わせる**: モード7 No.3(区画のまん中で測って保存)。家の値のままだと、まん中からずれた所を走る(シミュレーションでは、柱に当たる数が増えた。ターンの向きの直しがないと 9 → 27、ゆれを実機に近くすると直しがあっても 0 → 9。README の表)
    - **横の壁の補正の強さを、表に合わせて直す**: 4 の `wall_table.py` が、`WALL_KP`・`WALL_KD`・`HEADING_RESET_WALL_ERROR_MAX`・`HEADING_RESET_WALL_RATE_MAX` の新しい値も出す。`config/ctrl_gains.h` の同じ名前の値を置きかえる(まん中の前後 1mm あたりの値の差が、今の仮の表の 37.5 からどれだけ変わったかで決める。1mm ずれたときに曲げる強さを、シミュレーションで走れている今の強さにそろえる。`WALL_KP` のコメント)
    - `wall_table.py` は、区画のまん中(84mm)の値も出す。家の迷路の値(`ctrl/wall_ctrl.h` の `WALL_HOME_CENTER_LEFT`・`RIGHT`。今は ToraNeko の 1460・815)の候補にする
 5. **探索**: 小さい迷路(4 × 4 くらい)をゴールにして、モード0 No.1。ログと探索の判断(`get explore`)を Claude に見せる
 6. **向きの基準のリセットをくらべる**: 最短走行が走れるようになったら、`set ctrl.heading_reset 1`(初め)と `0` で同じ最短走行を何回か走らせ、ターンのあとの向き・柱とのすきまをくらべる
    - シミュレーションでは、ジャイロのかたよりには効き(ぶつかった数 28 → 11)、倍率がずれていると逆に悪くなった(61 → 76)。7 章でジャイロの倍率を合わせてからくらべる
-   - センサのゆれが大きいと、リセットはほとんど起きない(README の「迷路を通しで走るシミュレーション」)。ログの `wall` が 3 のところで、`sensor_L`・`sensor_R` のゆれの大きさも見る
+   - センサのゆれが大きいと、リセットはほとんど起きない(README の「迷路を通しで走るシミュレーション」)。ログの `wall` が 3 のところで、`s_L`・`s_R` のゆれの大きさも見る
 
 ここまで来たら、あとはモードごとの調整です(README の「実装の進め方」の表の「実機で確かめること」)。

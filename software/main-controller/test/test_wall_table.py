@@ -7,6 +7,7 @@ test_wall_table.py — tools/wall_table.py のテスト(test/ の make で走る
 3. 値を全部 2 倍にした記録では、傾きも 2 倍なので、強さが 0.5 倍になるか(ファイルは * で渡す。道具の中で広げる)
 4. メモの形が違う記録は使わないか
 5. tools/mouse.py の sensor が保存したファイル(1 行目にメモ)を、そのまま読めるか
+6. tools/mouse.py の listen --save が、#BEGIN 〜 #END の形でない行も全部残すか
 """
 import io
 import os
@@ -121,6 +122,21 @@ def main():
         output = run_tool(paths)
         check('static const int32_t LEFT_VALUE[LEFT_POINT_COUNT] = {1600, 1270};' in output,
               'mouse.py が保存したファイルから、左の表が作れる')
+
+    # listen --save: かたまりでない行(モーターの同定の表など)も、全部ファイルに残す
+    with tempfile.TemporaryDirectory() as folder:
+        mouse.LOGS_DIR = folder
+        saver = mouse.BlockSaver()
+        saver.all_lines = []
+        received = ['KOGUMA-Mk4 boot (SYSCLK 240000000 Hz)', 'MOTOR_ID,voltage_V,i_L_mA,i_R_mA,v_L_mm_s,v_R_mm_s', 'MOTOR_ID,0.5,40,41,90,92']
+        with contextlib.redirect_stdout(io.StringIO()):
+            for line in received:
+                saver.add(line)
+            saver.save_all()
+        names = os.listdir(folder)
+        check(len(names) == 1 and names[0].endswith('_listen.txt'), 'listen --save は logs/日時_listen.txt に書く')
+        saved_text = open(os.path.join(folder, names[0]), encoding='utf-8').read()
+        check(saved_text == '\n'.join(received) + '\n', 'listen --save は、かたまりでない行も全部残す')
 
     if s_failed > 0:
         print(f"{s_failed} 個 失敗")
