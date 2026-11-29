@@ -10,7 +10,7 @@ KOGUMA MK4 のメイン基板(t24)が届いたら、上から順に進めます�
 
 ## 0. 用意するもの
 
-PC に入れるもの(VS Code・ビルドの道具・STM32CubeProgrammer・Python・ビューア)の入れ方と確かめ方は [SETUP_PC.md](SETUP_PC.md) にまとめた。先にそちらを済ませる。
+PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM32CubeProgrammer はなくてもよい)の入れ方と確かめ方は [SETUP_PC.md](SETUP_PC.md) にまとめた。先にそちらを済ませる。
 
 | もの | 使う所 |
 |---|---|
