@@ -58,13 +58,20 @@ void led_all_off(void)
   }
 }
 
-/* 壁の表示 LED を点ける／消す(左前・左・右・右前) */
+/* 壁の表示 LED を点ける／消す(左前・左・右・右前)。
+ * 右前(D113、PC13)だけは L で点く(2026-11-29、作者の判断)。データシート(DS14258 のピンの表の注 3)は
+ * 「PC13〜15 は電流を出すのに使ってはいけない(LED を点けるなど)」としているので、D113 のアノードを +3V3 にし、
+ * カソードを 1k を通して PC13 につなぐ(PC13 が電流を吸う向き)。docs/pinmap.md */
 void led_set_wall(bool front_left, bool left, bool right, bool front_right)
 {
   HAL_GPIO_WritePin(LED_WALL_FL_GPIO_Port, LED_WALL_FL_Pin, pin_state(front_left));
   HAL_GPIO_WritePin(LED_WALL_L_GPIO_Port, LED_WALL_L_Pin, pin_state(left));
   HAL_GPIO_WritePin(LED_WALL_R_GPIO_Port, LED_WALL_R_Pin, pin_state(right));
-  HAL_GPIO_WritePin(LED_WALL_FR_GPIO_Port, LED_WALL_FR_Pin, pin_state(front_right));
+  GPIO_PinState front_right_state = GPIO_PIN_SET;  /* 消す = H */
+  if (front_right) {
+    front_right_state = GPIO_PIN_RESET;            /* 点ける = L */
+  }
+  HAL_GPIO_WritePin(LED_WALL_FR_GPIO_Port, LED_WALL_FR_Pin, front_right_state);
 }
 
 /* 状態の LED 0(D114、前の LED の左) */
