@@ -20,7 +20,7 @@ PC に入れるもの(VS Code・ビルドの道具・STM32CubeProgrammer・Pytho
 | TP1 につなぐ線 | PC から機体へコマンドを送るとき(`docs/ble.md` の 6.4。J7 だけでは機体の受ける線(UART_RX)がつながらない) |
 | Raspberry Pi Pico(debugprobe を入れたもの) | 9 章の HY0020 の書き込み(`docs/ble.md` の 6.6) |
 | タイヤを浮かせる台 | 6〜8 章 |
-| PC: STM32CubeProgrammer、Python(`pip install pyserial bleak`)、ビルドの道具(`KOGUMA-Mk4/` で `cmake --preset Release && cmake --build --preset Release` が通ること) | 3・4 章 |
+| PC: VS Code と STM32Cube の拡張(STM32CubeProgrammer はなくてもよい)、Python(`pip install pyserial bleak`)、ビルドの道具(`KOGUMA-Mk4/` で `cmake --preset Release && cmake --build --preset Release` が通ること) | 3・4 章 |
 
 モーター・ファンは、7 章まではつながなくてかまいません(つないであってもよいが、回るのは 7 章から)。
 
@@ -51,10 +51,12 @@ PC に入れるもの(VS Code・ビルドの道具・STM32CubeProgrammer・Pytho
 
 1. ブートローダを作る: `software/bootloader` で `cmake --preset Release && cmake --build --preset Release`
 2. STLINK を J7 につなぎ、機体の電源を入れる(電源装置のまま。上限は 100mA でよい)
-3. STM32CubeProgrammer を開く → 右上で **ST-LINK** を選び **Connect** → 左の **Erasing & programming**(下向きの矢印の絵)
-4. **File path** に `software/bootloader/build/Release/KOGUMA-Mk4-bootloader.hex` を選び、**Start Programming**
-5. 「File download complete」が出たら **Disconnect**。機体の電源を入れ直す
-6. シリアルの画面を開く(COM5、115200)
+3. 書く(どれか 1 つ。STM32CubeProgrammer は入れなくてよい。SETUP_PC.md の 3 章):
+   - VS Code で `software/bootloader/` を開き、F5(実行)
+   - `software/bootloader/` で `STM32_Programmer_CLI -c port=SWD -w build/Release/KOGUMA-Mk4-bootloader.hex -v -rst`
+   - STM32CubeProgrammer を入れてあるなら: 右上で **ST-LINK** → **Connect** → 左の **Erasing & programming** → **File path** に `software/bootloader/build/Release/KOGUMA-Mk4-bootloader.hex` → **Start Programming** → **Disconnect**
+4. 書けたと出たら(「File download complete」など)、機体の電源を入れ直す
+5. シリアルの画面を開く(COM5、115200)
 
 **成功のしるし**
 - 状態の LED 0(D114、前の LED の左)が速く点滅する(走るプログラムがまだないので、ブートローダが書き込みを待っている)
@@ -75,7 +77,7 @@ PC に入れるもの(VS Code・ビルドの道具・STM32CubeProgrammer・Pytho
 **だめなとき**
 - 「返事がない。有線では @flash が使えないので…」→ 機体の電源を入れ直してから、10 秒以内にもう一度(ブートローダが待っているあいだに送る)
 - 「送り直しても返事がない」→ TP1 の線(PC → 機体)を確かめる。`#BOOT ready` が見えていれば、機体 → PC の線はよい
-- STLINK で直接書いてもよい: CubeProgrammer で `KOGUMA-Mk4/build/Release/KOGUMA-Mk4.hex` を書く(番地は 0x08010000 から。**「Full chip erase」は押さない**。押すとブートローダも消えるので、3 章をやり直す)
+- STLINK で直接書いてもよい: `STM32_Programmer_CLI -c port=SWD -w KOGUMA-Mk4/build/Release/KOGUMA-Mk4.hex -v -rst`(または CubeProgrammer)で書く(番地は 0x08010000 から。**「Full chip erase」は押さない**。押すとブートローダも消えるので、3 章をやり直す)
 
 ## 5. 起動の表示を見る
 
