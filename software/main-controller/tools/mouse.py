@@ -43,6 +43,7 @@ class BlockSaver:
         self.lines = None       # かたまりの途中なら、そこまでの行。外なら None
         self.name = ''          # ファイルの名前(#BEGIN を見たときに決める)
         self.saved = []         # 保存したファイル
+        self.bad = []           # 確かめの数(#END の crc=・len=)が合わなかったファイル
 
     def add(self, line):
         if line.startswith('#BEGIN '):
@@ -63,6 +64,22 @@ class BlockSaver:
                 kind = '_' + word[5:]
         return time.strftime('%Y%m%d-%H%M%S') + '_' + block_type + kind + '.txt'
 
+    def check_crc(self):
+        """#END の行の crc=・len= と、あいだの行(行 + '\\n')の CRC32・長さがあっているか(docs/ble.md の 4.1)。
+        crc= のない古いファームウェアなら True"""
+        words = self.lines[-1].split()
+        expected_crc = None
+        expected_len = None
+        for word in words:
+            if word.startswith('crc='):
+                expected_crc = int(word[4:], 16)
+            if word.startswith('len='):
+                expected_len = int(word[4:])
+        if expected_crc is None or expected_len is None:
+            return True
+        body = ''.join(line + '\n' for line in self.lines[1:-1]).encode()
+        return zlib.crc32(body) == expected_crc and len(body) == expected_len
+
     def save(self):
         os.makedirs(LOGS_DIR, exist_ok=True)
         path = os.path.join(LOGS_DIR, self.name)
@@ -76,6 +93,9 @@ class BlockSaver:
         rows = len(self.lines) - 3                    # #BEGIN・列の名前・#END を除いた行の数(だいたい)
         print(f'[保存しました] {os.path.relpath(path)}({rows} 行)')
         self.saved.append(path)
+        if not self.check_crc():
+            print('[注意] 確かめの数(crc・len)が合わない。途中の文字が抜けた・化けたかもしれないので、もう一度取ってください')
+            self.bad.append(path)
         self.lines = None
 
 
@@ -308,7 +328,7 @@ async def main():
     elif args.command == 'fw':
         ok = await command_fw(link, args.bin)
     await link.close()
-    if not ok:
+    if not ok or saver.bad:
         sys.exit(1)
 
 

@@ -63,21 +63,23 @@ BLE モジュール **FDK HY0020**(nRF52832、回路は `hardware/kicad/KOGUMA-M
 #EVENT explore_done
 #BEGIN MAZE size=16 goal_x=7 goal_y=7
 (tools/mazefile.py の形の迷路)
-#END MAZE
+#END MAZE crc=1a2b3c4d len=1234
 #BEGIN EXPLORE n=120
 (探索の判断のログ。docs/log.md の 5 章)
-#END EXPLORE
+#END EXPLORE crc=… len=…
 #BEGIN LOG kind=run dt=0.00100 n=8000 div=1 full=0
 t,x,v,v_target,w,w_target,angle,...(MK3 と同じ CSV。列は足してよい)
 0.000,0.0,...
-#END LOG
+#END LOG crc=5e6f7081 len=456789
 #OK set turn.big90.post_mm
 #ERR unknown command: xxx
 ```
 
 - `get params` は `#BEGIN`〜`#END` で囲まず、`名前=値 (下限..上限) 説明` の行を並べて、最後に `#OK get params` を返す
 - `#STATUS` の `fs=` は、フェイルセーフで止めたわけ(`none`・`control`・`overcurrent`・`motor_fault`・`encoder`・`imu`・`stall`・`stop`。`sys/failsafe.c`)
-- **まだ作っていない**: `#END` の行に、本文の CRC32 と長さを付ける(PC で合わなければ、もう一度 `get` する。BLE は届かなかった分を自動で送り直すが、UART・バッファのあふれに備える)。作るまでは、PC の道具は行の数(`n=`)で確かめる
+- `#END` の行に、中身の **CRC32(zlib と同じ)と長さ** を付ける(2026-11-29)。中身は `#BEGIN` の行の次から `#END` の行の前までで、`\r` を除き、行の終わりは `\n` で数える(PC は「行 + `\n`」をつないで数えればよい)。BLE は届かなかった分を自動で送り直すが、UART・バッファのあふれに備える
+  - `mouse.py` は合わなければ「[注意] 確かめの数が合わない」と出して、終わりのコードを 1 にする。ビューアは一覧に「確かめの数が合わない(取り直す)」と出す。どちらも、もう一度 `get` する
+  - `crc=` のない古いファームウェアのかたまりは、確かめずに受ける
 - ログは MK3 の形(`#BEGIN LOG dt=… n=… div=…` + 1行目が列の名前の CSV)。**MK3 のビューアでそのまま読める**
 
 ### 4.2 PC → 機体

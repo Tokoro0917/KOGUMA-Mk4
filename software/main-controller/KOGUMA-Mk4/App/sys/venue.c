@@ -52,6 +52,7 @@
 #include "drv/timebase.h"
 #include "sys/flash.h"
 #include "sys/ui.h"
+#include "sys/output.h"
 
 #define MEASURE_COUNT       1000   /* 測る回数（1ms ごとに 1000 回で 1 秒） */
 #define MEASURE_INTERVAL_MS 1      /* 測る間隔 [ms] */
@@ -209,12 +210,13 @@ void venue_print(void)
     measured_flag = 1;
   }
   printf("\r\n#BEGIN CENTER measured=%d\r\n", measured_flag);
+  output_block_start();
   printf("sensor,scale,measured,home\r\n");
   print_scale_row("FL", scale.front_left, s_measured_front_left, WALL_HOME_EDGE_FRONT_LEFT);
   print_scale_row("L", scale.left, s_measured_left, WALL_HOME_EDGE_LEFT);
   print_scale_row("R", scale.right, s_measured_right, WALL_HOME_EDGE_RIGHT);
   print_scale_row("FR", scale.front_right, s_measured_front_right, WALL_HOME_EDGE_FRONT_RIGHT);
-  printf("#END CENTER\r\n");
+  output_block_end("CENTER");
 
   wall_reference_t reference = wall_ctrl_get_wall_reference();
   int set_flag = 0;
@@ -222,8 +224,9 @@ void venue_print(void)
     set_flag = 1;
   }
   printf("\r\n#BEGIN WALLREF set=%d\r\n", set_flag);
+  output_block_start();
   printf("sensor,raw,home\r\n");
   printf("L,%.1f,%d\r\n", reference.left, WALL_HOME_CENTER_LEFT);
   printf("R,%.1f,%d\r\n", reference.right, WALL_HOME_CENTER_RIGHT);
-  printf("#END WALLREF\r\n");
+  output_block_end("WALLREF");
 }

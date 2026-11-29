@@ -22,6 +22,7 @@
 #include "drv/led.h"
 #include "drv/timebase.h"
 #include "sys/ui.h"
+#include "sys/output.h"
 
 #define RECORD_COUNT 1000      /* 測る回数（1ms ごとに 1000 回で 1 秒） */
 #define RECORD_INTERVAL_MS 1   /* 測る間隔 [ms](壁センサは 0.25ms ごとに新しい値になる) */
@@ -115,10 +116,11 @@ void sensor_record_print(void)
     return;
   }
   printf("\r\n#BEGIN SENSOR n=%d\r\n", RECORD_COUNT);
+  output_block_start();
   printf("sensor,average,min,max,mm\r\n");
   print_stat("FL", &s_front_left, wall_dist_front_left_mm(average_of(&s_front_left)));
   print_stat("L", &s_left, wall_dist_left_mm(average_of(&s_left)));
   print_stat("R", &s_right, wall_dist_right_mm(average_of(&s_right)));
   print_stat("FR", &s_front_right, wall_dist_front_right_mm(average_of(&s_front_right)));
-  printf("#END SENSOR\r\n");
+  output_block_end("SENSOR");
 }

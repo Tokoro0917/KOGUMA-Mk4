@@ -179,11 +179,29 @@ static void print_shortest_path(int goal_x, int goal_y)
   printf("\r\n");
 }
 
+/* かたまりの中身を出し始める(#BEGIN の行を出したすぐあとに呼ぶ)。ここから確かめの数を数える(drv/uart.c) */
+void output_block_start(void)
+{
+  uart_crc_start();
+}
+
+/* かたまりを終える: 「#END 種類 crc=CRC32 len=文字の数」の行を出す(docs/ble.md の 4.1)。PC はこれで、抜けた・化けた文字に気づく */
+void output_block_end(const char *kind)
+{
+  uint32_t length = 0;
+  uint32_t crc = uart_crc_finish(&length);
+  unsigned long crc_value = crc;        /* PC のテストでも %lx・%lu で出せるように、unsigned long の変数に入れる */
+  unsigned long length_value = length;
+  uart_wait_free(LINE_LENGTH_MAX);
+  printf("#END %s crc=%08lx len=%lu\r\n", kind, crc_value, length_value);
+}
+
 /* 迷路（壁と、見たことのある壁）と最短経路を出す。ゴールは左下の区画 (goal_x, goal_y)、大きさは 2×2 */
 void output_maze(int goal_x, int goal_y)
 {
   uart_wait_free(LINE_LENGTH_MAX);
   printf("\r\n#BEGIN MAZE size=%d goal_x=%d goal_y=%d\r\n", MAZE_SIZE, goal_x, goal_y);
+  output_block_start();
   printf("MAZE_DUMP_BEGIN %d\r\n", MAZE_SIZE);
 
   for (int line = 0; line <= MAZE_SIZE; line++) {
@@ -209,8 +227,7 @@ void output_maze(int goal_x, int goal_y)
 
   print_shortest_path(goal_x, goal_y);
 
-  uart_wait_free(LINE_LENGTH_MAX);
-  printf("#END MAZE\r\n");
+  output_block_end("MAZE");
 }
 
 /* ---------------------------------------------------------------------------

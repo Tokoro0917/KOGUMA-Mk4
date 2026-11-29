@@ -108,6 +108,7 @@
 #include "sys/log.h"
 #include "sys/suction.h"
 #include "sys/ui.h"
+#include "sys/output.h"
 
 #define RESULT_LINE_LENGTH_MAX 120  /* RESULT の 1 行の長さの上限 [文字]。出す前に、送信待ちバッファにこれだけの空きを待つ */
 
@@ -322,10 +323,11 @@ void adjust_print_last_result(void)
     return;
   }
   printf("\r\n#BEGIN RESULT\r\n");
+  output_block_start();
   print_move_result();
   print_search_wait();
   print_failsafe_reason();
-  printf("#END RESULT\r\n");
+  output_block_end("RESULT");
 }
 
 /* 直進のテスト（モード6 No.1・No.6）：ゆっくり distance_mm まっすぐ走って止まり、結果を覚える（流れは先頭のコメント）。

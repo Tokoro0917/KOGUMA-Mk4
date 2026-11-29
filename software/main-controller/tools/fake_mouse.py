@@ -28,7 +28,9 @@ def sample_log(kind):
         if 400 <= i < 700:
             w = 900.0 * math.sin((i - 400) / 300.0 * math.pi)
         lines.append(f'{t:.3f},{x_mm:.2f},{v:.1f},{v_target:.1f},{w:.1f},{w:.1f},0,1')
-    lines.append('#END LOG')
+    # 本物と同じく、#END にあいだの行(行 + '\n')の CRC32 と長さを付ける(docs/ble.md の 4.1)
+    body = ''.join(line + '\n' for line in lines[1:]).encode()
+    lines.append(f'#END LOG crc={zlib.crc32(body):08x} len={len(body)}')
     return lines
 
 
@@ -66,7 +68,7 @@ class FakeMouse:
             return ['#OK run', '#EVENT run_done'] + sample_log('tune')
         if line.startswith('fw begin '):
             self.in_boot = True            # 印を書いてリセットしたふり
-            return ['#BOOT ready']
+            return ['#REBOOT bootloader', '#BOOT ready']   # 本物と同じ(sys/cmd.c → ブートローダ)
         return ['#ERR unknown command: ' + line]
 
     def handle_boot(self, line):

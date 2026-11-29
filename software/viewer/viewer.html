@@ -268,8 +268,9 @@ const CONSOLE_MAX = 3000;
 class Parser {
   constructor(onLine, onBlock) { this.buf = ""; this.cur = null; this.onLine = onLine; this.onBlock = onBlock; }
   feed(text) {
-    /* まとめて行に分け、最後の行(まだ改行が来ていない)だけ残す。\r\n が届く途中で切れても空行が1つ増えるだけ */
-    const parts = (this.buf + text).split(/\r\n|\n|\r/);
+    /* \r を捨ててから \n で行に分け、最後の行(まだ改行が来ていない)だけ残す。
+     * \r を先に捨てるので、\r\n が届く途中で切れても空の行は増えない(#END の crc= を、送ったとおりの行で数えるため) */
+    const parts = (this.buf + text).replace(/\r/g, "").split("\n");
     this.buf = parts.pop();
     for (const line of parts) this.line(line);
   }
@@ -281,13 +282,28 @@ class Parser {
       const parts = t.slice(7).trim().split(/\s+/);
       const params = {};
       for (const p of parts.slice(1)) { const k = p.indexOf("="); if (k > 0) params[p.slice(0, k)] = p.slice(k + 1); }
-      this.cur = { type: parts[0], params, head: t, lines: [], time: new Date() };
+      this.cur = { type: parts[0], params, head: t, lines: [], body: [], time: new Date() };
     } else if (t.startsWith("#END")) {
-      if (this.cur) { const b = this.cur; this.cur = null; b.raw = [b.head, ...b.lines, t].join("\n") + "\n"; this.onBlock(b); }
+      if (this.cur) {
+        const b = this.cur; this.cur = null; b.raw = [b.head, ...b.lines, t].join("\n") + "\n";
+        b.crcOk = blockCrcOk(b.body, t);
+        if (b.crcOk === false) addLine(`[注意] ${b.type} の確かめの数(crc・len)が合わない。途中の文字が抜けた・化けたかもしれないので、もう一度取ってください`);
+        this.onBlock(b);
+      }
     } else if (this.cur) {
+      this.cur.body.push(line);	// 確かめの数を数えるための、そのままの行
       if (t.length) this.cur.lines.push(t);
     }
   }
+}
+
+/* #END の行の crc=・len= と、あいだの行(行 + \n)の CRC32・長さがあっているか(docs/ble.md の 4.1)。
+ * 合えば true、合わなければ false、crc= のない古いファームウェアなら null */
+function blockCrcOk(body, endLine) {
+  const crcMatch = endLine.match(/crc=([0-9a-fA-F]+)/), lenMatch = endLine.match(/len=(\d+)/);
+  if (!crcMatch || !lenMatch) return null;
+  const bytes = new TextEncoder().encode(body.map((l) => l + "\n").join(""));
+  return crc32(bytes) === parseInt(crcMatch[1], 16) && bytes.length === +lenMatch[1];
 }
 
 function addLine(line) {
@@ -307,6 +323,10 @@ setInterval(() => {
 }, 300);
 
 function summary(b) {
+  if (b.crcOk === false) return "確かめの数が合わない(取り直す)・" + summaryBody(b);
+  return summaryBody(b);
+}
+function summaryBody(b) {
   const p = b.params;
   if (b.type === "LOG") return `${LOG_KIND_NAME[p.kind] ? LOG_KIND_NAME[p.kind] + "・" : ""}${Math.max(0, b.lines.length - 1)} 行(${fmt((b.lines.length - 1) * (+p.dt || 0.001), 2)} 秒)`;
   if (b.type === "EXPLORE") return `${Math.max(0, b.lines.length - 1)} 区画`;
@@ -1924,6 +1944,12 @@ async function fwAsk(text, test, ms) {
 async function fwEnterBootloader(header) {
   let r = await fwAsk(header, (l) => l.startsWith("#OK fw begin") || l.startsWith("#BOOT ready"), 1500);
   if (r === "#OK fw begin") return;	// もうブートローダにいた(消し終わった)
+  if (r && r.startsWith("#BOOT ready")) {
+    /* はじめの返事が #BOOT ready なら、ブートローダはもう待っていて、いま送った fw begin を受けて消している途中
+     * (待っているあいだ 10 秒ごとに出す #BOOT ready が、先に届いた)。送り直すと 2 回消すので、まず #OK fw begin を待つ(2026-11-29) */
+    const done = await waitLine((l) => l === "#OK fw begin" || l.startsWith("#ERR"), 10000);
+    if (done === "#OK fw begin") return;
+  }
   if (r && r.includes("busy")) throw new Error("機体が走っている。止まってから、もう一度");
   if (!r || r.startsWith("#ERR")) {
     if (link.kind !== "ble") throw new Error("返事がない。有線では @flash が使えないので、機体の電源を入れ直してから、すぐにもう一度押す(プログラムが壊れていれば、ブートローダが待っている)");
