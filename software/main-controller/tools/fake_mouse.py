@@ -193,8 +193,9 @@ class FakeMouse:
         if line.startswith('@'):
             return []                      # nRF52832 からの行には返事をしない(ブートローダと同じ)
         if line == 'fw end':
-            if zlib.crc32(bytes(self.image)) != self.crc:
-                return ['#ERR fw crc']
+            crc = zlib.crc32(bytes(self.image))
+            if crc != self.crc:
+                return [f'#ERR fw crc {crc:08x}']   # ブートローダと同じく、計算した CRC を付ける
             self.in_boot = False           # 走るプログラムへ
             # 書けたら、走るプログラムが動き出す(起動の行と #STATUS。sys/app.c。走るプログラムの行は \r\n で終わる)
             return ['#OK fw end'] + app_lines(['KOGUMA-Mk4 boot (SYSCLK 240000000 Hz)', self.status_line()])
@@ -219,7 +220,9 @@ class FakeMouse:
             return []
         if line == 'status':
             return ['#BOOT ready']
-        return ['#ERR unknown command']
+        if line == '':
+            return []                      # 空の行には返事をしない(ブートローダと同じ)
+        return ['#ERR boot: fw begin・fw・fw end・status だけ']   # ブートローダと同じ文
 
 
 def main():

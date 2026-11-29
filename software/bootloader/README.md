@@ -80,6 +80,13 @@ PC でコンパイルし、HAL の代わり(`test/stub/stm32h5xx_hal.h`)と、�
 
 ブートローダのセクタ 0〜7 を消そうとしたり、消えていない所に書こうとしたりしたら失敗にする。
 
+同じ `make` で、PC の書き込みの道具 `tools/fw.py` も本物のまま試す(`test_fw.py`。pyserial がいる)。`boot_host` が本物の行の処理を
+TCP の口で動かし、`fw.py --port socket://127.0.0.1:<口>` でつないで 50KB を書いて、書けた中身を元のファイルと比べる。
+ブートローダが待っているとき・走るプログラムが動いているとき(`#REBOOT bootloader` から)・返事が 1 つ消えたとき・
+途中の行が欠けたとき・最後の行が欠けたとき(2026-11-30)。
+
+「ビルド」の終わりの段落(2026-11-28 に手で試したこと)は、今はこの `make` で毎回確かめている。
+
 ## 書き込み(最初の 1 回)
 
 STLINK-V3MODS(J7)で、`build/Release/KOGUMA-Mk4-bootloader.hex` を書く(STM32CubeProgrammer の「Erase & programming」、または VS Code)。
