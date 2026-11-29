@@ -29,7 +29,7 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 - 入力は 1 けた: J1(USB-C)、U3(HUSB238)、D1(TVS)、C1、R1(VSET)、F1、R2・D3・D2(15V の LED)、TP1〜TP3(テスト用のパッド)
 - 充電の部品は百の位が 1。十の位が 0 なら充電 IC のまわり(U100・R101〜R108・C101〜C103・D101・TH1)、1〜3 ならそのセルのシャント(セル 1 なら U110・Q110・R111〜R118・C111・C112・D111)
 - 充電 IC のまわりには R107〜R109(NTC と TP3 の抵抗)・TH1 もある
-- 百の位が 2 は過電圧の見張りとラッチ(U200・Q201〜Q204・R201〜R208・C201〜C205・D201・D202)
+- 百の位が 2 は過電圧の見張り・ラッチ・入力のスイッチ(U200・Q201・Q203〜Q206・R201〜R210・C201〜C206・D201・D202。Q202 はなくした)
 - J2(電池のバランス端子)、F2〜F4(電池の線のヒューズ)、R301〜R303(BAL と SNS を分ける 0Ω)、H1〜H4(取り付けの穴)
 
 ## ネットの名前
@@ -37,7 +37,7 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 | ネット | 中身 |
 |---|---|
 | `VBUS` | USB-C の VBUS(F1 の前) |
-| `VBUS_F` | F1 のあと。HUSB238 の VIN、TVS、LTC4079 の IN、15V の LED、充電中の LED、ラッチの電源 |
+| `VBUS_F` | F1 のあと。HUSB238 の VIN、TVS、入力のスイッチ(Q205)、15V の LED、充電中の LED、ラッチの電源 |
 | `GND` | USB の GND = 電池の −(J2 の 1 番) |
 | `BAT_B1`・`BAT_B2`・`BAT_P` | J2 の 2・3・4 番(ヒューズ F4・F3・F2 の前) |
 | `CC1`・`CC2`・`VSET` | HUSB238 のまわり(D+・D− はつながない) |
@@ -47,7 +47,8 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 | `NTCBIAS`・`NTC`・`NTC_T` | 基板の温度(R107・R108・TH1) |
 | `S1_REF`・`S1_K`・`S1_B`・`S1_C`・`S1_D`・`S1_L` など | セル 1〜3 のシャントの中(REF = TLV431 の REF、K = TLV431 のカソード、B = PNP のベース、C = PNP のコレクタ、D = ダンパ、L = LED) |
 | `OVP_VDD`・`OVP_V1`〜`OVP_V3`・`OVP` | 過電圧の見張り(BQ771817 の電源・セルの入力・OUT) |
-| `OVP_L`・`OVP_PG`・`OVP_N`・`OVP_LED` | ラッチ(OVP_L が High で止まったまま。Q201・Q202 のゲートへ) |
+| `OVP_L`・`OVP_PG`・`OVP_N`・`OVP_LED` | ラッチ(OVP_L が High で止まったまま。Q201 のゲートへ。OVP_N はラッチが入ると 0V) |
+| `IN_SW`・`SW_G`・`SW_N` | 入力のスイッチ(Q205 のあとが IN_SW = LTC4079 の IN。見張りが働くと切れる) |
 | `PROG_TP` | TP3(R109 の先) |
 | `PWR_Z`・`PWR_LED` | 15V の LED(R2・D3・D2) |
 

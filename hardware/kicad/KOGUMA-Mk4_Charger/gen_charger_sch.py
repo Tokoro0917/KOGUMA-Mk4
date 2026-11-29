@@ -611,12 +611,13 @@ def draw_charger(x0, y0):
     """電池の充電 IC(LTC4079)とまわりの部品(U100・R101〜R106・C101〜C103・D101)"""
     add_text("電池の充電(LTC4079。3S をまとめて 200mA・12.47V で充電する)", x0, y0, 1.5)
     place("U100", NAME + ":LTC4079", "LTC4079", x0 + 80.0, y0 + 20.32, 0,
-          {"1": "VBUS_F", "2": "EN", "3": "PROG", "4": "NTCBIAS", "5": "NTC",
+          {"1": "IN_SW", "2": "EN", "3": "PROG", "4": "NTCBIAS", "5": "NTC",
            "10": "BAL3", "9": "FB", "8": "FBG", "7": "CHRG", "6": "TIMER", "11": "GND"},
           FP_DFN10, "C687269")
     row_y = y0 + 58.42
-    place("C101", "Device:C", "2.2u 50V", x0 + 5.08, row_y, 0, {"1": "VBUS_F", "2": "GND"}, FP_C0805, "C125847")
-    place("R101", "Device:R", "220k", x0 + 17.78, row_y, 0, {"1": "VBUS_F", "2": "EN"}, FP_R0603, "C22961")
+    # LTC4079 の IN は IN_SW(VBUS_F から Q205 のスイッチを通ったもの。見張りが働くと切れる)
+    place("C101", "Device:C", "2.2u 50V", x0 + 5.08, row_y, 0, {"1": "IN_SW", "2": "GND"}, FP_C0805, "C125847")
+    place("R101", "Device:R", "220k", x0 + 17.78, row_y, 0, {"1": "IN_SW", "2": "EN"}, FP_R0603, "C22961")
     place("R102", "Device:R", "22k", x0 + 30.48, row_y, 0, {"1": "EN", "2": "GND"}, FP_R0603, "C31850")
     place("R103", "Device:R", "1.5k", x0 + 43.18, row_y, 0, {"1": "PROG", "2": "GND"}, FP_R0603, "C22843")
     place("C103", "Device:C", "47n", x0 + 55.88, row_y, 0, {"1": "TIMER", "2": "GND"}, FP_C0603, "C1622")
@@ -707,7 +708,7 @@ def draw_shunt(k, x0, y0):
     # ベース: R1k4 の上、R1k3 の下、PNP のベース
     wire(pin(f"R{n}4", "1"), (xc, yb), pin(f"Q{n}0", "1"))
     junction(xc, yb)
-    add_label(s + "B", pin(f"Q{n}0", "1")[0], yb, 90)
+    add_label(s + "B", xc, yb, 270)
     # コレクタ(逃がす電流): PNP のコレクタ → R1k5・R1k6・R1k8
     wire(pin(f"Q{n}0", "2"), (xs, yk), (x6, yk), (x8, yk))
     junction(xs, yk)
@@ -785,7 +786,7 @@ def draw_battery_connector(x, y):
 
 def draw_protection(x0, y0):
     """守り: セルごとの過電圧の見張り(U200・R201〜R204・C201〜C204)と、止まったままにする回路(ラッチ: Q203・Q204・
-    R205〜R208・C205・D202・D201)、EN と VSET を下げる FET(Q201・Q202)、基板の温度(R107・R108・TH1。LTC4079 の NTC へ)"""
+    R205〜R208・C205・D202・D201)、EN を下げる FET(Q201)、基板の温度(R107・R108・TH1。LTC4079 の NTC へ)"""
     add_text("守り(過電圧の見張りと、基板の温度)", x0, y0, 1.5)
     # 1 段目: BQ771817 と、EN・VSET を下げる FET
     # BQ771817: 3 セルのつなぎ方はデータシートの図 9-10(V5・V4・V3 をまとめてセル 3 の + へ)
@@ -793,18 +794,18 @@ def draw_protection(x0, y0):
           {"1": "OVP_VDD", "2": "OVP_V3", "3": "OVP_V3", "4": "OVP_V3",
            "8": "OVP", "7": "GND", "6": "OVP_V1", "5": "OVP_V2", "9": "GND"},
           FP_DPJ8, "C555147")
-    # ラッチが入ると(OVP_L が High): Q201 が EN を GND へ(LTC4079 を止める)、Q202 が VSET を GND へ(HUSB238 が 5V を頼み直す)
+    # ラッチが入ると(OVP_L が High): Q201 が EN を GND へ(LTC4079 を止める)。
+    # (HUSB238 の VSET を下げて 5V に落とす FET も考えたが、やめた: VSET を下げると HUSB238 の過電圧の保護
+    #  (頼んだ電圧の 1.2 倍)で VBUS が切れ、ラッチがほどけて、充電をくり返すおそれがあるため)
     place("Q201", "Transistor_FET:2N7002", "2N7002", x0 + 66.04, y0 + 20.32, 0,
           {"1": "OVP_L", "2": "GND", "3": "EN"}, "Package_TO_SOT_SMD:SOT-23", "C8545")
-    place("Q202", "Transistor_FET:2N7002", "2N7002", x0 + 96.52, y0 + 20.32, 0,
-          {"1": "OVP_L", "2": "GND", "3": "VSET"}, "Package_TO_SOT_SMD:SOT-23", "C8545")
     # OVP_VDD は抵抗を通った電源なので、ERC に「電源がある」と教える
     flag("OVP_VDD", x0 + 121.92, y0 + 12.7)
 
     # 2 段目: 見張りの入力の RC(データシートの表 9-1: RIN = 1kΩ(この値で合わせてある)、CIN = 0.01〜0.1µF、
     # RVD = 100Ω〜1kΩ、CVD = 0.1µF)。電池の線はヒューズの前(J2 の側、BAT_*)から取る:
     # ヒューズが切れても本当のセルの電圧を見るため。入力には 1kΩ が入るので、この先がショートしても数 mA で止まる
-    row_y = y0 + 45.72
+    row_y = y0 + 48.26
     place("R201", "Device:R", "1k", x0 + 5.08, row_y, 0, {"1": "BAT_P", "2": "OVP_VDD"}, FP_R0603, "C21190")
     place("C201", "Device:C", "100n", x0 + 17.78, row_y, 0, {"1": "OVP_VDD", "2": "GND"}, FP_C0603, "C14663")
     place("R202", "Device:R", "1k", x0 + 30.48, row_y, 0, {"1": "BAT_P", "2": "OVP_V3"}, FP_R0603, "C21190")
@@ -814,51 +815,94 @@ def draw_protection(x0, y0):
     place("C203", "Device:C", "100n", x0 + 81.28, row_y, 0, {"1": "OVP_V2", "2": "OVP_V1"}, FP_C0603, "C14663")
     place("C204", "Device:C", "100n", x0 + 93.98, row_y, 0, {"1": "OVP_V1", "2": "GND"}, FP_C0603, "C14663")
 
-    # 3 段目: ラッチ(止まったままにする)。BQ771817 は 4.225V くらいで自分で戻るので、
+    # 3 段目: ラッチ(止まったままにする)。BQ771817 は 0〜100mV 下がると自分で戻るので、
     # 一度働いたら USB を抜くまで止まったままにする(シャントが壊れたことを見落とさないように)。
     #   OVP(High)→ D202 → OVP_L が上がる → Q203 が ON → Q204(P チャネル)のゲートが下がる → Q204 が ON →
     #   OVP_L を VBUS_F につなぎ続ける。USB を抜くと VBUS_F がなくなり、元に戻る。
-    # Q204 の VGS は ±12V までなので、R207・R208 で半分にする(15V のとき −7.5V、5V のとき −2.5V)
+    # Q204 の VGS は ±12V までなので、R207・R208 で半分にする(15V のとき −7.5V)。
+    # OVP の LED(D201)は Q203 が ON のときだけ点く(VBUS_F → R206 → D201 → Q203)。BQ771817 の OUT に LED の電流を負わせない
     yq = y0 + 71.12
-    xp = x0 + 45.72
-    place("Q204", "Transistor_FET:AO3401A", "AO3401A", xp, yq, 0, {"1": "-", "2": "-", "3": "OVP_L"},
+    xp = x0 + 50.8
+    yl = yq + 25.4          # OVP_L の線
+    xl0 = xp - 17.78        # OVP_L の線の左の端(Q203 のゲートから下りてくる所)
+    xled = xp - 33.02       # R206・D201 の列
+    place("Q204", "Transistor_FET:AO3401A", "AO3401A", xp, yq, 0, {"1": "-", "2": "-", "3": "-"},
           "Package_TO_SOT_SMD:SOT-23", "C15127", mirror=True)
     place("R208", "Device:R", "10k", xp - 7.62, yq - 3.81, 0, {"1": "-", "2": "-"}, FP_R0603, "C25804")
     place("R207", "Device:R", "10k", xp - 7.62, yq + 3.81, 0, {"1": "-", "2": "-"}, FP_R0603, "C25804")
-    place("Q203", "Transistor_FET:2N7002", "2N7002", xp - 10.16, yq + 12.7, 0, {"1": "OVP_L", "2": "GND", "3": "-"},
+    place("Q203", "Transistor_FET:2N7002", "2N7002", xp - 10.16, yq + 12.7, 0, {"1": "-", "2": "GND", "3": "-"},
           "Package_TO_SOT_SMD:SOT-23", "C8545")
-    # VBUS_F の線: R208 の上と Q204 のソース
-    wire(pin("R208", "1"), (xp + 2.54, yq - 7.62), (xp + 7.62, yq - 7.62))
+    place("R206", "Device:R", "4.7k", xled, yq - 3.81, 0, {"1": "-", "2": "-"}, FP_R0603, "C23162")
+    place("D201", "Device:LED", "KT-0603R", xled, yq + 3.81, 90, {"1": "-", "2": "-"}, FP_LED0603, "C2286")
+    place("D202", "Diode:1N4148W", "1N4148W", xl0 - 3.81, yl, 180, {"2": "OVP", "1": "-"},
+          "Diode_SMD:D_SOD-123", "C81598")
+    place("C205", "Device:C", "100n", xp + 10.16, yl + 3.81, 0, {"1": "-", "2": "GND"}, FP_C0603, "C14663")
+    place("R205", "Device:R", "100k", xp + 17.78, yl + 3.81, 0, {"1": "-", "2": "GND"}, FP_R0603, "C25803")
+    # VBUS_F の線: R206 の上、R208 の上、Q204 のソース
+    wire(pin("R206", "1"), (xp - 17.78, yq - 7.62), pin("R208", "1"), (xp + 2.54, yq - 7.62), (xp + 7.62, yq - 7.62))
     wire(pin("Q204", "2"), (xp + 2.54, yq - 7.62))
+    junction(xp - 7.62, yq - 7.62)
     junction(xp + 2.54, yq - 7.62)
     add_label("VBUS_F", xp + 7.62, yq - 7.62, 0)
     # Q204 のゲート: R208 の下・R207 の上
     wire(pin("R208", "2"), pin("Q204", "1"))
     junction(xp - 7.62, yq)
-    add_label("OVP_PG", xp - 7.62, yq, 180)
-    # Q203 のドレイン = R207 の下(同じ点)
-    add_label("OVP_N", xp - 7.62, yq + 7.62, 180)
-    # OVP → D202 → OVP_L。C205 は電源を入れたときに OVP_L が勝手に上がらないように。R205 は OVP_L を引き下げる
-    place("D202", "Diode:1N4148W", "1N4148W", x0 + 76.2, yq + 12.7, 180, {"2": "OVP", "1": "OVP_L"},
-          "Diode_SMD:D_SOD-123", "C81598")
-    place("C205", "Device:C", "100n", x0 + 93.98, yq + 10.16, 0, {"1": "OVP_L", "2": "GND"}, FP_C0603, "C14663")
-    place("R205", "Device:R", "100k", x0 + 106.68, yq + 10.16, 0, {"1": "OVP_L", "2": "GND"}, FP_R0603, "C25803")
-    # 見張りが働いたときに点く赤の LED(15V のとき (15 − 1.9)V / 2.2kΩ = 6mA、5V に下がったあとは 1.4mA)
-    place("R206", "Device:R", "2.2k", x0 + 119.38, yq + 10.16, 0, {"1": "OVP_L", "2": "OVP_LED"}, FP_R0603, "C4190")
-    place("D201", "Device:LED", "KT-0603R", x0 + 132.08, yq + 10.16, 90, {"1": "GND", "2": "OVP_LED"}, FP_LED0603, "C2286")
+    add_label("OVP_PG", xp - 10.16, yq, 90)
+    # Q203 のドレイン = R207 の下(同じ点)。OVP の LED のカソードもここへ
+    wire(pin("D201", "1"), (xp - 20.32, yq + 7.62), pin("R207", "2"))
+    junction(xp - 7.62, yq + 7.62)
+    add_label("OVP_N", xp - 20.32, yq + 7.62, 0)
+    # R206 の下 = D201 のアノード(同じ点)
+    add_label("OVP_LED", xled, yq, 180)
+    # OVP_L の線: D202 のカソード、Q203 のゲート、Q204 のドレイン、C205、R205。右の端のラベルで Q201 のゲートへ
+    wire(pin("Q203", "1"), (xl0, yq + 12.7), (xl0, yl))
+    wire(pin("Q204", "3"), (xp + 2.54, yl))
+    wire(pin("D202", "1"), (xp + 2.54, yl), (xp + 10.16, yl), (xp + 17.78, yl), (xp + 22.86, yl))
+    junction(xl0, yl)
+    junction(xp + 2.54, yl)
+    junction(xp + 10.16, yl)
+    junction(xp + 17.78, yl)
+    add_label("OVP_L", xp + 22.86, yl, 0)
+    # C206: Q204 のゲートとソースの間。VBUS が速く立ち上がったとき(USB を挿した瞬間)に、
+    # Q204 のゲートが遅れて一瞬 ON になり、ラッチが勝手に入るのを防ぐ
+    # (C206 の上は VBUS_F の線、下は Q204 のゲート(R208 と R207 の間))
+    place("C206", "Device:C", "10n", xp - 17.78, yq - 3.81, 0, {"1": "-", "2": "-"}, FP_C0603, "C57112")
+    wire(pin("C206", "2"), (xp - 10.16, yq), (xp - 7.62, yq))
+    junction(xp - 17.78, yq - 7.62)
+
+    # 入力のスイッチ(Q205・Q206・R209・R210): VBUS_F と LTC4079 の IN(IN_SW)の間。見張りが働くと切る。
+    # LTC4079 の中の素子が ON のまま壊れると、EN を下げても電池への電流は止まらないので、その前で切る。
+    #   ふだん: OVP_N は R207・R208 で VBUS_F まで上がっている → Q206 が ON → Q205 のゲートが下がる → Q205 が ON
+    #   見張りが働く: Q203 が ON → OVP_N が 0V → Q206 が OFF → Q205 のゲートが R209 で上がる → Q205 が OFF
+    # Q205 の VGS は R209・R210 で半分にする(15V のとき −7.5V)
+    xw = x0 + 116.84
+    place("Q205", "Transistor_FET:AO3401A", "AO3401A", xw, yq, 0, {"1": "-", "2": "-", "3": "IN_SW"},
+          "Package_TO_SOT_SMD:SOT-23", "C15127", mirror=True)
+    place("R209", "Device:R", "100k", xw - 7.62, yq - 3.81, 0, {"1": "-", "2": "-"}, FP_R0603, "C25803")
+    place("R210", "Device:R", "100k", xw - 7.62, yq + 3.81, 0, {"1": "-", "2": "-"}, FP_R0603, "C25803")
+    place("Q206", "Transistor_FET:2N7002", "2N7002", xw - 10.16, yq + 12.7, 0, {"1": "OVP_N", "2": "GND", "3": "-"},
+          "Package_TO_SOT_SMD:SOT-23", "C8545")
+    wire(pin("R209", "1"), (xw + 2.54, yq - 7.62), (xw + 7.62, yq - 7.62))
+    wire(pin("Q205", "2"), (xw + 2.54, yq - 7.62))
+    junction(xw + 2.54, yq - 7.62)
+    add_label("VBUS_F", xw + 7.62, yq - 7.62, 0)
+    wire(pin("R209", "2"), pin("Q205", "1"))
+    junction(xw - 7.62, yq)
+    add_label("SW_G", xw - 7.62, yq, 180)
+    add_label("SW_N", xw - 7.62, yq + 7.62, 180)
 
     # 4 段目: 基板の温度: NTCBIAS → R107(10k)→ NTC → R108(3.9k)→ TH1(10k の NTC)→ GND
-    row4 = y0 + 101.6
+    row4 = y0 + 121.92
     place("R107", "Device:R", "10k", x0 + 5.08, row4, 0, {"1": "NTCBIAS", "2": "NTC"}, FP_R0603, "C25804")
     place("R108", "Device:R", "3.9k", x0 + 17.78, row4, 0, {"1": "NTC", "2": "NTC_T"}, FP_R0603, "C23018")
     place("TH1", "Device:Thermistor_NTC", "NCP18XH103F03RB", x0 + 30.48, row4, 0, {"1": "NTC_T", "2": "GND"},
           FP_R0603, "C13564")
 
     tx = x0
-    ty = y0 + 116.84
+    ty = y0 + 137.16
     add_text("U200: BQ771817。どれかのセルが 4.275V(25°C で ±10mV、60°C で ±24mV)を 1 秒超えると OUT が High(戻りは 0〜100mV 下)", tx, ty)
-    add_text("  → ラッチ(Q203・Q204)が入り、USB を抜くまで止まったまま。Q201 が EN を下げて LTC4079 を止め、Q202 が VSET を 0Ω にして", tx, ty + 2.54)
-    add_text("  HUSB238 が 5V を頼み直す。白(D2)も CHG(D101)も消え、OVP の赤(D201)が点く。シャントが壊れたときの最後の守り", tx, ty + 5.08)
+    add_text("  → ラッチ(Q203・Q204)が入り、USB を抜くまで止まったまま。Q201 が EN を下げて LTC4079 を止める。", tx, ty + 2.54)
+    add_text("  Q205 が LTC4079 の IN を切る(LTC4079 の中の素子が壊れていても止まる)。CHG(D101)が消え、OVP の赤(D201)が点く(白の D2 は点いたまま)", tx, ty + 5.08)
     add_text("  入力はヒューズの前(BAT_*)から取る: F3・F4 が切れても、本当のセルの電圧を見る", tx, ty + 7.62)
     add_text("R107・R108・TH1: TH1 の抵抗が 10k × 0.577 − 3.9k = 1.87kΩ(約 76°C。しきい値の幅で 71〜81°C)まで下がると", tx, ty + 10.16)
     add_text("  LTC4079 が充電を止める(1〜5°C より冷たいときも止まる)。TH1 はシャントの 2 行目と 3 行目の間に置く", tx, ty + 12.7)

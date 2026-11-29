@@ -59,10 +59,15 @@ EP_VIAS = {
 }
 # HUSB238・BQ7718 の裏のパッドにはビアを打たない(熱はほとんどない。はんだがビアに吸われないように)。
 # 表の GND のベタでつなぐ
+# なるべく表で引くネット: 電池の線のヒューズの前(J2 → ヒューズ・見張りの入力)。ヒューズで守られない電池の銅なので、
+# 裏の GND のベタのすぐそば(0.2mm)はなるべく通さない(裏は 6 倍の重さ。表だけに限ると J2 のまわりで交差が解けない)
+TOP_PREFERRED_NETS = ["/BAT_P", "/BAT_B1", "/BAT_B2"]
+COST_BACK_TOP_PREFERRED = 6.0
+
 # 裏のパッド(EP)の番号
 EP_PAD = {"U100": "11", "U3": "11", "U200": "9"}
-# ビアを置かない所(IC の本体の下): {部品: 中心からの半分の大きさ(mm)}
-VIA_KEEPOUT = {"U100": 1.8, "U3": 1.8, "U200": 1.6}
+# ビアを置かない所(IC・ヒューズ・ダイオードの本体の下): {部品: 中心からの半分の大きさ(mm)}
+VIA_KEEPOUT = {"U100": 1.8, "U3": 1.8, "U200": 1.6, "F2": 1.0, "F3": 1.0, "F4": 1.0, "D1": 1.0, "D202": 1.0}
 # 裏の線を通さない所(LTC4079 の下。裏の GND のベタを切らないように): {部品: 中心からの半分の大きさ(mm)}
 BACK_KEEPOUT = {"U100": 3.5}
 
@@ -245,7 +250,7 @@ STEPS = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
          (1, 1, COST_DIAGONAL), (1, -1, COST_DIAGONAL), (-1, 1, COST_DIAGONAL), (-1, -1, COST_DIAGONAL)]
 
 
-def find_path(grid, net, width, sources, goals, goal_center, layers_allowed=(0, 1)):
+def find_path(grid, net, width, sources, goals, goal_center, layers_allowed=(0, 1), back_cost=COST_BACK):
     """sources(升目の一覧)から goals(升目の集合)までのいちばん安い道を探す(A*)。
     見つかれば ([(面, i, j), ...], 通れない升目の地図) を、なければ (None, 地図) を返す"""
     blocked = grid.blocked_map(net, width)
@@ -279,7 +284,7 @@ def find_path(grid, net, width, sources, goals, goal_center, layers_allowed=(0, 
             return path, blocked
         factor = 1.0
         if layer == 1:
-            factor = COST_BACK
+            factor = back_cost
         for di, dj, step_cost in STEPS:
             ni = i + di
             nj = j + dj
@@ -511,7 +516,10 @@ def route_net(grid, net_name, pads):
         path = None
         for width in widths:
             goals = set(pad_cells(grid, target))
-            path, blocked = find_path(grid, net, width, sources, goals, pad_center(grid, target))
+            back_cost = COST_BACK
+            if net_name in TOP_PREFERRED_NETS:
+                back_cost = COST_BACK_TOP_PREFERRED
+            path, blocked = find_path(grid, net, width, sources, goals, pad_center(grid, target), (0, 1), back_cost)
             if path:
                 before = numpy.argwhere(grid.owner == net)
                 place_path(grid, path, net_name, width, blocked, pads)
@@ -568,11 +576,11 @@ def anchor_cells(grid):
     return anchor
 
 
-def join_nearby_ground(grid, pad):
-    """GND のパッドを、すぐ近く(1.2mm 以内)の、裏へつながった表の GND の銅へ線でつなぐ。できたら True"""
+def join_nearby_ground(grid, pad, reach_mm=1.2):
+    """GND のパッドを、近く(reach_mm 以内)の、裏へつながった表の GND の銅へ線でつなぐ。できたら True"""
     gnd = grid.net_items["GND"].GetNetCode()
     ci, cj = pad_center(grid, pad)
-    reach = int(1.2 / GRID)
+    reach = int(reach_mm / GRID)
     anchor = anchor_cells(grid)
     i0 = max(0, ci - reach)
     j0 = max(0, cj - reach)
@@ -641,6 +649,10 @@ def stitch_ground(grid, only=None):
                 if best:
                     break
             if not best:
+                # ビアを置けなければ、少し遠く(3mm 以内)の GND の銅まで線を伸ばす
+                if join_nearby_ground(grid, pad, 3.0):
+                    joined = joined + 1
+                    continue
                 print(f"  GND をつなげない: {fp.GetReference()}-{pad.GetNumber()}")
                 failed.append(key)
                 continue
@@ -676,6 +688,10 @@ def add_ground_grid(grid):
             for vx, vy in vias:
                 if math.hypot(vx - x, vy - y) < 1.0:
                     near_via = True
+            # 熱のためのベタ(S?_C・BAL1・BAL2)の中には打たない(GND のビアがベタに穴をあける)
+            for x0, y0, x1, y1 in heat_zone_rects():
+                if x0 - 0.5 <= x <= x1 + 0.5 and y0 - 0.5 <= y <= y1 + 0.5:
+                    near_via = True
             if via_ok[i, j] and far[i, j] and not near_via:
                 add_via(grid, i, j, "GND")
                 via_ok = grid.via_ok_map(gnd)
@@ -707,6 +723,18 @@ def add_zone(board, layer, net_name, rect, priority, connection):
     zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     zone.SetAssignedPriority(priority)
     board.Add(zone)
+
+
+def heat_zone_rects():
+    """熱を広げるベタ(表)の四角: [(x0, y0, x1, y1)](基板の左上からの mm)。add_zones と同じ形"""
+    rects = []
+    x0 = placer.SHUNT_X0
+    for k in [1, 2, 3]:
+        y = placer.SHUNT_Y[k - 1]
+        rects.append((x0 + 13.2, y - 3.6, x0 + 19.8, y + 3.6))
+        if k >= 2:
+            rects.append((x0 + 24.2, y - 3.6, x0 + 28.4, y + 3.6))
+    return rects
 
 
 def add_zones(board):
@@ -782,12 +810,17 @@ def main():
     # はじめはパッドの広がりの小さい順に引く。つなげないネットがあれば、それを先頭にして最初から引き直す(6 回まで)
     order = sorted(nets, key=spread)
     ground_first = []
-    for attempt in range(8):
+    # 回ごとの結果: (点数, 順番, 先につなぐ GND のパッド)。点数 = つなげなかったネット × 10 + つなげなかった GND のパッド。
+    # 同じ順番なら毎回同じ配線になるので、最後にいちばん点数の小さい回の順番で引き直す
+    results = []
+    for attempt in range(6):
         failed, failed_ground, grid = route_all(board, nets, order, ground_first)
-        print(f"{attempt + 1} 回目: つなげなかったネット {failed}、GND のパッド {failed_ground}")
-        if not failed and not failed_ground:
+        score = len(failed) * 10 + len(failed_ground)
+        print(f"{attempt + 1} 回目: つなげなかったネット {failed}、GND のパッド {failed_ground}(点数 {score})")
+        results.append((score, list(order), list(ground_first)))
+        if score == 0:
             break
-        # つなげなかった GND のパッドは、次の回は信号より先につなぐ
+        # つなげなかった GND のパッドは、次の回は信号より先につなぐ。つなげなかったネットは先頭へ
         for key in failed_ground:
             if key not in ground_first:
                 ground_first.append(key)
@@ -796,6 +829,13 @@ def main():
             if name not in failed:
                 rest.append(name)
         order = failed + rest
+    best = results[0]
+    for result in results:
+        if result[0] < best[0]:
+            best = result
+    if best[0] != results[-1][0]:
+        print(f"いちばんよかった回(点数 {best[0]})の順番で引き直す")
+        failed, failed_ground, grid = route_all(board, nets, best[1], best[2])
     tracks = [t for t in board.GetTracks() if t.GetClass() == "PCB_TRACK"]
     vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
     print(f"線 {len(tracks)} 本、ビア {len(vias)} 個")

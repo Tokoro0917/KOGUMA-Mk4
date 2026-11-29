@@ -62,7 +62,8 @@ def placements():
     spots["R109"] = (13.8, 19.6, 180)
     # LTC4079 の左(1〜5 番: IN・EN・PROG)のまわりに C101・R101・R102・R103、右(6〜10 番: TIMER・FB・BAT)に R104・R105。
     # C102(BAL3 のコンデンサ)は IC の上(右に置くと BAL3 の線が FB・FBG の線と交差する)。
-    # C103(TIMER)は 6 番の真下、R106・D101(充電中の LED)はその右下(IC の下に裏の線を通さないように)
+    # C103(TIMER)は 6 番の真下。270° 回して TIMER の足を上(6 番の側)に向ける(TIMER の線が IC の下を横切って、
+    # 裏のパッドと下のビアの間の表の GND を切らないように)。R106・D101(充電中の LED)はその右下
     cx = CHARGER_X
     cy = CHARGER_Y
     spots["U100"] = (cx, cy, 0)
@@ -74,7 +75,7 @@ def placements():
     spots["R104"] = (cx + 4.2, cy - 3.6, 0)
     spots["R105"] = (cx + 4.2, cy - 1.8, 0)
     spots["C102"] = (cx + 0.8, cy - 3.6, 0)
-    spots["C103"] = (cx + 1.9, cy + 3.6, 90)
+    spots["C103"] = (cx + 1.9, cy + 3.6, 270)
     spots["R106"] = (cx + 4.6, cy + 4.4, 270)
     spots["D101"] = (cx + 2.2, cy + 6.9, 0)
     # 基板の温度: R107 は LTC4079 の 4・5 番(NTCBIAS・NTC)のそば。TH1 はシャントの 1 行目と 2 行目の間(熱くなる所)、R108 はその左
@@ -85,6 +86,13 @@ def placements():
     # 過電圧の見張りの先の FET(Q201 は EN、Q202 は VSET を下げる)は、充電 IC の左上の空いている所
     spots["Q202"] = (18.6, 5.6, 0)
     spots["Q201"] = (22.6, 5.6, 0)
+    # 入力のスイッチ(Q205: VBUS_F → LTC4079 の IN。見張りが働くと切る)と、そのゲートの Q206・R209・R210 は Q201 の右
+    spots["Q205"] = (26.6, 5.6, 0)
+    spots["Q206"] = (30.5, 5.6, 0)
+    spots["R209"] = (25.3, 8.3, 0)
+    spots["R210"] = (28.4, 8.3, 0)
+    # C206(Q204 のゲートとソースの間)は Q204 の左
+    spots["C206"] = (20.3, 26.0, 90)
     # ラッチ(止まったままにする回路)は充電 IC の下。OVP の赤の LED(D201)は下の縁の近く
     spots["Q204"] = (23.2, 26.0, 0)
     spots["Q203"] = (27.6, 26.0, 0)
@@ -133,10 +141,10 @@ def placements():
     spots["R202"] = (ux + 4.5, uy - 1.9, 0)
     spots["R201"] = (ux + 4.5, uy - 0.3, 0)
     spots["C201"] = (ux + 4.5, uy + 1.3, 0)
-    spots["R203"] = (ux - 4.5, uy - 1.9, 180)
-    spots["C203"] = (ux - 4.5, uy - 0.3, 0)
-    spots["R204"] = (ux - 4.5, uy + 1.3, 180)
-    spots["C204"] = (ux - 4.5, uy + 2.9, 0)
+    spots["R203"] = (ux - 5.3, uy - 1.9, 180)
+    spots["C203"] = (ux - 5.3, uy - 0.3, 0)
+    spots["R204"] = (ux - 5.3, uy + 1.3, 180)
+    spots["C204"] = (ux - 5.3, uy + 2.9, 0)
     # 取り付けの穴(M3)
     spots["H1"] = (4.0, 4.0, 0)
     spots["H2"] = (80.0, 4.0, 0)
@@ -151,7 +159,7 @@ SILK_TEXTS = [
     ("3S LiPo 4.2V ONLY", 50.0, 33.2, 1.0),
     ("USB-C PD 15V", 6.6, 9.2, 1.0),
     ("15V", 16.6, 29.3, 1.0),
-    ("CHG", 27.2, 22.6, 1.0),
+    ("CHG", 24.2, 20.9, 1.0),
     ("VIN", 19.0, 21.0, 1.0),
     ("GND", 19.1, 23.6, 1.0),
     ("PROG", 11.2, 21.2, 1.0),
@@ -160,9 +168,9 @@ SILK_TEXTS = [
     # J2 の 1 番の印(XH の本体の上の外。本体の下に書くと、付けたあと見えない)
     ("1:-", 80.0, 7.2, 1.0),
     # シャントの赤の LED がどのセルか
-    ("C1", SHUNT_X0 + 32.0, SHUNT_Y[0] + 4.4, 1.0),
-    ("C2", SHUNT_X0 + 32.0, SHUNT_Y[1] + 4.4, 1.0),
-    ("C3", SHUNT_X0 + 32.0, SHUNT_Y[2] + 4.4, 1.0),
+    ("S1", SHUNT_X0 + 32.0, SHUNT_Y[0] + 4.4, 1.0),
+    ("S2", SHUNT_X0 + 32.0, SHUNT_Y[1] + 4.4, 1.0),
+    ("S3", SHUNT_X0 + 32.0, SHUNT_Y[2] + 4.4, 1.0),
 ]
 
 
@@ -377,13 +385,17 @@ def place(parts, nets):
                 pad.SetNet(net_items[pad_net[key]])
             if key in FULL_CONNECTION_PADS:
                 pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+            # 0603・0805 の小さな部品は、熱のためのベタ(S?_C・BAL1・BAL2。じかにつなぐ設定)の中でもサーマルにする
+            if "0603" in fp_name or "0805" in fp_name:
+                pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL)
         # 部品の番号(シルク)は小さく(JLC の最小 0.8mm)。取り付けの穴の番号は出さない
         fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
         fp.Reference().SetTextThickness(mm(0.15))
-        if ref.startswith("H"):
+        # 取り付けの穴・テスト用のパッドの番号は出さない(テスト用のパッドは「VIN」などの字がある)
+        if ref.startswith("H") or ref.startswith("TP"):
             fp.Reference().SetVisible(False)
-        # 0603 の小さな部品は詰めて並べているので、番号はシルクではなく組み立て図の層(F.Fab)に書く
-        if "0603" in fp_name or "0805" in fp_name:
+        # 0603 などの小さな部品と、ヒューズ・D202 は詰めて並べているので、番号はシルクではなく組み立て図の層(F.Fab)に書く
+        if "0603" in fp_name or "0805" in fp_name or ref.startswith("F") or ref == "D202":
             fp.Reference().SetLayer(pcbnew.F_Fab)
         if ref in REFERENCE_SPOTS:
             rx, ry = REFERENCE_SPOTS[ref]
