@@ -22,6 +22,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | USART1 | DMA | 送る・受けるとも割り込み(`HAL_UART_Transmit_IT`・`HAL_UART_Receive_IT`) |
 | NVIC | GPDMA1 Ch1 が 20kHz の処理 | **ADC2 の割り込み(優先度 0)が 20kHz の処理**、TIM6(2)が 4kHz の処理、USART1(5) |
 | IMU_INT(PB11) | EXTI11 の割り込み | ふつうの入力(今は使わない。4kHz の処理で読む) |
+| UCPD1 の dead battery(PB13・PB14 が CC1・CC2 を兼ねる) | (書いていなかった) | **切る**(`Core/Src/stm32h5xx_hal_msp.c` の `HAL_MspInit` の USER CODE。リセットのあとは入っていて、PB13 の LED と PB14 のエンコーダの MISO が弱く下げられることがある。2026-11-29) |
 | リンカの設定 | `.dma_buf`(SRAM2) | **`.sram3`**(SRAM3 にログ 256KB。`App/config/memory_place.h` の `SRAM3_DATA`)。`.dma_buf` は DMA を使うまで作らない |
 | プログラムの番地 | 先頭(0x08000000)から | **0x08010000 から**(ブートローダのあと。`CMakeLists.txt` の `VECT_TAB_OFFSET`) |
 
@@ -96,7 +97,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | PC15 | GPIO_Output | Low | なし | **Low**(PC13〜15 は 2MHz 以下) | `ENC_CAL` | エンコーダの校正(ふだんは L) |
 | PC14 | GPIO_Input | - | なし(外付けの 10k で引き上げ。押すと L) | - | `SW` | スイッチ SW2 |
 | PC9 | GPIO_Input | - | なし(外付けの R40 10k で引き上げ) | - | `MOT_nFAULT` | L で異常 |
-| PB11 | GPIO_EXTI11 | - | なし | - | `IMU_INT` | **External Interrupt Mode with Rising edge**。LSM6DSR の INT1(データの準備ができた)。2026-11-26 に PD2 から PB3、2026-11-27 に PB11 へ(IMU のほうを向いた辺) |
+| PB11 | GPIO_Input | - | なし | - | `IMU_INT` | ふつうの入力(今は割り込みにしない。上の 0 章の表)。LSM6DSR の INT1(データの準備ができた)。2026-11-26 に PD2 から PB3、2026-11-27 に PB11 へ(IMU のほうを向いた辺) |
 | PB3 | GPIO_Output | Low | なし | Low | - | 使わないピン(回路図では ×)。浮かせないように出力の L にする |
 
 - CS は High で始める。Low で始めると、電源を入れた直後に IMU・エンコーダが選ばれた状態になる(ToraNeko と同じ)
