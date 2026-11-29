@@ -97,13 +97,15 @@ static int program_unit(uint32_t address, const uint8_t *data)
 	if (!erased) {
 		return -1;   /* 消えていない所に別の中身は書けない */
 	}
-	/* HAL_FLASH_Program の 3 つ目は、書く中身の番地(16 バイトの配列の先頭)を数で渡す決まり */
+	/* HAL_FLASH_Program の 3 つ目は、書く中身の番地(16 バイトの配列の先頭)を数で渡す決まり。
+	 * 番地が入る大きさの数(uintptr_t)にする。STM32 では 32 ビットなので uint32_t と同じ。PC のテスト(test/test_boot.c)の
+	 * 64 ビットでも番地が欠けないように(2026-11-29) */
 	uint32_t words[4];
 
 	memcpy(words, data, PROGRAM_UNIT);   /* 4 バイトそろえの配列に写す */
 	HAL_FLASH_Unlock();
 	__HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_ERRORS);   /* 前のエラーの印を消す(上の消すときと同じわけ) */
-	HAL_StatusTypeDef status = HAL_FLASH_Program(FLASH_TYPEPROGRAM_QUADWORD, address, (uint32_t)words);
+	HAL_StatusTypeDef status = HAL_FLASH_Program(FLASH_TYPEPROGRAM_QUADWORD, address, (uintptr_t)words);
 
 	HAL_FLASH_Lock();
 	if (status != HAL_OK) {
