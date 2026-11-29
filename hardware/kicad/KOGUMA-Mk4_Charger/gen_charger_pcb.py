@@ -78,12 +78,12 @@ def placements():
     spots["C103"] = (cx + 1.9, cy + 3.6, 270)
     spots["R106"] = (cx + 4.6, cy + 4.4, 270)
     spots["D101"] = (cx + 2.2, cy + 6.9, 0)
-    # 基板の温度: R107 は LTC4079 の 4・5 番(NTCBIAS・NTC)のそば。TH1 はシャントの 1 行目と 2 行目の間(熱くなる所)、R108 はその左
+    # 基板の温度: R107 は LTC4079 の 4・5 番(NTCBIAS・NTC)のそば。R108 は TH1 の左
     spots["R107"] = (cx - 4.2, cy + 3.6, 0)
     # TH1 はシャントの 2 行目と 3 行目の間(PNP のタブと 2512 の近く。熱いセルがどれでも届きやすい真ん中)
     spots["TH1"] = (SHUNT_X0 + 16.3, (SHUNT_Y[1] + SHUNT_Y[2]) / 2, 0)
     spots["R108"] = (SHUNT_X0 + 12.9, (SHUNT_Y[1] + SHUNT_Y[2]) / 2, 0)
-    # 過電圧の見張りの先の FET(Q201 は EN、Q202 は VSET を下げる)は、充電 IC の左上の空いている所
+    # 過電圧の見張りの先の FET(Q201 は EN を下げる)は、充電 IC の左上の空いている所
     spots["Q201"] = (22.6, 5.6, 0)
     # 入力のスイッチ(Q205: VBUS_F → LTC4079 の IN。見張りが働くと切る)と、そのゲートの Q206・R209・R210 は Q201 の右
     spots["Q205"] = (26.6, 5.6, 0)
@@ -161,7 +161,8 @@ def placements():
 SILK_TEXTS = [
     ("KOGUMA-Mk4 3S CHARGER", 50.0, 31.0, 1.0),
     ("3S LiPo ONLY / CELLS 3.0-4.2V", 50.0, 33.2, 1.0),
-    ("USB-C PD 15V", 6.6, 9.2, 1.0),
+    # D1 の枠の線にかからないように、少し下に
+    ("USB-C PD 15V", 6.6, 9.7, 1.0),
     ("15V", 16.6, 29.3, 1.0),
     ("CHG", 24.2, 20.9, 1.0),
     ("VIN", 19.0, 21.0, 1.0),
@@ -181,19 +182,21 @@ SILK_TEXTS = [
 
 
 # 部品の番号(シルク)の位置を変えるもの: {部品: (x, y)}
-REFERENCE_SPOTS = {"D3": (16.6, 26.6)}
+# J2 は、そのままだと番号が基板の右の縁の外に出る(JLC で切れる)ので、「1:-」の右に
+REFERENCE_SPOTS = {"D3": (16.6, 26.6), "J2": (82.6, 7.2)}
 for _k in [1, 2, 3]:
     # 逃がす抵抗(2512)の番号は、上下の行と重ならないように部品の真ん中(パッドのない所)に
     REFERENCE_SPOTS[f"R1{_k}5"] = (SHUNT_X0 + 22.0, SHUNT_Y[_k - 1] - 2.0)
     REFERENCE_SPOTS[f"R1{_k}6"] = (SHUNT_X0 + 22.0, SHUNT_Y[_k - 1] + 2.0)
 
 
-# GND のベタにじかにつなぐパッド(熱を逃がしたいもの。USB-C の GND は細くてスポークが 1 本しか付かないので、じかに)。ほかのパッドはサーマル(スポーク 2〜4 本)でつなぐ。
-# 0603 などの小さい部品を大きなベタにじかにつなぐと、リフローで片側だけ遅く溶けて部品が立つことがあるため
 # まわりの銅(GND のベタなど)から広く離すパッド: {(部品, ピン): 離す mm}。
 # J2 の 2〜4 番はヒューズの前の電池の線。穴の部品で手ではんだ付けするので、GND のベタとのブリッジで電池をショートしないように
 WIDE_CLEARANCE_PADS = {("J2", "2"): 0.6, ("J2", "3"): 0.6, ("J2", "4"): 0.6}
 
+# GND のベタにじかにつなぐパッド(熱を逃がしたいもの。USB-C の GND は細くてスポークが 1 本しか付かないので、じかに)。
+# ほかのパッドはサーマル(スポーク 2〜4 本)でつなぐ。
+# 0603 などの小さい部品を大きなベタにじかにつなぐと、リフローで片側だけ遅く溶けて部品が立つことがあるため
 FULL_CONNECTION_PADS = [("U100", "11"), ("U3", "11"), ("U200", "9"), ("R115", "2"), ("R116", "2"),
                         ("J1", "A1"), ("J1", "A12"), ("J1", "B1"), ("J1", "B12")]
 
@@ -442,7 +445,9 @@ def place(parts, nets):
             fp.Reference().SetVisible(False)
         # 0603 などの小さな部品と、ヒューズ・D202・R201 は詰めて並べているので、番号はシルクではなく組み立て図の層(F.Fab)に書く
         if "0603" in fp_name or "0805" in fp_name or ref.startswith("F") or ref in ["D202", "R201"]:
-            fp.Reference().SetLayer(pcbnew.F_Fab)
+            put_reference_on_fab(fp)
+        # 組み立て図(F.Fab)には番号だけを出す。値(「10k」など)は部品表にあり、出すと隣の部品の上に乗って読みにくい
+        fp.Value().SetVisible(False)
         if ref in REFERENCE_SPOTS:
             rx, ry = REFERENCE_SPOTS[ref]
             fp.Reference().SetPosition(point(rx, ry))
@@ -454,6 +459,21 @@ def place(parts, nets):
     add_outline(board)
     add_silk_texts(board)
     pcbnew.SaveBoard(PCB, board)
+
+
+def put_reference_on_fab(fp):
+    """部品の番号を組み立て図の層(F.Fab)の、部品の真ん中に小さく(0.5mm)書く。
+    部品は 2.5mm ごとに詰まっているので、枠の外に書くと隣の部品の上に乗り、どれの番号かわからなくなる(6 回目のレビュー)。
+    ライブラリが真ん中に書いている番号(${REFERENCE}。0603 では 0.4mm)は、二重にならないように隠す"""
+    reference = fp.Reference()
+    reference.SetLayer(pcbnew.F_Fab)
+    reference.SetTextSize(pcbnew.VECTOR2I(mm(0.5), mm(0.5)))
+    reference.SetTextThickness(mm(0.08))
+    reference.SetPosition(fp.GetPosition())
+    for item in fp.GraphicalItems():
+        # KiCad 7 では、足の形の中の字は FP_TEXT という種類
+        if item.GetClass() == "FP_TEXT" and item.GetText() == "${REFERENCE}":
+            item.SetVisible(False)
 
 
 def run_drc():

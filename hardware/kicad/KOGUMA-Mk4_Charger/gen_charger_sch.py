@@ -337,8 +337,14 @@ def to_sheet(x, y, angle, px, py, mirror=False):
     raise ValueError("回転は 0・90・180・270 だけ")
 
 
-def pin_outward(pin_angle, symbol_angle):
-    """ピンの外向き(本体から離れる向き)を、回路図の上での角度(0 が右、90 が上)で返す"""
+def pin_outward(pin_angle, symbol_angle, mirror=False):
+    """ピンの外向き(本体から離れる向き)を、回路図の上での角度(0 が右、90 が上)で返す。
+    mirror が True(記号を上下に裏返した)なら、上向きと下向きのピンを入れかえる"""
+    if mirror:
+        if pin_angle == 90:
+            pin_angle = 270
+        elif pin_angle == 270:
+            pin_angle = 90
     outward = pin_angle + 180 + symbol_angle
     while outward >= 360:
         outward = outward - 360
@@ -511,7 +517,7 @@ def place(reference, lib_id, value, x, y, angle, nets, footprint="", lcsc="", da
         if net == "NC":
             add_no_connect(end_x, end_y)
             continue
-        outward = pin_outward(pin_angle, angle)
+        outward = pin_outward(pin_angle, angle, mirror)
         stub_length = 2.54
         if long_pins and number in long_pins:
             stub_length = 12.7
@@ -582,9 +588,9 @@ def draw_input():
     # F1 を最初に置く(TVS が電圧を抑え続けるような故障でも、F1 が切れて TVS・HUSB238 を守る)
     place("F1", "Device:Polyfuse", "SMD1210-050-24V", 63.5, 109.22, 0, {"1": "VBUS", "2": "VBUS_F"},
           "Fuse:Fuse_1210_3225Metric", "C70096")
-    place("D1", NAME + ":D_TVS_Uni", "SMF18A", 78.74, 109.22, 0, {"1": "VBUS_F", "2": "GND"},
+    place("D1", NAME + ":D_TVS_Uni", "SMF18A", 86.36, 109.22, 0, {"1": "VBUS_F", "2": "GND"},
           "Diode_SMD:D_SOD-123F", "C409420")
-    place("C1", "Device:C", "2.2u 50V", 93.98, 109.22, 0, {"1": "VBUS_F", "2": "GND"}, FP_C0805, "C125847")
+    place("C1", "Device:C", "2.2u 50V", 101.6, 109.22, 0, {"1": "VBUS_F", "2": "GND"}, FP_C0805, "C125847")
     # HUSB238: CC1・CC2 で充電器と話し、VSET の 14kΩ で 15V を頼む。ISET を GND にして 1.25A を頼む(いちばん小さい値)。
     # D+・D− は PD でない古い充電器を見分けるためだけなので使わない(USB-C の D+・D− は表裏で交互に並び、つなぐと線が交差する)
     place("U3", NAME + ":HUSB238", "HUSB238_002DD", 129.54, 76.2, 0,
@@ -623,7 +629,7 @@ def draw_charger(x0, y0):
     # LTC4079 の IN は IN_SW(VBUS_F から Q205 のスイッチを通ったもの。見張りが働くと切れる)
     place("C101", "Device:C", "2.2u 50V", x0 + 5.08, row_y, 0, {"1": "IN_SW", "2": "GND"}, FP_C0805, "C125847")
     # IN_SW は FET(Q205)を通った電源なので、ERC に「電源がある」と教える
-    flag("IN_SW", x0 + 5.08, row_y - 15.24)
+    flag("IN_SW", x0 + 5.08, row_y - 22.86)
     place("R101", "Device:R", "220k", x0 + 17.78, row_y, 0, {"1": "IN_SW", "2": "EN"}, FP_R0603, "C22961")
     place("R102", "Device:R", "22k", x0 + 30.48, row_y, 0, {"1": "EN", "2": "GND"}, FP_R0603, "C31850")
     place("R103", "Device:R", "1.5k", x0 + 43.18, row_y, 0, {"1": "PROG", "2": "GND"}, FP_R0603, "C22843")
@@ -632,133 +638,135 @@ def draw_charger(x0, y0):
     place("R105", "Device:R", "22.1k 0.1%", x0 + 86.36, row_y, 0, {"1": "FB", "2": "FBG"}, FP_R0603, "C723484")
     place("C102", "Device:C", "1u 50V", x0 + 104.14, row_y, 0, {"1": "BAL3", "2": "GND"}, FP_C0603, "C15849")
     place("R106", "Device:R", "10k", x0 + 116.84, row_y, 0, {"1": "VBUS_F", "2": "CHRG_LED"}, FP_R0603, "C25804")
-    place("D101", "Device:LED", "KT-0603R", x0 + 137.16, row_y, 180, {"1": "CHRG", "2": "CHRG_LED"}, FP_LED0603, "C2286")
+    place("D101", "Device:LED", "KT-0603R", x0 + 142.24, row_y, 180, {"1": "CHRG", "2": "CHRG_LED"}, FP_LED0603, "C2286")
     add_text("R101・R102: EN。入力が 1.19V × 242k / 22k = 13.1V を超えたときだけ充電する(5V・9V・12V では止まっている)", x0, y0 + 73.66)
     add_text("R103: 充電の電流 = 250 × 1.19V / 1.5kΩ = 198mA。C103: 1 回の充電の時間 47nF / 18.2nF = 2.6 時間(届かなければ 5 回まで やり直す)", x0, y0 + 76.2)
-    add_text("R104・R105: 満充電の電圧 = 1.170V × (1 + 215k / (22.1k + 160Ω)) = 12.47V(1 セル平均 4.16V)。160Ω は FBG の中のスイッチ。R104 の上は SNS3(F2 の出口から別に引いた線)", x0, y0 + 78.74)
+    add_text("R104・R105: 満充電の電圧 = 1.170V × (1 + 215k / (22.1k + 160Ω)) = 12.47V(1 セル平均 4.16V)。160Ω は FBG の中のスイッチ。R104 の上は SNS_FB(F2 の出口から 0Ω の R304 で別に引いた線)", x0, y0 + 78.74)
     add_text("D101: 充電中に点く(赤)。電流が 1/10(20mA)まで下がると消える。TP3: PROG の電圧から充電の電流がわかる(V × 250 / 1.5kΩ)", x0, y0 + 81.28)
     add_text("NTCBIAS・NTC: 基板の温度を見る(R107・R108・TH1 は左下の「守り」)。約 76°C より熱いと充電を止める", x0, y0 + 83.82)
     # TP3 は 10kΩ を通して PROG を測る(PROG のピンは 50pF より小さく。テスターの線の容量で充電のループが発振しないように)
-    place("R109", "Device:R", "10k", x0 + 149.86, row_y, 0, {"1": "PROG", "2": "PROG_TP"}, FP_R0603, "C25804")
-    place("TP3", "Connector:TestPoint", "PROG", x0 + 160.02, y0 + 50.8, 0, {"1": "PROG_TP"}, "TestPoint:TestPoint_Pad_D1.0mm")
+    place("R109", "Device:R", "10k", x0 + 160.02, row_y, 0, {"1": "PROG", "2": "PROG_TP"}, FP_R0603, "C25804")
+    place("TP3", "Connector:TestPoint", "PROG", x0 + 172.72, y0 + 50.8, 0, {"1": "PROG_TP"}, "TestPoint:TestPoint_Pad_D1.0mm")
 
 
-def draw_shunt(k, x0, y0):
-    """セル k(1〜3)のシャント(U1k0・Q1k0・R1k1〜R1k8・C1k1・C1k2・D1k1)。
+def draw_shunt(cell, x0, y0):
+    """セル cell(1〜3)のシャント(U1k0・Q1k0・R1k1〜R1k8・C1k1・C1k2・D1k1)。
     セルが約 4.18V を超えようとすると、PNP が電流を R1k5・R1k6 へ逃がす。
     ブロックの中は線でつなぎ、ほかのブロックとは名前(ラベル)でつなぐ。
     電圧を測る側(分圧の両端と TLV431 のアノード)は、電流の流れる BAL ではなく、ヒューズの出口から別に引いた SNS で測る"""
-    plus = f"BAL{k}"
-    minus = f"BAL{k - 1}"
-    sense_plus = f"SNS{k}"
-    sense_minus = f"SNS{k - 1}"
-    if k == 1:
+    plus = f"BAL{cell}"
+    minus = f"BAL{cell - 1}"
+    sense_plus = f"SNS{cell}"
+    sense_minus = f"SNS{cell - 1}"
+    if cell == 1:
         minus = "GND"
         sense_minus = "GND"
-    n = f"1{k}"
-    s = f"S{k}_"
-    add_text(f"セル {k} のシャント(+ は {plus}、− は {minus}。電圧は {sense_plus}・{sense_minus} で測る)", x0, y0, 1.5)
-    # 縦の位置: T = 電池の + の線(上)、B = 電池の − の線(下)
-    T = y0 + 5.08
-    B = T + 38.1
-    yb = T + 7.62      # PNP のベース(S_B)
-    yk = T + 15.24     # TLV431 のカソード(S_K)、逃がす電流の線(S_C)
-    yr = T + 20.32     # REF
-    ysm = T + 35.56    # 測る側の −
+    num = f"1{cell}"
+    prefix = f"S{cell}_"
+    add_text(f"セル {cell} のシャント(+ は {plus}、− は {minus}。電圧は {sense_plus}・{sense_minus} で測る)", x0, y0, 1.5)
+    # 縦の位置: top_y = 電池の + の線(上)、bottom_y = 電池の − の線(下)
+    top_y = y0 + 5.08
+    bottom_y = top_y + 38.1
+    yb = top_y + 7.62      # PNP のベース(S_B)
+    yk = top_y + 15.24     # TLV431 のカソード(S_K)、逃がす電流の線(S_C)
+    yr = top_y + 20.32     # REF
+    ysm = top_y + 35.56    # 測る側の −
     # 横の位置
     xa = x0 + 5.08     # 分圧
-    xu = x0 + 17.78    # TLV431・R1k4
-    xc = x0 + 25.4     # R1k3
-    xq = x0 + 35.56    # PNP
-    xs = x0 + 38.1     # PNP のコレクタ・エミッタの列、R1k5
+    xu = x0 + 22.86    # TLV431・R1k4
+    xc = x0 + 33.02    # R1k3
+    xq = x0 + 43.18    # PNP
+    xs = x0 + 45.72    # PNP のコレクタ・エミッタの列、R1k5
     x6 = xs + 10.16    # R1k6
     x8 = xs + 20.32    # R1k8・D1k1
     xc1 = xs + 30.48   # C1k1
     xd = xs + 40.64    # C1k2・R1k7
     xr = xs + 45.72    # 線の右の端(ラベル)
 
-    place(f"R{n}1", "Device:R", "47.5k 0.1%", xa, T + 8.89, 0, {"1": sense_plus, "2": "-"}, FP_R0603, "C136962")
-    place(f"R{n}2", "Device:R", "20k 0.1%", xa, T + 29.21, 0, {"1": "-", "2": "-"}, FP_R0603, "C723637")
-    place(f"U{n}0", NAME + ":TLV431", "TLV431BFTA", xu, yr, 0, {"1": "-", "2": "-", "3": "-"},
+    place(f"R{num}1", "Device:R", "47.5k 0.1%", xa, top_y + 8.89, 0, {"1": sense_plus, "2": "-"}, FP_R0603, "C136962")
+    place(f"R{num}2", "Device:R", "20k 0.1%", xa, top_y + 29.21, 0, {"1": "-", "2": "-"}, FP_R0603, "C723637")
+    place(f"U{num}0", NAME + ":TLV431", "TLV431BFTA", xu, yr, 0, {"1": "-", "2": "-", "3": "-"},
           "Package_TO_SOT_SMD:SOT-23", "C189220")
-    place(f"R{n}4", "Device:R", "330", xu, T + 11.43, 0, {"1": "-", "2": "-"}, FP_R0603, "C23138")
-    place(f"R{n}3", "Device:R", "4.7k", xc, T + 3.81, 0, {"1": "-", "2": "-"}, FP_R0603, "C23162")
+    place(f"R{num}4", "Device:R", "330", xu, top_y + 11.43, 0, {"1": "-", "2": "-"}, FP_R0603, "C23138")
+    place(f"R{num}3", "Device:R", "4.7k", xc, top_y + 3.81, 0, {"1": "-", "2": "-"}, FP_R0603, "C23162")
     # BCX53 の足の番号はメーカーで違う: Nexperia は 1 エミッタ・2 コレクタ・3 ベース(右から数える)、
     # Infineon・KiCad の記号は 1 ベース・2 コレクタ・3 エミッタ(左から数える)。
     # 足の位置は同じ(放熱板を上にして上から見ると、左がベース・右がエミッタ。Nexperia のデータシートの Table 3 の図)。
     # KiCad の SOT-89-3 の足の形は、放熱板を上にすると 1 番が左 → 1 番 = ベースで正しい。
     # 記号は上下に裏返して、エミッタを上(電池の +)にする
-    place(f"Q{n}0", "Transistor_BJT:BCX53", "BCX53-16", xq, yb, 0, {"1": "-", "2": "-", "3": "-"},
+    place(f"Q{num}0", "Transistor_BJT:BCX53", "BCX53-16", xq, yb, 0, {"1": "-", "2": "-", "3": "-"},
           "Package_TO_SOT_SMD:SOT-89-3", "C47787", mirror=True)
-    place(f"R{n}5", "Device:R", "30 1W", xs, T + 19.05, 0, {"1": "-", "2": "-"}, FP_R2512, "C309607")
-    place(f"R{n}6", "Device:R", "30 1W", x6, T + 19.05, 0, {"1": "-", "2": "-"}, FP_R2512, "C309607")
-    place(f"R{n}8", "Device:R", "1k", x8, T + 19.05, 0, {"1": "-", "2": "-"}, FP_R0603, "C21190")
-    place(f"D{n}1", "Device:LED", "KT-0603R", x8, T + 26.67, 90, {"1": "-", "2": "-"}, FP_LED0603, "C2286")
-    place(f"C{n}1", "Device:C", "100n", xc1, T + 3.81, 0, {"1": "-", "2": "-"}, FP_C0603, "C14663")
-    place(f"C{n}2", "Device:C", "10u 25V", xd, T + 3.81, 0, {"1": "-", "2": "-"}, FP_C0805, "C15850")
-    place(f"R{n}7", "Device:R", "1", xd, T + 11.43, 0, {"1": "-", "2": "-"}, FP_R0805, "C25271")
+    place(f"R{num}5", "Device:R", "30 1W", xs, top_y + 19.05, 0, {"1": "-", "2": "-"}, FP_R2512, "C309607")
+    place(f"R{num}6", "Device:R", "30 1W", x6, top_y + 19.05, 0, {"1": "-", "2": "-"}, FP_R2512, "C309607")
+    place(f"R{num}8", "Device:R", "1k", x8, top_y + 19.05, 0, {"1": "-", "2": "-"}, FP_R0603, "C21190")
+    place(f"D{num}1", "Device:LED", "KT-0603R", x8, top_y + 29.21, 90, {"1": "-", "2": "-"}, FP_LED0603, "C2286")
+    place(f"C{num}1", "Device:C", "100n", xc1, top_y + 3.81, 0, {"1": "-", "2": "-"}, FP_C0603, "C14663")
+    place(f"C{num}2", "Device:C", "22u 25V", xd, top_y + 3.81, 0, {"1": "-", "2": "-"}, FP_C0805, "C45783")
+    place(f"R{num}7", "Device:R", "0.33", xd, top_y + 13.97, 0, {"1": "-", "2": "-"}, FP_R0805, "C52548")
 
-    # 電池の + の線(T): R1k3、PNP のエミッタ、C1k1、C1k2
-    wire(pin(f"Q{n}0", "3"), (xs, T))
-    wire((xc, T), (xs, T), (xc1, T), (xd, T), (xr, T))
-    junction(xs, T)
-    junction(xc1, T)
-    junction(xd, T)
-    add_label(plus, xr, T, 0)
+    # 電池の + の線(top_y): R1k3、PNP のエミッタ、C1k1、C1k2
+    wire(pin(f"Q{num}0", "3"), (xs, top_y))
+    wire((xc, top_y), (xs, top_y), (xc1, top_y), (xd, top_y), (xr, top_y))
+    junction(xs, top_y)
+    junction(xc1, top_y)
+    junction(xd, top_y)
+    add_label(plus, xr, top_y, 0)
     # REF: 分圧の真ん中 → TLV431 の REF
-    wire(pin(f"R{n}1", "2"), (xa, yr), pin(f"R{n}2", "1"))
-    wire((xa, yr), pin(f"U{n}0", "1"))
+    wire(pin(f"R{num}1", "2"), (xa, yr), pin(f"R{num}2", "1"))
+    wire((xa, yr), pin(f"U{num}0", "1"))
     junction(xa, yr)
-    add_label(s + "REF", xa, yr, 180)
+    add_label(prefix + "REF", xa, yr, 180)
     # K: TLV431 のカソード = R1k4 の下(同じ点)
-    add_label(s + "K", xu, yk, 180)
+    add_label(prefix + "K", xu, yk, 180)
     # ベース: R1k4 の上、R1k3 の下、PNP のベース
-    wire(pin(f"R{n}4", "1"), (xc, yb), pin(f"Q{n}0", "1"))
+    wire(pin(f"R{num}4", "1"), (xc, yb), pin(f"Q{num}0", "1"))
     junction(xc, yb)
-    add_label(s + "B", xc, yb, 270)
+    add_label(prefix + "B", xc, yb, 270)
     # コレクタ(逃がす電流): PNP のコレクタ → R1k5・R1k6・R1k8
-    wire(pin(f"Q{n}0", "2"), (xs, yk), (x6, yk), (x8, yk))
+    wire(pin(f"Q{num}0", "2"), (xs, yk), (x6, yk), (x8, yk))
     junction(xs, yk)
     junction(x6, yk)
-    add_label(s + "C", xs, yk, 180)
-    # LED: R1k8 の下 = D1k1 のアノード(同じ点)
-    add_label(s + "L", x8, T + 22.86, 0)
-    # ダンパ: C1k2 の下 = R1k7 の上(同じ点)
-    add_label(s + "D", xd, T + 7.62, 0)
-    # 電池の − の線(B)
-    wire(pin(f"R{n}5", "2"), (xs, B))
-    wire(pin(f"R{n}6", "2"), (x6, B))
-    wire(pin(f"D{n}1", "1"), (x8, B))
-    wire(pin(f"C{n}1", "2"), (xc1, B))
-    wire(pin(f"R{n}7", "2"), (xd, B))
-    wire((xs, B), (x6, B), (x8, B), (xc1, B), (xd, B), (xr, B))
-    junction(x6, B)
-    junction(x8, B)
-    junction(xc1, B)
-    junction(xd, B)
+    add_label(prefix + "C", xs, yk, 180)
+    # LED: R1k8 の下 → D1k1 のアノード
+    wire(pin(f"R{num}8", "2"), (x8, top_y + 24.13), pin(f"D{num}1", "2"))
+    add_label(prefix + "L", x8, top_y + 24.13, 0)
+    # ダンパ: C1k2 の下 → R1k7 の上
+    wire(pin(f"C{num}2", "2"), (xd, top_y + 8.89), pin(f"R{num}7", "1"))
+    add_label(prefix + "D", xd, top_y + 8.89, 0)
+    # 電池の − の線(bottom_y)
+    wire(pin(f"R{num}5", "2"), (xs, bottom_y))
+    wire(pin(f"R{num}6", "2"), (x6, bottom_y))
+    wire(pin(f"D{num}1", "1"), (x8, bottom_y))
+    wire(pin(f"C{num}1", "2"), (xc1, bottom_y))
+    wire(pin(f"R{num}7", "2"), (xd, bottom_y))
+    wire((xs, bottom_y), (x6, bottom_y), (x8, bottom_y), (xc1, bottom_y), (xd, bottom_y), (xr, bottom_y))
+    junction(x6, bottom_y)
+    junction(x8, bottom_y)
+    junction(xc1, bottom_y)
+    junction(xd, bottom_y)
     if minus == "GND":
-        add_power("power:GND", xr, B, 0)
+        add_power("power:GND", xr, bottom_y, 0)
     else:
-        add_label(minus, xr, B, 0)
+        add_label(minus, xr, bottom_y, 0)
     # 測る側の −: 分圧の下と TLV431 のアノード
-    wire(pin(f"R{n}2", "2"), (xa, ysm), (xu, ysm), pin(f"U{n}0", "3"))
+    wire(pin(f"R{num}2", "2"), (xa, ysm), (xu, ysm), pin(f"U{num}0", "3"))
     if sense_minus == "GND":
         add_power("power:GND", xa, ysm, 0)
     else:
         add_label(sense_minus, xa, ysm, 180)
 
     # 説明(右に書く)
-    tx = x0 + 91.44
-    if k == 1:
-        add_text(f"R111・R112: (1.24V − 3mV) × (1 + 47.5k / 20k) + 0.15µA × 47.5k = 約 4.18V(25°C で 4.14〜4.24V)を超えると U110 が電流を引く", tx, T)
-        add_text("  3mV は、カソードの電圧(約 3.5V)で REF が下がる分(ΔVREF/ΔVKA = −1.5mV/V)", tx, T + 2.54)
-        add_text("U110 → R114 → Q110 のベース: PNP が ON になり、R115・R116(並べて 15Ω)へ最大 約 0.25A 逃がす", tx, T + 5.08)
-        add_text("R113: ふだんは PNP を OFF にしておく(TLV431 が 80µA を流すまで)", tx, T + 7.62)
-        add_text("C112・R117: ダンパ(10µF + 1Ω)。電池の線のインダクタンスがあってもシャントのループが発振しないように", tx, T + 10.16)
-        add_text("R118・D111: シャントが流れていると点く(0.2A で約 1mA)。USB を挿していないのに点き続けたら、すぐ電池を外す", tx, T + 12.7)
-        add_text("SNS1〜SNS3: ヒューズの出口から 0Ω(R301〜R303)で分けた、電流の流れない測る線(BAL の線の電圧の落ちを入れないため)", tx, T + 15.24)
+    tx = x0 + 99.06
+    if cell == 1:
+        add_text(f"R111・R112: (1.24V − 3mV) × (1 + 47.5k / 20k) + 0.15µA × 47.5k = 約 4.18V(25°C で 4.14〜4.24V)を超えると U110 が電流を引く", tx, top_y)
+        add_text("  3mV は、カソードの電圧(約 3.5V)で REF が下がる分(ΔVREF/ΔVKA = −1.5mV/V)", tx, top_y + 2.54)
+        add_text("U110 → R114 → Q110 のベース: PNP が ON になり、R115・R116(並べて 15Ω)へ最大 約 0.25A 逃がす", tx, top_y + 5.08)
+        add_text("R113: ふだんは PNP を OFF にしておく(TLV431 が 80µA を流すまで)", tx, top_y + 7.62)
+        add_text("C112・R117: ダンパ(22µF + 0.33Ω)。電池の線のインダクタンスがあってもシャントのループが発振しないように", tx, top_y + 10.16)
+        add_text("R118・D111: シャントが流れていると点く(0.2A で約 1mA)。USB を挿していないのに点き続けたら、すぐ電池を外す", tx, top_y + 12.7)
+        add_text("SNS1〜SNS3: ヒューズの出口から 0Ω(R301〜R303)で分けた、電流の流れない測る線(BAL の線の電圧の落ちを入れないため)", tx, top_y + 15.24)
     else:
-        add_text(f"セル 1 と同じ(部品の番号は 1{k}x)", tx, T)
+        add_text(f"セル 1 と同じ(部品の番号は 1{cell}x)", tx, top_y)
 
 
 def draw_battery_connector(x, y):
@@ -773,21 +781,21 @@ def draw_battery_connector(x, y):
     # F2(電池の +)は 0.5A: LTC4079 の IN と BAT がショートして壊れたとき、電池に 1A(5C)近く入るのを止める
     place("F2", "Device:Fuse", "0466.500", x + 10.16, y + 38.1, 0, {"1": "BAT_P", "2": "BAL3"},
           "Fuse:Fuse_1206_3216Metric", "C151133")
-    place("F3", "Device:Fuse", "0466002", x + 20.32, y + 38.1, 0, {"1": "BAT_B2", "2": "BAL2"},
+    place("F3", "Device:Fuse", "0466002", x + 22.86, y + 38.1, 0, {"1": "BAT_B2", "2": "BAL2"},
           "Fuse:Fuse_1206_3216Metric", "C3105")
-    place("F4", "Device:Fuse", "0466002", x + 30.48, y + 38.1, 0, {"1": "BAT_B1", "2": "BAL1"},
+    place("F4", "Device:Fuse", "0466002", x + 35.56, y + 38.1, 0, {"1": "BAT_B1", "2": "BAL1"},
           "Fuse:Fuse_1206_3216Metric", "C3105")
-    add_text("F2: 0.5A(0466.500NRHF、0.25Ω)、F3・F4: 2A(0466002.NRHF、0.03Ω)。速断", x - 15.24, y + 48.26)
-    # R301〜R303: 0Ω。ヒューズの出口で、電流の流れる BAL と、電圧を測る SNS を分ける(ケルビン)。
+    add_text("F2: 0.5A(0466.500NRHF、0.25Ω)、F3・F4: 2A(0466002.NRHF、0.03Ω)。速断", x - 15.24, y + 53.34)
+    # R301〜R304: 0Ω。ヒューズの出口で、電流の流れる BAL と、電圧を測る SNS を分ける(ケルビン)。
     # シャントの分圧・TLV431 のアノード・FB は SNS につなぐ。BAL の線の電圧の落ち(0.2A で数 mV)を測らないように。
     # (ネットタイの足の形は、KiCad 7 の DRC で線が銅の形に触れると引っかかるので、0Ω の抵抗にした)
-    place("R303", "Device:R", "0", x + 5.08, y + 63.5, 0, {"1": "BAL3", "2": "SNS3"}, FP_R0603, "C21189")
+    place("R303", "Device:R", "0", x + 5.08, y + 68.58, 0, {"1": "BAL3", "2": "SNS3"}, FP_R0603, "C21189")
     # R304: FB(R104 の上)用の 0Ω を R303 と分ける。1 個がはがれても、満充電の電圧の制御とセル 3 のシャントを
     # 同時には失わないように
-    place("R304", "Device:R", "0", x + 35.56, y + 63.5, 0, {"1": "BAL3", "2": "SNS_FB"}, FP_R0603, "C21189")
-    place("R302", "Device:R", "0", x + 15.24, y + 63.5, 0, {"1": "BAL2", "2": "SNS2"}, FP_R0603, "C21189")
-    place("R301", "Device:R", "0", x + 25.4, y + 63.5, 0, {"1": "BAL1", "2": "SNS1"}, FP_R0603, "C21189")
-    add_text("R301〜R304: 0Ω(BAL と SNS を、ヒューズの出口の 1 点だけでつなぐ。R304 は FB 用)", x - 15.24, y + 73.66)
+    place("R304", "Device:R", "0", x + 35.56, y + 68.58, 0, {"1": "BAL3", "2": "SNS_FB"}, FP_R0603, "C21189")
+    place("R302", "Device:R", "0", x + 15.24, y + 68.58, 0, {"1": "BAL2", "2": "SNS2"}, FP_R0603, "C21189")
+    place("R301", "Device:R", "0", x + 25.4, y + 68.58, 0, {"1": "BAL1", "2": "SNS1"}, FP_R0603, "C21189")
+    add_text("R301〜R304: 0Ω(BAL と SNS を、ヒューズの出口の 1 点だけでつなぐ。R304 は FB 用)", x - 15.24, y + 88.9)
     add_text("1: GND = 電池の −(黒)", x - 15.24, y + 12.7)
     add_text("2: BAT_B1 = セル1 の +。F4 を通って BAL1", x - 15.24, y + 15.24)
     add_text("3: BAT_B2 = セル2 の +。F3 を通って BAL2", x - 15.24, y + 17.78)
@@ -798,7 +806,7 @@ def draw_protection(x0, y0):
     """守り: セルごとの過電圧の見張り(U200・R201〜R204・C201〜C204)と、止まったままにする回路(ラッチ: Q203・Q204・
     R205〜R208・C205・D202・D201)、EN を下げる FET(Q201)、基板の温度(R107・R108・TH1。LTC4079 の NTC へ)"""
     add_text("守り(過電圧の見張りと、基板の温度)", x0, y0, 1.5)
-    # 1 段目: BQ771817 と、EN・VSET を下げる FET
+    # 1 段目: BQ771817 と、EN を下げる FET(Q201)
     # BQ771817: 3 セルのつなぎ方はデータシートの図 9-10(V5・V4・V3 をまとめてセル 3 の + へ)
     place("U200", NAME + ":BQ7718", "BQ771817DPJR", x0 + 30.48, y0 + 17.78, 0,
           {"1": "OVP_VDD", "2": "OVP_V3", "3": "OVP_V3", "4": "OVP_V3",
@@ -848,7 +856,7 @@ def draw_protection(x0, y0):
     place("D202", "Diode:1N4148W", "1N4148W", xl0 - 3.81, yl, 180, {"2": "OVP", "1": "-"},
           "Diode_SMD:D_SOD-123", "C81598")
     place("C205", "Device:C", "100n", xp + 10.16, yl + 3.81, 0, {"1": "-", "2": "GND"}, FP_C0603, "C14663")
-    place("R205", "Device:R", "100k", xp + 17.78, yl + 3.81, 0, {"1": "-", "2": "GND"}, FP_R0603, "C25803")
+    place("R205", "Device:R", "100k", xp + 20.32, yl + 3.81, 0, {"1": "-", "2": "GND"}, FP_R0603, "C25803")
     # VBUS_F の線: R206 の上、R208 の上、Q204 のソース
     wire(pin("R206", "1"), (xp - 17.78, yq - 7.62), pin("R208", "1"), (xp + 2.54, yq - 7.62), (xp + 7.62, yq - 7.62))
     wire(pin("Q204", "2"), (xp + 2.54, yq - 7.62))
@@ -858,22 +866,22 @@ def draw_protection(x0, y0):
     # Q204 のゲート: R208 の下・R207 の上
     wire(pin("R208", "2"), pin("Q204", "1"))
     junction(xp - 7.62, yq)
-    add_label("OVP_PG", xp - 10.16, yq, 90)
+    add_label("OVP_PG", xp - 10.16, yq, 270)
     # Q203 のドレイン = R207 の下(同じ点)。OVP の LED のカソードもここへ
     wire(pin("D201", "1"), (xp - 20.32, yq + 7.62), pin("R207", "2"))
     junction(xp - 7.62, yq + 7.62)
     add_label("OVP_N", xp - 20.32, yq + 7.62, 0)
     # R206 の下 = D201 のアノード(同じ点)
-    add_label("OVP_LED", xled, yq, 180)
+    add_label("OVP_LED", xled, yq, 0)
     # OVP_L の線: D202 のカソード、Q203 のゲート、Q204 のドレイン、C205、R205。右の端のラベルで Q201 のゲートへ
     wire(pin("Q203", "1"), (xl0, yq + 12.7), (xl0, yl))
     wire(pin("Q204", "3"), (xp + 2.54, yl))
-    wire(pin("D202", "1"), (xp + 2.54, yl), (xp + 10.16, yl), (xp + 17.78, yl), (xp + 22.86, yl))
+    wire(pin("D202", "1"), (xp + 2.54, yl), (xp + 10.16, yl), (xp + 20.32, yl), (xp + 25.4, yl))
     junction(xl0, yl)
     junction(xp + 2.54, yl)
     junction(xp + 10.16, yl)
-    junction(xp + 17.78, yl)
-    add_label("OVP_L", xp + 22.86, yl, 0)
+    junction(xp + 20.32, yl)
+    add_label("OVP_L", xp + 25.4, yl, 0)
     # C206: Q204 のゲートとソースの間。VBUS が速く立ち上がったとき(USB を挿した瞬間)に、
     # Q204 のゲートが遅れて一瞬 ON になり、ラッチが勝手に入るのを防ぐ
     # (C206 の上は VBUS_F の線、下は Q204 のゲート(R208 と R207 の間))
@@ -930,9 +938,9 @@ def sheet_text():
     """回路図のファイル全体(A2。左上に入力、左下に守り、真ん中に充電 IC とセル 1〜3 のシャント、右上に電池のバランス端子)"""
     draw_input()
     draw_charger(187.96, 30.48)
-    draw_shunt(1, 187.96, 116.84)
-    draw_shunt(2, 187.96, 167.64)
-    draw_shunt(3, 187.96, 218.44)
+    draw_shunt(1, 187.96, 119.38)
+    draw_shunt(2, 187.96, 170.18)
+    draw_shunt(3, 187.96, 220.98)
     draw_battery_connector(434.34, 55.88)
     draw_protection(25.4, 205.74)
     draw_mounting_holes()

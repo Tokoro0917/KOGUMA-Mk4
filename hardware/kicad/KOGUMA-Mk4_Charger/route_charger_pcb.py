@@ -42,7 +42,7 @@ WIDTH_POWER = 0.5      # Power のネットの線の幅(mm)。通れないとき
 WIDTH_GND = 0.3        # GND のパッドからビアまでの線の幅(mm)
 VIA_DIAMETER = 0.6
 VIA_DRILL = 0.3
-COST_DIAGONAL = 1.414
+COST_DIAGONAL = 1.414  # 斜めに 1 升進むと √2 = 1.414 升分の長さ
 COST_BACK = 1.5        # 裏の面は 1.5 倍
 COST_VIA = 20.0
 LAYERS = [pcbnew.F_Cu, pcbnew.B_Cu]
@@ -52,9 +52,7 @@ BLOCKED = -1           # どのネットも通れない升目(穴・縁・つな
 
 # 裏のパッド(EP)に打つビア: {部品: [(x, y), ...]}(部品の中心からの mm)
 EP_VIAS = {
-    # LTC4079: 熱を裏の GND へ逃がす(約 1W)。2 列 × 3 個
-    # 裏のパッドの中に 2 列 × 3 個、IC の上と下(ピンの列の外)に 2 個ずつ
-    # 裏のパッドの真ん中に 1 列 × 3 個(はんだのペーストの窓は左右の縦長 2 本にして、ビアから外す。gen_charger_pcb.py)、
+    # LTC4079: 熱を裏の GND へ逃がす(約 1W)。裏のパッドの真ん中に 1 列 × 3 個(はんだのペーストの窓は左右の縦長 2 本にして、ビアから外す。gen_charger_pcb.py)、
     # IC の上と下(ピンの列の外)に 2 個ずつ
     "U100": [(0.0, -0.9), (0.0, 0.0), (0.0, 0.9),
              (-0.5, -2.3), (0.5, -2.3), (-0.5, 2.3), (0.5, 2.3)],
@@ -211,6 +209,7 @@ class Board:
         i1 = min(self.nx, int(max(x0, x1) + radius) + 2)
         j0 = max(0, int(min(y0, y1) - radius) - 1)
         j1 = min(self.ny, int(max(y0, y1) + radius) + 2)
+        # ii・jj: 線のまわりの四角の中の、すべての升目の番号(ii[a, b] = i0 + a、jj[a, b] = j0 + b)
         ii, jj = numpy.meshgrid(numpy.arange(i0, i1), numpy.arange(j0, j1), indexing="ij")
         dx = x1 - x0
         dy = y1 - y0
@@ -219,19 +218,27 @@ class Board:
             t = numpy.zeros(ii.shape)
         else:
             t = numpy.clip(((ii - x0) * dx + (jj - y0) * dy) / length2, 0, 1)
+        # t: それぞれの升目から見て、線の上でいちばん近い点の位置(0 = 始まり、1 = 終わり)。dist: その点までの距離
         dist = numpy.hypot(ii - (x0 + t * dx), jj - (y0 + t * dy))
+        # area は owner の一部を指している(numpy の「ビュー」)。area に書くと owner も書きかわる
         area = self.owner[layer_index, i0:i1, j0:j1]
         mask = (dist <= radius) & (area == FREE)
         area[mask] = net
         self.version = self.version + 1
 
     # --- 通れる升目 ---
+    # numpy の配列の書き方(この先で使う):
+    #   a & b  … 升目ごとに「a も b も True」なら True(ビットの演算ではなく、升目ごとの「かつ」)
+    #   a | b  … 升目ごとに「a か b のどちらかが True」なら True(「または」)
+    #   ~a     … 升目ごとに True と False を入れかえる(「でない」)
+    #   ndimage.distance_transform_edt(m) … m が False の升目(ここでは「銅のある升目」)から、
+    #            それぞれの升目までのいちばん近い距離(升目の数)を、全部の升目について一度に出す
     def blocked_map(self, net, width):
         """net を幅 width で引くときに、線の中心が通れない升目: [表, 裏](True が通れない)"""
         key = ("blocked", net, width, self.version)
         if key in self.map_cache:
             return self.map_cache[key]
-        # 間の決まり: ふつうは CLEARANCE。電池の線(BATTERY_NETS)とほかのネットの間は BATTERY_CLEARANCE
+        # 間の決まり: ふつうは CLEARANCE。電池の線(TOP_PREFERRED_NETS)とほかのネットの間は BATTERY_CLEARANCE
         clearance = CLEARANCE
         if net in self.battery_codes:
             clearance = BATTERY_CLEARANCE
@@ -353,6 +360,15 @@ def find_path(grid, net, width, sources, goals, goal_center, layers_allowed=(0, 
 # 道をならす(ジグザグを消す)
 # ---------------------------------------------------------------------------
 
+def sign(value):
+    """value の向き: 正なら 1、負なら −1、0 なら 0"""
+    if value > 0:
+        return 1
+    if value < 0:
+        return -1
+    return 0
+
+
 def straight_free(blocked_layer, a, b):
     """a から b へ、縦・横・45° の 1 本の線で、通れない升目を通らずに行けるか"""
     i0, j0 = a
@@ -364,8 +380,8 @@ def straight_free(blocked_layer, a, b):
     steps = max(abs(dx), abs(dy))
     if steps == 0:
         return True
-    si = (dx > 0) - (dx < 0)
-    sj = (dy > 0) - (dy < 0)
+    si = sign(dx)
+    sj = sign(dy)
     i = i0
     j = j0
     for _ in range(steps):
@@ -385,8 +401,8 @@ def two_segment_corner(blocked_layer, a, b):
     i1, j1 = b
     dx = i1 - i0
     dy = j1 - j0
-    si = (dx > 0) - (dx < 0)
-    sj = (dy > 0) - (dy < 0)
+    si = sign(dx)
+    sj = sign(dy)
     diagonal = min(abs(dx), abs(dy))
     corners = [(i0 + si * diagonal, j0 + sj * diagonal), (i1 - si * diagonal, j1 - sj * diagonal)]
     for corner in corners:
@@ -562,7 +578,14 @@ def route_net(grid, net_name, pads):
                 place_path(grid, path, net_name, width, blocked, pads)
                 # 新しく置いた銅の升目も、次の道の始まりにしてよい
                 after = numpy.argwhere(grid.owner == net)
-                new_cells = set(map(tuple, after.tolist())) - set(map(tuple, before.tolist()))
+                # 置いたあとの升目のうち、置く前になかったもの(集合の引き算)
+                before_cells = set()
+                for cell in before.tolist():
+                    before_cells.add(tuple(cell))
+                after_cells = set()
+                for cell in after.tolist():
+                    after_cells.add(tuple(cell))
+                new_cells = after_cells - before_cells
                 sources = sources + [tuple(c) for c in new_cells] + pad_cells(grid, target)
                 break
         if not path:
@@ -755,11 +778,30 @@ def end_connected(entry, index, end, items, pads):
             if math.hypot(other[3] - ex, other[4] - ey) <= other[7] / 2:
                 return True
         elif other[2] == layer:
-            # KiCad は線どうしを端の点でつながっていると見る(相手の線の途中に乗っているだけだと「ぶら下がり」)
-            for ox, oy in [(other[3], other[4]), (other[5], other[6])]:
-                if math.hypot(ox - ex, oy - ey) <= max(width, other[7]) / 2:
-                    return True
+            # 相手の線の端だけでなく、途中に乗っていてもつながっている(KiCad も T 字の分かれ目をつながりと見る)。
+            # 6 回目に「端どうしだけ」で調べたら、T 字の分かれ目の線を消してしまい、4 本のネットが切れた
+            distance = distance_to_segment(ex, ey, other[3], other[4], other[5], other[6])
+            if distance <= max(width, other[7]) / 2:
+                return True
     return False
+
+
+def distance_to_segment(px, py, ax, ay, bx, by):
+    """点 (px, py) から、線分 (ax, ay)-(bx, by) までのいちばん短い距離"""
+    dx = bx - ax
+    dy = by - ay
+    length_sq = dx * dx + dy * dy
+    if length_sq == 0:
+        return math.hypot(px - ax, py - ay)
+    # 線分の上で、点にいちばん近い所の割合 t(0 が a、1 が b)
+    t = ((px - ax) * dx + (py - ay) * dy) / length_sq
+    if t < 0:
+        t = 0
+    if t > 1:
+        t = 1
+    nearest_x = ax + t * dx
+    nearest_y = ay + t * dy
+    return math.hypot(px - nearest_x, py - nearest_y)
 
 
 def add_ground_grid(grid):

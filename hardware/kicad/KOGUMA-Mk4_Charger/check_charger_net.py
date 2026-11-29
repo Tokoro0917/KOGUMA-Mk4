@@ -30,15 +30,15 @@ def expected_nets():
     nets["PWR_Z"] = {"R2-2", "D3-1"}
     nets["PWR_LED"] = {"D3-2", "D2-2"}
     # 充電 IC(LTC4079)
-    nets["VBUS_F"] |= {"R106-1"}
+    nets["VBUS_F"].update({"R106-1"})
     # LTC4079 の IN は入力のスイッチ(Q205)のあと
     nets["IN_SW"] = {"U100-1", "C101-1", "R101-1"}
-    nets["GND"] |= {"U100-11", "C101-2", "R102-2", "R103-2", "C103-2", "C102-2", "J2-1"}
+    nets["GND"].update({"U100-11", "C101-2", "R102-2", "R103-2", "C103-2", "C102-2", "J2-1"})
     nets["EN"] = {"U100-2", "R101-2", "R102-1"}
     nets["PROG"] = {"U100-3", "R103-1", "R109-1"}
     nets["PROG_TP"] = {"R109-2", "TP3-1"}
-    nets["VBUS_F"] |= {"TP1-1"}
-    nets["GND"] |= {"TP2-1"}
+    nets["VBUS_F"].update({"TP1-1"})
+    nets["GND"].update({"TP2-1"})
     nets["TIMER"] = {"U100-6", "C103-1"}
     nets["CHRG"] = {"U100-7", "D101-1"}
     nets["FBG"] = {"U100-8", "R105-2"}
@@ -52,45 +52,45 @@ def expected_nets():
     nets["BAL2"] = {"F3-2"}
     nets["BAL3"] = {"F2-2", "U100-10", "C102-1"}
     # 電圧を測る線(ヒューズの出口から 0Ω の R301〜R303 で分ける)
-    nets["BAL1"] |= {"R301-1"}
-    nets["BAL2"] |= {"R302-1"}
-    nets["BAL3"] |= {"R303-1"}
+    nets["BAL1"].update({"R301-1"})
+    nets["BAL2"].update({"R302-1"})
+    nets["BAL3"].update({"R303-1"})
     nets["SNS1"] = {"R301-2"}
     nets["SNS2"] = {"R302-2"}
     nets["SNS3"] = {"R303-2"}
-    nets["BAL3"] |= {"R304-1"}
+    nets["BAL3"].update({"R304-1"})
     nets["SNS_FB"] = {"R304-2", "R104-1"}
     # 基板の温度(LTC4079 の NTC)
     nets["NTCBIAS"] = {"U100-4", "R107-1"}
     nets["NTC"] = {"U100-5", "R107-2", "R108-1"}
     nets["NTC_T"] = {"R108-2", "TH1-1"}
-    nets["GND"] |= {"TH1-2"}
+    nets["GND"].update({"TH1-2"})
     # 過電圧の見張り(BQ771817)。V5・V4・V3 はまとめてセル 3 の +(データシートの図 9-10)
     nets["OVP_VDD"] = {"U200-1", "R201-2", "C201-1"}
     nets["OVP_V3"] = {"U200-2", "U200-3", "U200-4", "R202-2", "C202-1"}
     nets["OVP_V2"] = {"U200-5", "R203-2", "C202-2", "C203-1"}
     nets["OVP_V1"] = {"U200-6", "R204-2", "C203-2", "C204-1"}
-    nets["GND"] |= {"U200-7", "U200-9", "C201-2", "C204-2", "Q201-2", "R205-2"}
+    nets["GND"].update({"U200-7", "U200-9", "C201-2", "C204-2", "Q201-2", "R205-2"})
     # 見張りの入力はヒューズの前(BAT_*)から
-    nets["BAT_P"] |= {"R201-1", "R202-1"}
-    nets["BAT_B2"] |= {"R203-1"}
-    nets["BAT_B1"] |= {"R204-1"}
+    nets["BAT_P"].update({"R201-1", "R202-1"})
+    nets["BAT_B2"].update({"R203-1"})
+    nets["BAT_B1"].update({"R204-1"})
     # ラッチ: OVP → D202 → OVP_L。Q203(N)と Q204(P)で保持
     nets["OVP"] = {"U200-8", "D202-2"}
     nets["OVP_L"] = {"D202-1", "Q201-1", "Q203-1", "Q204-3", "C205-1", "R205-1"}
     nets["OVP_PG"] = {"Q204-1", "R208-2", "R207-1", "C206-2"}
     nets["OVP_N"] = {"R207-2", "Q203-3", "D201-1", "Q206-1"}
-    nets["VBUS_F"] |= {"Q204-2", "R208-1", "R206-1", "C206-1"}
+    nets["VBUS_F"].update({"Q204-2", "R208-1", "R206-1", "C206-1"})
     # 入力のスイッチ: Q205(P チャネル)が VBUS_F → IN_SW。Q206 が OVP_N でゲートを下げる
-    nets["VBUS_F"] |= {"Q205-2", "R209-1"}
-    nets["IN_SW"] |= {"Q205-3"}
+    nets["VBUS_F"].update({"Q205-2", "R209-1"})
+    nets["IN_SW"].update({"Q205-3"})
     nets["SW_G"] = {"Q205-1", "R209-2", "R210-1"}
     nets["SW_N"] = {"R210-2", "Q206-3"}
-    nets["GND"] |= {"Q206-2"}
-    nets["GND"] |= {"Q203-2", "C205-2"}
+    nets["GND"].update({"Q206-2"})
+    nets["GND"].update({"Q203-2", "C205-2"})
     nets["OVP_LED"] = {"R206-2", "D201-2"}
 
-    nets["EN"] |= {"Q201-3"}
+    nets["EN"].update({"Q201-3"})
 
     # セルごとのシャント
     for k in [1, 2, 3]:
@@ -104,11 +104,11 @@ def expected_nets():
         sense_minus = f"SNS{k - 1}"
         if k == 1:
             sense_minus = "GND"
-        nets[plus] |= {f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1", f"C{n}2-1"}
-        nets[minus] |= {f"R{n}5-2", f"R{n}6-2", f"C{n}1-2", f"R{n}7-2"}
+        nets[plus].update({f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1", f"C{n}2-1"})
+        nets[minus].update({f"R{n}5-2", f"R{n}6-2", f"C{n}1-2", f"R{n}7-2"})
         # 分圧の両端と TLV431 のアノードは、測る線(SNS)へ
-        nets[sense_plus] |= {f"R{n}1-1"}
-        nets[sense_minus] |= {f"R{n}2-2", f"U{n}0-3"}
+        nets[sense_plus].update({f"R{n}1-1"})
+        nets[sense_minus].update({f"R{n}2-2", f"U{n}0-3"})
         nets[f"S{k}_D"] = {f"C{n}2-2", f"R{n}7-1"}
         nets[f"S{k}_REF"] = {f"R{n}1-2", f"R{n}2-1", f"U{n}0-1"}
         nets[f"S{k}_K"] = {f"U{n}0-2", f"R{n}4-2"}
@@ -116,7 +116,7 @@ def expected_nets():
         nets[f"S{k}_C"] = {f"Q{n}0-2", f"R{n}5-1", f"R{n}6-1", f"R{n}8-1"}
         # シャントが流れていると点く LED(LED の 1 番がカソード)
         nets[f"S{k}_L"] = {f"R{n}8-2", f"D{n}1-2"}
-        nets[minus] |= {f"D{n}1-1"}
+        nets[minus].update({f"D{n}1-1"})
     return nets
 
 
@@ -175,12 +175,14 @@ def main():
             problems = problems + 1
             continue
         if actual[name] != nodes:
+            # 集合の引き算: 「表にあって回路図にない」ものと「回路図にあって表にない」もの
             print(f"ネット {name} が違う: 足りない {sorted(nodes - actual[name])}、余分 {sorted(actual[name] - nodes)}")
             problems = problems + 1
     for name, nodes in actual.items():
         if name in expected:
             continue
         # つながないピンは「unconnected-(J1-D+-PadA6)」のような名前の1ピンのネットになる
+        # nodes <= NOT_CONNECTED: nodes がすべて NOT_CONNECTED の中にある(集合の「含まれる」)
         if len(nodes) == 1 and nodes <= NOT_CONNECTED:
             continue
         print(f"思っていないネット {name}: {sorted(nodes)}")
