@@ -64,6 +64,9 @@ int boot_flash_erase_app(uint32_t length)
 	erase.Sector = APP_FIRST_SECTOR;
 	erase.NbSectors = sectors;
 	HAL_FLASH_Unlock();
+	/* 前のエラーの印(書き込みの失敗など)が残っていると、HAL の待ちが 1 回だけ失敗を返すので、先に消す
+	 * (走るプログラムの drv/flash_memory.c の clear_error_flags と同じ。2026-11-29) */
+	__HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_ERRORS);
 	HAL_StatusTypeDef status = HAL_FLASHEx_Erase(&erase, &sector_error);
 
 	HAL_FLASH_Lock();
@@ -99,6 +102,7 @@ static int program_unit(uint32_t address, const uint8_t *data)
 
 	memcpy(words, data, PROGRAM_UNIT);   /* 4 バイトそろえの配列に写す */
 	HAL_FLASH_Unlock();
+	__HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_ERRORS);   /* 前のエラーの印を消す(上の消すときと同じわけ) */
 	HAL_StatusTypeDef status = HAL_FLASH_Program(FLASH_TYPEPROGRAM_QUADWORD, address, (uint32_t)words);
 
 	HAL_FLASH_Lock();
