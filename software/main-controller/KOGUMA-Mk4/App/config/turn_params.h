@@ -92,6 +92,12 @@
  * 幅が「180mm + この値」になる最高角速度を計算し直して、BIG180_OMEGA_DEG_S に貼る。
  * MK4 はまだ測っていないので 0（ToraNeko は 600mm/s で 8mm 内側を走ったので 8mm 足していた） */
 #define BIG180_WIDTH_ADJUST_MM 0.0f
+/* 大回り 180° の前距離・後距離 [mm](2026-11-29)。大回り 180° は前後に進まずに戻ってくる形なので、前距離と後距離が同じなら
+ * いくつでも終わりの位置は変わらない。ほかのターンと同じ 6mm だと、曲がっているあいだに内側の柱へ 3mm 食い込んでいた
+ * (区画のまん中から曲がり始めると、通り道の頂上が柱のすぐ上に来る。test/test_turn.c の「柱とのすきま」、test/sim_maze.c で
+ * 片道の探索のあとの最短走行が柱に当たった)。長くすると、曲がる所が前へずれて柱から離れる。
+ * ほかのきついターン(斜め入り 135°・斜め出 135°・V90°。約 12mm)と同じくらいのすきまになる長さにした。どの組も同じ */
+#define BIG180_STRAIGHT_MIN_MM 21.0f
 /* 斜め出 45° の、前距離・後距離の短いほうの長さ [mm]（ほかのターンと同じ 6mm。test/test_turn.c の TURN_MARGIN_MM）。
  * 短くするほど、最高角速度が下がって大きく回る（旋回半径が大きくなる） */
 #define OUT45_STRAIGHT_MIN_MM 6.0f
@@ -114,8 +120,8 @@
 #define BIG90_POST_MM 6.2f
 /* 大回り 180°（600mm/s、角加速度 3600deg/s²。横向きの加速度はいちばん大きいとき 4090mm/s²） */
 #define BIG180_OMEGA_DEG_S 390.6f
-#define BIG180_PRE_MM 6.0f
-#define BIG180_POST_MM 6.0f
+#define BIG180_PRE_MM 21.0f  /* BIG180_STRAIGHT_MIN_MM(柱から離すため。2026-11-29) */
+#define BIG180_POST_MM 21.0f  /* BIG180_STRAIGHT_MIN_MM(柱から離すため。2026-11-29) */
 /* 斜め入り 45°（800mm/s、角加速度 6400deg/s²。横向きの加速度はいちばん大きいとき 4009mm/s²） */
 #define IN45_OMEGA_DEG_S 287.1f
 #define IN45_PRE_MM 6.0f
@@ -190,8 +196,8 @@
 #define T1000_BIG90_POST_MM 6.3f
 /* 大回り 180°（1000mm/s、角加速度 10000deg/s²。横向きの加速度はいちばん大きいとき 11362mm/s²） */
 #define T1000_BIG180_OMEGA_DEG_S 651.0f
-#define T1000_BIG180_PRE_MM 6.0f
-#define T1000_BIG180_POST_MM 6.0f
+#define T1000_BIG180_PRE_MM 21.0f  /* BIG180_STRAIGHT_MIN_MM(柱から離すため。2026-11-29) */
+#define T1000_BIG180_POST_MM 21.0f  /* BIG180_STRAIGHT_MIN_MM(柱から離すため。2026-11-29) */
 /* 斜め入り 45°（1000mm/s、角加速度 10000deg/s²。横向きの加速度はいちばん大きいとき 6257mm/s²） */
 #define T1000_IN45_OMEGA_DEG_S 358.5f
 #define T1000_IN45_PRE_MM 6.0f
@@ -311,8 +317,8 @@
 #define T1300_BIG90_POST_MM 6.4f
 /* 大回り 180°（1100mm/s、角加速度 12100deg/s²。横向きの加速度はいちばん大きいとき 13748mm/s²） */
 #define T1300_BIG180_OMEGA_DEG_S 716.1f
-#define T1300_BIG180_PRE_MM 6.0f
-#define T1300_BIG180_POST_MM 6.0f
+#define T1300_BIG180_PRE_MM 21.0f  /* BIG180_STRAIGHT_MIN_MM(柱から離すため。2026-11-29) */
+#define T1300_BIG180_POST_MM 21.0f  /* BIG180_STRAIGHT_MIN_MM(柱から離すため。2026-11-29) */
 /* 斜め入り 45°（1300mm/s、角加速度 16900deg/s²。横向きの加速度はいちばん大きいとき 10556mm/s²） */
 #define T1300_IN45_OMEGA_DEG_S 465.3f
 #define T1300_IN45_PRE_MM 6.0f
@@ -386,8 +392,8 @@
 #define T1400_BIG90_POST_MM 6.2f
 /* 大回り 180°（1200mm/s、角加速度 14400deg/s²。横向きの加速度はいちばん大きいとき 16360mm/s²） */
 #define T1400_BIG180_OMEGA_DEG_S 781.2f
-#define T1400_BIG180_PRE_MM 6.0f
-#define T1400_BIG180_POST_MM 6.0f
+#define T1400_BIG180_PRE_MM 21.0f  /* BIG180_STRAIGHT_MIN_MM(柱から離すため。2026-11-29) */
+#define T1400_BIG180_POST_MM 21.0f  /* BIG180_STRAIGHT_MIN_MM(柱から離すため。2026-11-29) */
 /* 斜め入り 45°（1400mm/s、角加速度 19600deg/s²。横向きの加速度はいちばん大きいとき 12236mm/s²） */
 #define T1400_IN45_OMEGA_DEG_S 500.8f
 #define T1400_IN45_PRE_MM 6.0f
