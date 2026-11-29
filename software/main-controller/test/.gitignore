@@ -11,3 +11,4 @@ test_current
 test_cmd
 *.dSYM
 sim_control
+sim_maze
