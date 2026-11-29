@@ -42,8 +42,12 @@
 #include "drv/motor.h"
 
 #define PI_VALUE 3.14159265f
+#ifndef CURRENT_KP  /* PC のシミュレーション(test/sim_control.c)が -D で値を替えて試せるように */
 #define CURRENT_KP 0.0004f       /* 比例: 電流のずれ 1mA あたりの電圧 [V/mA](0.4 V/A。仮) */
+#endif
+#ifndef CURRENT_KI  /* PC のシミュレーション(test/sim_control.c)が -D で値を替えて試せるように */
 #define CURRENT_KI 2.0f          /* 積分: ずれ 1mA が 1 秒続いたときの電圧 [V/(mA・s)](2000 V/(A・s)。仮) */
+#endif
 #define INTEGRAL_LIMIT_V 2.0f    /* 積分の分の電圧の上限 [V] */
 #define DUTY_MAX 0.95f           /* duty の上限(drv/motor.c と同じ) */
 #define BATTERY_MIN_V 5.0f       /* 電池の電圧がこれより低く読めたら回さない(まだ測れていない、など) */
