@@ -6,6 +6,7 @@ TCP の 5000 番で待ち、走るプログラムとブートローダのふり�
     python tools/mouse.py --port socket://localhost:5000 status
     python tools/mouse.py --port socket://localhost:5000 run turn_test right90
     python tools/mouse.py --port socket://localhost:5000 fw some.bin
+    python tools/mouse.py --port socket://localhost:5000 sensor "R 104mm"   ← run 5 2 に、センサ値の記録を返す
 --drop 30 を付けると、書き込みの 30 行目を落とす(送り直しを試す)。
 """
 import argparse
@@ -31,6 +32,15 @@ def sample_log(kind):
     # 本物と同じく、#END にあいだの行(行 + '\n')の CRC32 と長さを付ける(docs/ble.md の 4.1)
     body = ''.join(line + '\n' for line in lines[1:]).encode()
     lines.append(f'#END LOG crc={zlib.crc32(body):08x} len={len(body)}')
+    return lines
+
+
+def sample_sensor():
+    """見本のセンサ値の記録(モード5 No.2 のあと。sys/sensor_record.c と同じ形)の行を作る"""
+    lines = ['#BEGIN SENSOR n=1000', 'sensor,average,min,max,mm',
+             'FL,3243.9,3239,3249,84.0', 'L,1490.0,1484,1497,84.0', 'R,952.0,946,958,84.0', 'FR,3240.2,3234,3248,84.0']
+    body = ''.join(line + '\n' for line in lines[1:]).encode()
+    lines.append(f'#END SENSOR crc={zlib.crc32(body):08x} len={len(body)}')
     return lines
 
 
@@ -64,6 +74,8 @@ class FakeMouse:
             return result + ['#OK get params']
         if line.startswith('get log'):
             return sample_log('run')
+        if line == 'run 5 2':
+            return ['#OK run 5 2'] + sample_sensor()     # 本物は、手をかざして離すと 1 秒測って出す
         if line.startswith('run '):
             return ['#OK run', '#EVENT run_done'] + sample_log('tune')
         if line.startswith('fw begin '):
