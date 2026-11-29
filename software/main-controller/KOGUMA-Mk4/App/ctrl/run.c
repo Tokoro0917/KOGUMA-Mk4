@@ -87,7 +87,9 @@
 #include "sys/failsafe.h"
 #include "sys/log.h"
 
+#ifndef TURN_HEADING_FIX_LIMIT_DEG  /* PC のシミュレーション(test/sim_maze.c)が -D で 0 にして、直さないときとくらべられるように */
 #define TURN_HEADING_FIX_LIMIT_DEG 5.0f  /* 大回り・斜めのターンで、迷路の向きとのずれを直すいちばん大きい角度 [deg](fast_turn()) */
+#endif
 
 #define SEARCH_LOG_INTERVAL_MS 8  /* 探索の走行ログの間隔 [ms](4096 行で約 33 秒ぶん。いっぱいになったら古い行から上書き) */
 

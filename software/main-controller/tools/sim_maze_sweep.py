@@ -4,6 +4,7 @@
     python3 tools/sim_maze_sweep.py                       ← 迷路 10 個 × 探索 No.1・2・4・7 × 最短走行 No.1〜12
     python3 tools/sim_maze_sweep.py --mazes 20 --explore 1,2,3,4,5,6,7,8
     python3 tools/sim_maze_sweep.py --keep /tmp/mazes     ← 作った迷路のファイルを残す(失敗した迷路を ./sim_maze で見直すため)
+    python3 tools/sim_maze_sweep.py --sim-args="--gyro-scale 1.01 --home-reference"   ← sim_maze にオプションを渡す
 
 迷路は test/mazes/gen_maze.py の作り方(穴掘り + ループ)で、乱数の種とゴールの位置を変えて作る。
 走りきれなかったもの(ぶつかった・フェイルセーフ・道がない・ゴールの外で止まった)を最後にまとめて出す。
@@ -50,9 +51,9 @@ def make_mazes(count, folder):
     return paths
 
 
-def run_one(maze, explore, fast):
+def run_one(maze, explore, fast, sim_args):
     """1 つの迷路・探索の No. で sim_maze を走らせ、(出力, 走りきれなかった行の並び) を返す"""
-    command = [SIM, maze, '--explore', str(explore), '--fast', fast]
+    command = [SIM, maze, '--explore', str(explore), '--fast', fast] + sim_args.split()
     result = subprocess.run(command, capture_output=True, text=True, cwd=TEST)
     bad = []
     for line in result.stdout.splitlines():
@@ -62,9 +63,9 @@ def run_one(maze, explore, fast):
     return result.stdout, bad
 
 
-def smallest_clearance(output):
-    """出力の「横の余裕 … mm」のいちばん小さい値"""
-    values = [float(v) for v in re.findall(r'横の余裕 (-?[0-9.]+) mm', output)]
+def smallest_clearance(output, name):
+    """出力の「name … mm」(横の余裕・柱との余裕)のいちばん小さい値"""
+    values = [float(v) for v in re.findall(name + r' (-?[0-9.]+) mm', output)]
     if not values:
         return None
     return min(values)
@@ -76,6 +77,7 @@ def main():
     parser.add_argument('--explore', default='1,2,4,7', help='探索の No.(カンマで区切る)')
     parser.add_argument('--fast', default='1,2,3,4,5,6,7,8,9,10,11,12', help='最短走行の No.')
     parser.add_argument('--keep', help='作った迷路を残すフォルダ(省くと一時フォルダに作って消す)')
+    parser.add_argument('--sim-args', default='', help='sim_maze に渡すオプション(--gyro-scale 1.01 など)')
     args = parser.parse_args()
     if not os.path.exists(SIM):
         sys.exit('先に test/ で make sim_maze')
@@ -89,17 +91,21 @@ def main():
     mazes = make_mazes(args.mazes, folder)
 
     failures = []
-    print(f'{"迷路":<28} {"探索":>4}  結果      横の余裕のいちばん小さい値')
+    print(f'{"迷路":<28} {"探索":>4}  結果      横の余裕・柱との余裕のいちばん小さい値')
+    smallest_post = None
     for maze in mazes:
         for explore in args.explore.split(','):
-            output, bad = run_one(maze, explore, args.fast)
-            clearance = smallest_clearance(output)
+            output, bad = run_one(maze, explore, args.fast, args.sim_args)
+            clearance = smallest_clearance(output, '横の余裕')
+            post_gap = smallest_clearance(output, '柱との余裕')
             mark = 'OK'
             if bad:
                 mark = f'失敗 {len(bad)}'
             clearance_text = '—'
-            if clearance is not None:
-                clearance_text = f'{clearance:.1f} mm'
+            if clearance is not None and post_gap is not None:
+                clearance_text = f'{clearance:.1f} mm・{post_gap:.1f} mm'
+            if post_gap is not None and not bad and (smallest_post is None or post_gap < smallest_post):
+                smallest_post = post_gap
             print(f'{os.path.basename(maze):<28} No.{explore:<2}  {mark:<8}  {clearance_text}')
             for line in bad:
                 failures.append(f'{os.path.basename(maze)} 探索 No.{explore}: {line}')
@@ -112,7 +118,7 @@ def main():
         if args.keep is None:
             print('(迷路を残して見直すには --keep フォルダ を付ける)')
         return 1
-    print('すべて走りきれた')
+    print(f'すべて走りきれた(柱との余裕のいちばん小さい値 {smallest_post:.1f} mm)')
     return 0
 
 

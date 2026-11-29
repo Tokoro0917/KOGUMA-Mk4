@@ -46,6 +46,7 @@
  *   ./sim_maze --no-noise                                   ← センサのゆれをなくす
  *   ./sim_maze --sensor-scale 0.8                           ← 壁センサの値を 0.8 倍にする(表と本当のセンサが合っていないとき)
  *   ./sim_maze --home-reference                             ← 横の壁の補正の目標を、会場で合わせない(家の値のまま)にする
+ *   ./sim_maze --gyro-scale 1.01 --gyro-bias-dps 0.14       ← ジャイロの倍率のずれ・かたよりを入れる(初めは どちらもなし)
  *   ./sim_maze --trace                                      ← 探索の区画ごとの判断を全部出す
  *   ./sim_maze --motions                                    ← 最短走行の動き(直進・ターン)と、そのときの本当の位置を出す
  *   ./sim_maze --explore 7                                  ← 探索をモード0 の No.7(吸引探索)で走らせる(初めは No.1 往復)
@@ -101,6 +102,9 @@ static float s_inductance_h = 0.0001f;    /* インダクタンス [H](test/sim_
 static float s_friction_n = 0.04f;        /* 転がりの摩擦の力 [N](test/sim_control.c と同じ) */
 static int s_explore_number = 1;          /* 探索のモード0 の No.(1〜8。--explore) */
 static float s_sensor_scale = 1.0f;
+static float s_gyro_scale = 1.0f;         /* ジャイロの倍率のずれ(--gyro-scale。1.01 なら 1% 多く読む) */
+static float s_gyro_bias_dps = 0.0f;      /* ジャイロのかたより [deg/s](--gyro-bias-dps。ゼロ点を測ったあとに残る流れ。
+                                           * 実機では吸引していると止まっていても 1 秒に約 0.14° 流れた。ctrl/control.c の先頭のコメント) */
 /* 横の壁の補正の目標(ctrl/wall_ctrl.c)を、会場で合わせたときと同じく、区画のまん中での値にするか(初めは する)。
  * --home-reference で、合わせない(家の迷路の値 WALL_HOME_CENTER_LEFT・RIGHT のまま)にする。
  * 家の値は ToraNeko で測ったもので、今の距離の表(ctrl/wall_dist.c。これも仮)では、右の 815 が 96mm にあたり、
@@ -455,10 +459,90 @@ static void body_to_maze(float forward_mm, float left_mm, float *x_mm, float *y_
   *y_mm = s_plant.y_mm + forward_mm * s + left_mm * c;
 }
 
+/* 迷路の座標の点 (x, y) を、機体から見た位置(前へ forward、左へ left)にする */
+static void maze_to_body(float x_mm, float y_mm, float *forward_mm, float *left_mm)
+{
+  float dx = x_mm - s_plant.x_mm;
+  float dy = y_mm - s_plant.y_mm;
+  float c = cosf(s_plant.heading_rad);
+  float s = sinf(s_plant.heading_rad);
+  *forward_mm = dx * c + dy * s;
+  *left_mm = -dx * s + dy * c;
+}
+
+/* 機体から見た点 (forward, left) と、機体の四角とのあいだの距離(中なら 0。test/test_turn.c と同じ) */
+static float distance_to_body(float forward_mm, float left_mm)
+{
+  float out_forward = 0.0f;
+  if (forward_mm > BODY_FRONT_MM) {
+    out_forward = forward_mm - BODY_FRONT_MM;
+  } else if (forward_mm < -BODY_BACK_MM) {
+    out_forward = -BODY_BACK_MM - forward_mm;
+  }
+  float out_left = 0.0f;
+  if (left_mm > BODY_HALF_WIDTH_MM) {
+    out_left = left_mm - BODY_HALF_WIDTH_MM;
+  } else if (left_mm < -BODY_HALF_WIDTH_MM) {
+    out_left = -BODY_HALF_WIDTH_MM - left_mm;
+  }
+  return sqrtf(out_forward * out_forward + out_left * out_left);
+}
+
+static float s_min_post_gap_mm = 1000.0f;  /* 機体の四角と柱(12mm 角)のすきまのいちばん小さいもの(柱の中心からの距離 − 6mm) */
+static void check_collision_crash(float x_mm, float y_mm);
+
+/* 壁・柱の四角の角が、機体の四角の中に入っていないかを見る(機体のまわりの 12 点だけでは、点のあいだから
+ * 柱が食い込んでも気づかないため)。あわせて、柱とのすきまを覚える。
+ * 後ろへ下がっているときの、後ろの辺のそばの角は見ない(お尻を後ろの壁に押し当てる動きのため) */
+static void check_box_corners(bool backing)
+{
+  for (int i = 0; i < s_box_count; i++) {
+    const box_t *box = &s_boxes[i];
+    float corner_x[4] = {box->min_x, box->max_x, box->min_x, box->max_x};
+    float corner_y[4] = {box->min_y, box->min_y, box->max_y, box->max_y};
+    for (int k = 0; k < 4; k++) {
+      float forward_mm = 0.0f;
+      float left_mm = 0.0f;
+      maze_to_body(corner_x[k], corner_y[k], &forward_mm, &left_mm);
+      bool near_rear = forward_mm < -BODY_BACK_MM + 5.0f;
+      if (backing && near_rear) {
+        continue;
+      }
+      if (distance_to_body(forward_mm, left_mm) <= 0.0f) {
+        check_collision_crash(corner_x[k], corner_y[k]);
+      }
+    }
+    /* 柱(12mm 角の四角)なら、中心から機体の四角までの距離 − 6mm を、柱とのすきまとして覚える(test/test_turn.c と同じ) */
+    bool is_post = box->max_x - box->min_x < 13.0f && box->max_y - box->min_y < 13.0f;
+    if (is_post) {
+      float forward_mm = 0.0f;
+      float left_mm = 0.0f;
+      maze_to_body((box->min_x + box->max_x) / 2.0f, (box->min_y + box->max_y) / 2.0f, &forward_mm, &left_mm);
+      bool behind_while_backing = backing && forward_mm < -BODY_BACK_MM + 5.0f;
+      float gap = distance_to_body(forward_mm, left_mm) - WALL_HALF_MM;
+      if (!behind_while_backing && gap < s_min_post_gap_mm) {
+        s_min_post_gap_mm = gap;
+      }
+    }
+  }
+}
+
 /* 前の 4kHz の回の位置(後ろの壁に押し当てたとき、そこへ戻す) */
 static float s_prev_x_mm = 0.0f;
 static float s_prev_y_mm = 0.0f;
 static float s_prev_heading_rad = 0.0f;
+
+/* ぶつかったことにする(最初の 1 回の場所を覚える) */
+static void check_collision_crash(float x_mm, float y_mm)
+{
+  if (s_crashed) {
+    return;
+  }
+  s_crashed = true;
+  s_crash_x_mm = x_mm;
+  s_crash_y_mm = y_mm;
+  s_failsafe = true;  /* 実機なら、ぶつかったあとはどうなるかわからないので、ここで止める */
+}
 
 /* 機体の四角のまわりの 12 点が、壁・柱の中に入っていないかを見る。入っていたら、ぶつかったことにする。
  * ただし、後ろへ下がっていて後ろの辺(3 点)だけが壁に入ったときは、お尻を後ろの壁に押し当てる動き
@@ -485,13 +569,11 @@ static void check_collision(void)
       s_plant.omega_rad_s = 0.0f;
       break;
     }
-    if (point_in_wall(x_mm, y_mm) && !s_crashed) {
-      s_crashed = true;
-      s_crash_x_mm = x_mm;
-      s_crash_y_mm = y_mm;
-      s_failsafe = true;  /* 実機なら、ぶつかったあとはどうなるかわからないので、ここで止める */
+    if (point_in_wall(x_mm, y_mm)) {
+      check_collision_crash(x_mm, y_mm);
     }
   }
+  check_box_corners(backing);
   s_prev_x_mm = s_plant.x_mm;
   s_prev_y_mm = s_plant.y_mm;
   s_prev_heading_rad = s_plant.heading_rad;
@@ -812,7 +894,7 @@ static void write_csv(void)
 /* 4kHz の処理(sys/scheduler.c の run_control と同じ順) */
 static void sim_tick_control(void)
 {
-  s_gyro_dps = s_gyro_filtered_dps + noise(0.2f);
+  s_gyro_dps = s_gyro_filtered_dps * s_gyro_scale + s_gyro_bias_dps + noise(0.2f);
   s_gyro_angle_deg = s_gyro_angle_deg + s_gyro_dps * CTRL_PERIOD_S;
   update_sensors();
   odometry_update();
@@ -913,6 +995,7 @@ static void place_at_start(void)
   s_timeout = false;
   s_time_s = 0.0;
   s_min_clearance_mm = 1000.0f;
+  s_min_post_gap_mm = 1000.0f;
   s_fan_v = 0.0f;
   current_ctrl_stop();
   current_ctrl_unlock();
@@ -1096,8 +1179,8 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
   } else if (result == EXPLORE_RESULT_NO_ROUTE) {
     result_text = "道がない";
   }
-  printf("  探索 No.%d: %s %s、%.1f 秒、調べた区画 %d、読み違えた壁 %d、横の余裕 %.1f mm\n", s_explore_number, result_text, failure_text(), s_time_s,
-         visited_count(), wrong_wall_count(), s_min_clearance_mm);
+  printf("  探索 No.%d: %s %s、%.1f 秒、調べた区画 %d、読み違えた壁 %d、横の余裕 %.1f mm、柱との余裕 %.1f mm\n", s_explore_number,
+         result_text, failure_text(), s_time_s, visited_count(), wrong_wall_count(), s_min_clearance_mm, s_min_post_gap_mm);
   if (s_crashed) {
     printf("    ぶつかった所 (%.0f, %.0f) mm = 区画 (%d, %d)\n", s_crash_x_mm, s_crash_y_mm,
            (int)(s_crash_x_mm / CELL_MM), (int)(s_crash_y_mm / CELL_MM));
@@ -1136,8 +1219,8 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
       good = false;
       goal_text = "(ゴールの外)";
     }
-    printf("  最短 No.%-2d: %s %s、%.2f 秒、止まった区画 (%d,%d)%s、横の余裕 %.1f mm\n", number, fast_text, failure_text(),
-           s_time_s, end_x, end_y, goal_text, s_min_clearance_mm);
+    printf("  最短 No.%-2d: %s %s、%.2f 秒、止まった区画 (%d,%d)%s、横の余裕 %.1f mm、柱との余裕 %.1f mm\n", number, fast_text,
+           failure_text(), s_time_s, end_x, end_y, goal_text, s_min_clearance_mm, s_min_post_gap_mm);
     if (s_crashed) {
       printf("    ぶつかった所 (%.0f, %.0f) mm = 区画 (%d, %d)\n", s_crash_x_mm, s_crash_y_mm,
              (int)(s_crash_x_mm / CELL_MM), (int)(s_crash_y_mm / CELL_MM));
@@ -1181,6 +1264,12 @@ int main(int argc, char *argv[])
       s_print_motions = true;
     } else if (strcmp(argv[i], "--explore") == 0 && i + 1 < argc) {
       s_explore_number = atoi(argv[i + 1]);
+      i++;
+    } else if (strcmp(argv[i], "--gyro-scale") == 0 && i + 1 < argc) {
+      s_gyro_scale = atof(argv[i + 1]);
+      i++;
+    } else if (strcmp(argv[i], "--gyro-bias-dps") == 0 && i + 1 < argc) {
+      s_gyro_bias_dps = atof(argv[i + 1]);
       i++;
     } else if (strcmp(argv[i], "--home-reference") == 0) {
       s_match_reference = false;
