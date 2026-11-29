@@ -6,6 +6,7 @@
 
 /* 走るプログラムが正しそうか(1 = 正しそう) */
 int boot_flash_app_is_valid(void);
+void boot_flash_note_ecc_error(void);
 
 /* 走るプログラムの領域を、length バイトが入るだけ消す(先頭から)。0 = できた、-1 = 失敗 */
 int boot_flash_erase_app(uint32_t length);

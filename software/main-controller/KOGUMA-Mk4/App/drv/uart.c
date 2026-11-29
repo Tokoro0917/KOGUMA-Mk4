@@ -25,8 +25,9 @@
  * XON(0x11)が来たら続ける。この 2 文字は受信バッファには入れない(テキストには出てこない文字)。
  * 有線のときは来ないので、そのまま流れる。
  * XON は 1 文字なので、HY0020 が送る前にリセットした・取りこぼした、などで来ないことがある。
- * そのときにずっと待たないように、uart_wait_free() で XOFF_TIMEOUT_MS 待っても XON が来なければ、送るのを続ける
+ * そのときにずっと待たないように、最後の XOFF から XOFF_TIMEOUT_MS たっても XON が来なければ、uart_wait_free() が送るのを続ける
  * (文字が抜けるかもしれないが、メインの処理が止まったままになるよりよい。2026-11-29)。
+ * HY0020 は、送り待ちが減らないあいだ 0.5 秒ごとに XOFF を送り直すので、本当に混んでいるあいだは止まったままになる。
  *
  * ■ リングバッファ
  * 配列を輪のように使う。書き込み位置と読み出し位置があり、どちらも配列の最後まで進んだら 0 に戻る。
@@ -69,6 +70,7 @@ static volatile uint32_t s_send_pos = 0;      /* 次に送る文字の位置 */
 static volatile uint32_t s_sending_len = 0;   /* 送信中の文字数。0 なら止まっている */
 static volatile uint32_t s_dropped_count = 0; /* バッファが一杯で捨てた文字数(累計) */
 static volatile bool s_paused = false;        /* XOFF が来て、送るのを止めているか */
+static volatile uint32_t s_xoff_ms = 0;       /* 最後に XOFF が来た時刻 [ms](HAL_GetTick) */
 static volatile uint32_t s_rx_write_pos = 0;  /* 受信バッファの、次に入れる位置(割り込みが進める) */
 static volatile uint32_t s_rx_read_pos = 0;   /* 受信バッファの、次に取り出す位置(メインの処理が進める) */
 static volatile uint32_t s_rx_dropped_count = 0;  /* 受信バッファが一杯で捨てた文字数(累計) */
@@ -192,17 +194,15 @@ static uint32_t get_free_count(void)
  * 割り込みの中から呼んではいけない(送信完了の割り込みが来ないと、空きが増えないため) */
 void uart_wait_free(uint32_t count)
 {
-  uint32_t start_ms = HAL_GetTick();
   while (get_free_count() < count) {
     /* 送り終わって、空きが増えるのを待つ(XOFF のあいだは XON が来るまで待つ) */
-    if (s_paused && HAL_GetTick() - start_ms >= XOFF_TIMEOUT_MS) {
+    if (s_paused && HAL_GetTick() - s_xoff_ms >= XOFF_TIMEOUT_MS) {
       /* XON が来ない(先頭のコメントの「XON・XOFF」)。止めたのをやめて、送るのを続ける */
       uint32_t primask = __get_PRIMASK();
       __disable_irq();
       s_paused = false;
       start_sending();
       __set_PRIMASK(primask);
-      start_ms = HAL_GetTick();
     }
   }
 }
@@ -276,6 +276,7 @@ static void on_char_received(uint8_t ch)
 {
   if (ch == CHAR_XOFF) {
     s_paused = true;
+    s_xoff_ms = HAL_GetTick();  /* 割り込みの中でも、時刻を読むだけならよい */
     return;
   }
   if (ch == CHAR_XON) {

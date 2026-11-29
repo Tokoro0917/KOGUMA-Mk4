@@ -3,12 +3,18 @@
  *
  * やること:
  *   1. 名前(初めは KOGUMA-MK4)を周りに知らせる電波(アドバタイズ)を 1 秒に 1 回出して、PC を待つ
- *   2. PC とつながったら、STM32 に `@link up`、切れたら `@link down` を送る(docs/ble.md の 2 章)
+ *   2. PC が受け取りの準備(NUS の通知を有効にする)をしたら、STM32 に `@link up`、やめたら・切れたら `@link down` を送る
+ *      (docs/ble.md の 2 章。つながっただけでは、PC はまだ受け取れないので、そのあいだに STM32 が送ると捨てられる)
  *   3. PC から届いたデータ(Nordic UART Service = NUS)を、STM32 へ送る列に入れる(stm32_uart.c)
  *   4. STM32 から届いた行を、PC へ送る列に入れ、少しずつ NUS で送る
  *   5. @quiet on・off で電波を止める・戻す、@name で名前を変えて Flash に残す
  *
  * NUS は Nordic の決まった BLE のサービス(nRF Connect SDK の bt_nus)。PC は Web Bluetooth や Python(bleak)で読み書きする。
+ *
+ * ■ current_conn の取り合い(2026-11-29)
+ * current_conn は、BLE のスレッド(つながった・切れた)と、PC へ送るスレッドの両方が使う。
+ * 「NULL でないかを見てから使う」のあいだに切れて NULL になると、壊れたつながりを使ってしまうので、
+ * 書くのも、借りる(bt_conn_ref)のも、to_pc_lock をかけたまま行う(take_conn())。
  */
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -25,11 +31,13 @@
 LOG_MODULE_REGISTER(ble_link, LOG_LEVEL_INF);
 
 #define TO_PC_BUF_SIZE 8192           /* PC へ送る待ちの列(STM32 → PC)。あふれそうなら STM32 に XOFF(stm32_uart.c) */
-#define NAME_MAX 29                    /* アドバタイズに入る名前の長さの上限 */
+#define NAME_MAX 26                    /* アドバタイズに入る名前の長さの上限(31 バイトから、印の 3 バイトと名前の見出しの 2 バイトを引いた 26。
+                                          * 長いと Zephyr が黙って短い名前にし、PC が名前で見つけられなくなる) */
 #define ADV_INTERVAL 1600              /* アドバタイズの間隔。0.625ms の何倍か(1600 × 0.625ms = 1 秒) */
 
 static struct bt_conn *current_conn = NULL;   /* つながっている PC(つながっていなければ NULL) */
 static bool quiet = false;                     /* @quiet on で電波を止めているとき true */
+static volatile bool link_up = false;          /* PC が受け取りの準備をしている(STM32 に @link up を送った)とき true */
 static char adv_name[NAME_MAX + 1] = "KOGUMA-MK4";
 
 RING_BUF_DECLARE(to_pc, TO_PC_BUF_SIZE);
@@ -68,6 +76,19 @@ static void start_advertising(void)
 	}
 }
 
+/* つながっている PC を借りる(使い終わったら bt_conn_unref で返す)。つながっていなければ NULL */
+static struct bt_conn *take_conn(void)
+{
+	struct bt_conn *conn = NULL;
+	k_spinlock_key_t key = k_spin_lock(&to_pc_lock);
+
+	if (current_conn != NULL) {
+		conn = bt_conn_ref(current_conn);
+	}
+	k_spin_unlock(&to_pc_lock, key);
+	return conn;
+}
+
 /* アドバタイズを始め直す仕事(BLE の割り込みの中から直接は呼べないので、Zephyr の仕事の列に頼む) */
 static void advertising_work_handler(struct k_work *work)
 {
@@ -88,9 +109,11 @@ static void connected(struct bt_conn *conn, uint8_t err)
 		LOG_WRN("つながらなかった (%u)", err);
 		return;
 	}
+	k_spinlock_key_t key = k_spin_lock(&to_pc_lock);
+
 	current_conn = bt_conn_ref(conn);
-	LOG_INF("PC とつながった");
-	stm32_uart_send_own_line("@link up\n");
+	k_spin_unlock(&to_pc_lock, key);
+	LOG_INF("PC とつながった(@link up は、PC が受け取りの準備をしてから送る)");
 
 	/* 速く送れるように頼む: 2M PHY(電波の速さ 2 倍)と、1 回に送る量を最大に。PC が断ってもそのまま動く */
 	bt_conn_le_phy_update(conn, BT_CONN_LE_PHY_PARAM_2M);
@@ -100,16 +123,21 @@ static void connected(struct bt_conn *conn, uint8_t err)
 /* PC と切れたとき */
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
+	ARG_UNUSED(conn);
 	LOG_INF("PC と切れた (0x%02x)", reason);
-	if (current_conn != NULL) {
-		bt_conn_unref(current_conn);
-		current_conn = NULL;
-	}
-	/* 送りきれなかった分は捨てる(残すと列が埋まったままになり、STM32 に XON を送れない) */
+	/* つながりを返し、送りきれなかった分は捨てる(残すと列が埋まったままになり、STM32 に XON を送れない)。
+	 * どちらも to_pc_lock をかけたまま(先頭のコメントの「current_conn の取り合い」) */
+	struct bt_conn *old_conn = NULL;
 	k_spinlock_key_t key = k_spin_lock(&to_pc_lock);
 
+	old_conn = current_conn;
+	current_conn = NULL;
 	ring_buf_reset(&to_pc);
 	k_spin_unlock(&to_pc_lock, key);
+	if (old_conn != NULL) {
+		bt_conn_unref(old_conn);
+	}
+	link_up = false;
 	stm32_uart_send_own_line("@link down\n");
 }
 
@@ -138,8 +166,21 @@ static void nus_received(struct bt_conn *conn, const uint8_t *const data, uint16
 	}
 }
 
+/* PC が受け取りの準備をした・やめたとき(NUS の通知を有効にした・やめた)。ここで STM32 に知らせる */
+static void nus_send_enabled(enum bt_nus_send_status status)
+{
+	if (status == BT_NUS_SEND_STATUS_ENABLED) {
+		link_up = true;
+		stm32_uart_send_own_line("@link up\n");
+	} else {
+		link_up = false;
+		stm32_uart_send_own_line("@link down\n");
+	}
+}
+
 static struct bt_nus_cb nus_callbacks = {
 	.received = nus_received,
+	.send_enabled = nus_send_enabled,
 };
 
 /* PC へ送るスレッド: 列から少しずつ取り出して NUS で送る */
@@ -149,9 +190,13 @@ static void to_pc_thread(void *p1, void *p2, void *p3)
 
 	while (true) {
 		k_sem_take(&to_pc_sem, K_MSEC(10));
-		while (current_conn != NULL) {
+		while (true) {
 			/* つながりを借りる(送っている途中に切れても、後片付けが終わらないように。最後に返す) */
-			struct bt_conn *conn = bt_conn_ref(current_conn);
+			struct bt_conn *conn = take_conn();
+
+			if (conn == NULL) {
+				break;   /* つながっていない */
+			}
 			uint32_t mtu = bt_nus_get_mtu(conn);   /* 今のつながりで 1 回に送れる量 */
 			uint32_t want = sizeof(chunk);
 
@@ -169,7 +214,7 @@ static void to_pc_thread(void *p1, void *p2, void *p3)
 			/* 送る。BLE のバッファがいっぱい(-ENOMEM)なら、少し待って同じものを送り直す */
 			int err = bt_nus_send(conn, chunk, got);
 
-			while (err == -ENOMEM && current_conn != NULL) {
+			while (err == -ENOMEM && ble_link_is_connected()) {
 				k_sleep(K_MSEC(2));
 				err = bt_nus_send(conn, chunk, got);
 			}
@@ -232,15 +277,27 @@ bool ble_link_is_connected(void)
 	return current_conn != NULL;
 }
 
+/* PC が受け取りの準備をしているか(@link? の返事に使う) */
+bool ble_link_is_link_up(void)
+{
+	return link_up;
+}
+
 void ble_link_queue_to_pc(const uint8_t *line, size_t length)
 {
-	if (current_conn == NULL) {
+	/* つながっているかを、列に入れるのと同じ to_pc_lock の中で見る(見たあとで切れて、古い分が次のつながりに残らないように) */
+	uint32_t put = 0;
+	bool connected_now = false;
+	k_spinlock_key_t key = k_spin_lock(&to_pc_lock);
+
+	if (current_conn != NULL) {
+		connected_now = true;
+		put = ring_buf_put(&to_pc, line, length);
+	}
+	k_spin_unlock(&to_pc_lock, key);
+	if (!connected_now) {
 		return;   /* つながっていなければ捨てる(STM32 はつながっていないときは送らない決まり) */
 	}
-	k_spinlock_key_t key = k_spin_lock(&to_pc_lock);
-	uint32_t put = ring_buf_put(&to_pc, line, length);
-
-	k_spin_unlock(&to_pc_lock, key);
 	if (put < length) {
 		LOG_WRN("PC へ送る %u バイトを捨てた(列がいっぱい。XOFF が間に合わなかった)", length - put);
 	}
@@ -261,8 +318,11 @@ void ble_link_set_quiet(bool on)
 	quiet = on;
 	if (on) {
 		bt_le_adv_stop();
-		if (current_conn != NULL) {
-			bt_conn_disconnect(current_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+		struct bt_conn *conn = take_conn();
+
+		if (conn != NULL) {
+			bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+			bt_conn_unref(conn);
 		}
 		LOG_INF("電波を止めた");
 	} else {

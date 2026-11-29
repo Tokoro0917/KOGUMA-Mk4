@@ -201,6 +201,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | Word Length / Parity / Stop | 8 bit / None / 1 | 同じ |
 | Data Direction | **Receive and Transmit** | Transmit Only |
 | ピン | PB6 TX / PB7 RX(CubeMX の初めのピンから付け替える) | PA9 |
+| Fifo Mode | **Enable**(Tx・Rx の FIFO Threshold は 1 eighth full。2026-11-29。割り込みが遅れても、受けた文字を取りこぼさない) | - |
 | DMA | USART1_RX → GPDMA2 Channel 0(回し続ける。ADC と同じく linked-list)、USART1_TX → GPDMA2 Channel 1(Byte) | TX だけ |
 | 割り込み | USART1 global interrupt を有効(受けの途切れ(IDLE)を知るため) | |
 
