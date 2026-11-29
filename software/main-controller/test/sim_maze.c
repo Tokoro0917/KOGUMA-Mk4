@@ -1186,6 +1186,7 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
            (int)(s_crash_x_mm / CELL_MM), (int)(s_crash_y_mm / CELL_MM));
   }
   print_front_correction();
+  printf("    向きの基準の自動リセット(両側の壁): %d 回\n", control_get_heading_auto_reset_count());
   print_edge_correction();
   printf("    判断のときのセンサの値(壁なしのいちばん大きい値 〜 壁ありのいちばん小さい値): 前 %d〜%d、左 %d〜%d、右 %d〜%d\n",
          s_max_without_wall[0], s_min_with_wall[0], s_max_without_wall[1], s_min_with_wall[1], s_max_without_wall[2],
@@ -1221,6 +1222,7 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
     }
     printf("  最短 No.%-2d: %s %s、%.2f 秒、止まった区画 (%d,%d)%s、横の余裕 %.1f mm、柱との余裕 %.1f mm\n", number, fast_text,
            failure_text(), s_time_s, end_x, end_y, goal_text, s_min_clearance_mm, s_min_post_gap_mm);
+    printf("    向きの基準の自動リセット(両側の壁): %d 回\n", control_get_heading_auto_reset_count());
     if (s_crashed) {
       printf("    ぶつかった所 (%.0f, %.0f) mm = 区画 (%d, %d)\n", s_crash_x_mm, s_crash_y_mm,
              (int)(s_crash_x_mm / CELL_MM), (int)(s_crash_y_mm / CELL_MM));
