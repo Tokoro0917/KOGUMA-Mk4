@@ -7,17 +7,18 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 | ファイル | 中身 |
 |---|---|
 | `KOGUMA-Mk4_Charger.kicad_sch` | 回路図(A3 1 枚)。左に入力(USB-C、HUSB238、TVS、ポリスイッチ、15V の LED)、真ん中に LTC4079 とシャント 3 つ、右上に J2。線は引かず、ピンごとのラベル(ネットの名前)でつないである |
-| `KOGUMA-Mk4_Charger.kicad_pcb` | 基板(73 × 32mm、2 層、1.6mm)。**部品を置いたところまで。配線は作者が KiCad で引く** |
+| `KOGUMA-Mk4_Charger.kicad_pcb` | 基板(73 × 32mm、2 層、1.6mm)。配線済み(表に信号、裏はほぼ全面 GND のベタ)。KiCad 7 の DRC でエラー 0・つながっていないもの 0 |
 | `KOGUMA-Mk4_Charger.kicad_pro` | プロジェクト。ネットクラス Power(0.5mm: GND、/VBUS、/VBUS_F、/BAL*、/S?_C)と Default(0.25mm) |
 | `KOGUMA-Mk4_Charger.kicad_sym` | このプロジェクト用の記号: LTC4079(データシート Rev.A の PIN FUNCTIONS)、HUSB238(データシート Rev.2.5 の表 1)、TLV431(Diodes の SOT23: 1 REF・2 K・3 A)、D_TVS_Uni(単方向の TVS) |
 | `sym-lib-table` | 上の記号をプロジェクトのライブラリとして登録する |
 | `KOGUMA-Mk4_Charger_schematic.pdf` | 回路図の PDF(KiCad がなくても見られる) |
-| `place_charger.png` | 部品の配置の図(表の面。銅・シルク・部品の外形) |
+| `board_charger.png` | 配線の図(上が表の銅、下が裏の銅。赤・青の塗りつぶしが GND のベタ) |
 | `gen_charger_sch.py` | 回路図と記号を作るスクリプト |
 | `check_charger_net.py` | 回路図のつながりを、「こうつながっているはず」の表と比べるスクリプト |
 | `gen_charger_pcb.py` | 基板を作る(部品を置く)スクリプト。`.kicad_pro` も書く |
+| `route_charger_pcb.py` | 配線のスクリプト。GND のビアとベタ、ほかのネットは 0.05mm の格子の上で道を探して(A*)線を引く。最後に DRC |
 
-![部品の配置](place_charger.png)
+![配線(上が表、下が裏)](board_charger.png)
 
 足の形はすべて KiCad の標準のライブラリ。LTC4079・HUSB238 は `DFN-10-1EP_3x3mm_P0.5mm_EP1.65x2.38mm`(LTC の DD パッケージ。HUSB238 の裏のパッドは 1.7 × 2.4mm)。0603 の部品の番号はシルクではなく F.Fab に書いた(詰めて並べているため)。
 
@@ -34,7 +35,7 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 | `VBUS` | USB-C の VBUS(HUSB238 の VIN、TVS、F1 の前) |
 | `VBUS_F` | F1 のあと。LTC4079 の IN、15V の LED、充電中の LED |
 | `GND` | USB の GND = 電池の −(J2 の 1 番) |
-| `CC1`・`CC2`・`DP`・`DM`・`VSET` | HUSB238 のまわり |
+| `CC1`・`CC2`・`VSET` | HUSB238 のまわり(D+・D− はつながない) |
 | `BAL1`〜`BAL3` | 電池のバランス端子の 2〜4 番。BAL3 が電池の +(LTC4079 の BAT)。セル *k* は BAL(*k*−1)(セル 1 は GND)〜 BAL*k* |
 | `EN`・`PROG`・`FB`・`FBG`・`TIMER`・`CHRG`・`CHRG_LED` | LTC4079 のまわり |
 | `S1_REF`・`S1_K`・`S1_B`・`S1_C` など | セル 1〜3 のシャントの中(REF = TLV431 の REF、K = TLV431 のカソード、B = PNP のベース、C = PNP のコレクタ) |
@@ -45,9 +46,10 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 ```
 python3 hardware/kicad/KOGUMA-Mk4_Charger/gen_charger_sch.py          # 回路図と記号
 python3 hardware/kicad/KOGUMA-Mk4_Charger/check_charger_net.py        # つながりの確かめ(「一致」と出れば OK)
-/usr/bin/python3.12 hardware/kicad/KOGUMA-Mk4_Charger/gen_charger_pcb.py   # 基板(部品を置くまで)と .kicad_pro
+/usr/bin/python3.12 hardware/kicad/KOGUMA-Mk4_Charger/gen_charger_pcb.py   # 基板(部品を置く)と .kicad_pro
+/usr/bin/python3.12 hardware/kicad/KOGUMA-Mk4_Charger/route_charger_pcb.py # 配線・GND のベタ・DRC(約 30 秒)
 ```
 
-- `kicad-cli` と `pcbnew`(KiCad 7 以上)が要る
+- `kicad-cli` と `pcbnew`(KiCad 7 以上)、配線には numpy と scipy(`python3-numpy`・`python3-scipy`)が要る
 - **作者が KiCad で回路図・基板に手を入れたら、これらのスクリプトは走らせない**(ファイルを最初から作り直すので、手で直したところが消える)。そのあとは KiCad で直接直す
 - `check_charger_net.py` は、KiCad で回路図を直したあとでも使える(表と違う所を表示する)

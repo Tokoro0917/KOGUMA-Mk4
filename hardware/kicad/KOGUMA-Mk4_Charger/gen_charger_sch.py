@@ -499,14 +499,15 @@ def draw_input():
           {"A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "S1": "GND",
            "A4": "VBUS", "A9": "VBUS", "B4": "VBUS", "B9": "VBUS",
            "A5": "CC1", "B5": "CC2",
-           "A6": "DP", "B6": "DP", "A7": "DM", "B7": "DM", "A8": "NC", "B8": "NC"},
+           "A6": "NC", "B6": "NC", "A7": "NC", "B7": "NC", "A8": "NC", "B8": "NC"},
           footprint="Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12", lcsc="C165948")
     place("D1", NAME + ":D_TVS_Uni", "SMF18A", 76.2, 109.22, 0, {"1": "VBUS", "2": "GND"},
           "Diode_SMD:D_SOD-123F", "C409420")
     place("C1", "Device:C", "1u 50V", 91.44, 109.22, 0, {"1": "VBUS", "2": "GND"}, FP_C0603, "C15849")
-    # HUSB238: CC1・CC2 で充電器と話し、VSET の 14kΩ で 15V を頼む。ISET を GND にして 1.25A を頼む(いちばん小さい値)
+    # HUSB238: CC1・CC2 で充電器と話し、VSET の 14kΩ で 15V を頼む。ISET を GND にして 1.25A を頼む(いちばん小さい値)。
+    # D+・D− は PD でない古い充電器を見分けるためだけなので使わない(USB-C の D+・D− は表裏で交互に並び、つなぐと線が交差する)
     place("U3", NAME + ":HUSB238", "HUSB238_002DD", 129.54, 76.2, 0,
-          {"1": "VBUS", "4": "CC1", "5": "CC2", "2": "DP", "3": "DM",
+          {"1": "VBUS", "4": "CC1", "5": "CC2", "2": "NC", "3": "NC",
            "8": "VSET", "9": "GND", "10": "NC", "6": "NC", "7": "NC", "11": "GND"},
           FP_DFN10, "C7471904", long_pins=["9"])
     place("R1", "Device:R", "14k", 165.1, 101.6, 0, {"1": "VSET", "2": "GND"}, FP_R0603, "C22803")
@@ -521,7 +522,7 @@ def draw_input():
     flag("GND", 50.8, 124.46)
     add_text("D1: TVS(18V まで流れない。静電気・跳ね上がりを 29V で抑える)。C1: HUSB238 の VIN のコンデンサ", 25.4, 185.42)
     add_text("U3: HUSB238。CC の Rd は中にある(5.1kΩ はいらない)。R1 = 14kΩ で 15V を頼み、なければ次に低い電圧を頼む(_002DD)", 25.4, 187.96)
-    add_text("  GATE・SDA・SCL は使わない(つながない)", 25.4, 190.5)
+    add_text("  D+・D−・GATE・SDA・SCL は使わない(つながない。D+・D− は PD でない古い充電器を見分けるためだけ)", 25.4, 190.5)
     add_text("F1: ポリスイッチ(24V、0.75A まで)。ふだんは約 0.21A", 25.4, 193.04)
     add_text("D2・D3・R2: 15V が来たときだけ点く緑の LED((15 − 10 − 2)V / 1.5kΩ = 2mA)", 25.4, 195.58)
 

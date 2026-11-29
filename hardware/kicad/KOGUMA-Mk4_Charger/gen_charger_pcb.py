@@ -1,7 +1,7 @@
 """充電器(KOGUMA-Mk4_Charger)の基板を作るスクリプト(2026-11-29)
 
 回路図(gen_charger_sch.py で作ったもの)から kicad-cli でネットリストを書き出し、
-1. 部品を置き、外形・取り付けの穴・シルクの文字を書く(配線はしない。作者が KiCad で引く)
+1. 部品を置き、外形・取り付けの穴・シルクの文字を書く(配線は route_charger_pcb.py)
 2. プロジェクトのファイル(.kicad_pro。ネットクラス)を書く
 3. DRC を走らせて結果を表示する(配線の前なので「つながっていない」は出る)
 
@@ -53,7 +53,8 @@ def placements():
     spots["R2"] = (12.5, 24.0, 0)
     spots["D3"] = (12.5, 26.6, 0)
     spots["D2"] = (12.5, 29.3, 180)
-    # LTC4079 の左(1〜5 番: IN・EN・PROG)のまわりに C101・R101・R102・R103、右(6〜10 番: TIMER・FB・BAT)に R104・R105・C102・C103・R106
+    # LTC4079 の左(1〜5 番: IN・EN・PROG)のまわりに C101・R101・R102・R103、右(6〜10 番: TIMER・FB・BAT)に R104・R105・C103・R106。
+    # C102(BAL3 のコンデンサ)は IC の上(右に置くと BAL3 の線が FB・FBG の線と交差する)
     cx = CHARGER_X
     cy = CHARGER_Y
     spots["U100"] = (cx, cy, 0)
@@ -63,7 +64,7 @@ def placements():
     spots["R103"] = (cx - 4.2, cy + 1.8, 0)
     spots["R104"] = (cx + 4.2, cy - 3.6, 0)
     spots["R105"] = (cx + 4.2, cy - 1.8, 0)
-    spots["C102"] = (cx + 4.2, cy, 0)
+    spots["C102"] = (cx + 0.8, cy - 3.6, 0)
     spots["C103"] = (cx + 4.2, cy + 1.8, 0)
     spots["R106"] = (cx + 4.2, cy + 3.6, 0)
     spots["D101"] = (cx, cy + 6.0, 180)

@@ -25,8 +25,6 @@ def expected_nets():
     nets["VBUS"] = {"J1-A4", "J1-A9", "J1-B4", "J1-B9", "D1-1", "C1-1", "U3-1", "F1-1"}
     nets["CC1"] = {"J1-A5", "U3-4"}
     nets["CC2"] = {"J1-B5", "U3-5"}
-    nets["DP"] = {"J1-A6", "J1-B6", "U3-2"}
-    nets["DM"] = {"J1-A7", "J1-B7", "U3-3"}
     nets["VSET"] = {"U3-8", "R1-1"}
     nets["VBUS_F"] = {"F1-2", "R2-1"}
     nets["PWR_Z"] = {"R2-2", "D3-1"}
@@ -60,8 +58,9 @@ def expected_nets():
     return nets
 
 
-# つながないピン: USB-C の SBU、HUSB238 の GATE・SDA・SCL、LTC4079 の NTCBIAS
-NOT_CONNECTED = {"J1-A8", "J1-B8", "U3-10", "U3-6", "U3-7", "U100-4"}
+# つながないピン: USB-C の D+・D−・SBU、HUSB238 の D+・D−・GATE・SDA・SCL、LTC4079 の NTCBIAS
+NOT_CONNECTED = {"J1-A6", "J1-B6", "J1-A7", "J1-B7", "J1-A8", "J1-B8",
+                 "U3-2", "U3-3", "U3-10", "U3-6", "U3-7", "U100-4"}
 
 
 def read_netlist():
