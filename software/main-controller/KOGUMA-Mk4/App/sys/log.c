@@ -157,6 +157,8 @@ static volatile int s_row_bytes = sizeof(run_row_t);        /* 1 行の大きさ
 static volatile int s_capacity = LOG_AREA_BYTES / sizeof(run_row_t);  /* 入る行の数 */
 static volatile int s_write_row = 0;              /* 次に書く行の番号 */
 static volatile int s_count = 0;                  /* 書いた行の数 */
+static bool s_run_log_is_new = false;     /* log_start() してから、まだ Flash に残していない(メインの処理だけが使う) */
+static bool s_explore_log_is_new = false; /* 同じく、探索の判断のログ */
 static volatile int s_interval_ms = 1;            /* 何 ms ごとに 1 行残すか(run だけ) */
 static volatile int s_periods_per_row = 4;        /* 何回の 4kHz の処理ごとに 1 行残すか */
 static volatile int s_period_count = 0;           /* 前に残してから、何回呼ばれたか */
@@ -224,6 +226,7 @@ static int row_bytes_of(log_kind_t kind)
 void log_start(int interval_ms)
 {
   s_recording = false;
+  s_run_log_is_new = true;  /* Flash にまだ残していない新しいログ(log_save_to_flash() で false に戻る) */
 
   /* コマンドの log div <ms> で間隔を決めてあれば、それを使う(sys/params.c の log.div_ms。0 なら走り方ごとの間隔) */
   int div_ms = (int)params_get(PARAM_LOG_DIV_MS);
@@ -539,6 +542,7 @@ void log_print(void)
 void log_explore_start(void)
 {
   s_explore_count = 0;
+  s_explore_log_is_new = true;
   s_explore_start_ms = timebase_get_ms();
 }
 
@@ -678,8 +682,11 @@ static uint32_t used_log_bytes(void)
 bool log_save_to_flash(void)
 {
   log_stop();  /* 写しているあいだに中身が変わらないように、記録を止める */
-  bool ok = true;
-  if (s_count > 0) {
+  /* 新しく取ったものだけを書く。前と同じもの(電源を入れたときに Flash から戻したもの)は書き直さない
+   * (書き直すと、ログを取らないモードのたびに、Flash を 39 セクタ消すことになる。2026-11-29) */
+  bool log_ok = true;
+  bool explore_ok = true;
+  if (s_count > 0 && s_run_log_is_new) {
     /* 一周していれば、場所の全部(s_capacity 行)を写す */
     uint32_t length = used_log_bytes();
     log_flash_header_t header = {0};
@@ -692,11 +699,12 @@ bool log_save_to_flash(void)
     header.checksum = byte_sum(s_area, length);
     uint8_t header_bytes[LOG_HEADER_BYTES];
     memcpy(header_bytes, &header, sizeof(header));  /* 見出しを、バイトの並びにする */
-    ok = flash_memory_erase_block(FLASH_BLOCK_LOG)
-         && write_bytes(FLASH_BLOCK_LOG, LOG_HEADER_BYTES, s_area, length)
-         && write_bytes(FLASH_BLOCK_LOG, 0, header_bytes, LOG_HEADER_BYTES);
+    log_ok = flash_memory_erase_block(FLASH_BLOCK_LOG)
+             && write_bytes(FLASH_BLOCK_LOG, LOG_HEADER_BYTES, s_area, length)
+             && write_bytes(FLASH_BLOCK_LOG, 0, header_bytes, LOG_HEADER_BYTES);
+    s_run_log_is_new = false;
   }
-  if (s_explore_count > 0) {
+  if (s_explore_count > 0 && s_explore_log_is_new) {
     uint32_t length = (uint32_t)s_explore_count * sizeof(explore_row_t);
     explore_flash_header_t header = {0};
     header.mark = EXPLORE_FLASH_MARK;
@@ -704,11 +712,31 @@ bool log_save_to_flash(void)
     header.checksum = byte_sum(s_explore_area, length);
     uint8_t header_bytes[EXPLORE_HEADER_BYTES];
     memcpy(header_bytes, &header, sizeof(header));
-    ok = ok && flash_memory_erase_block(FLASH_BLOCK_EXPLORE)
-         && write_bytes(FLASH_BLOCK_EXPLORE, EXPLORE_HEADER_BYTES, s_explore_area, length)
-         && write_bytes(FLASH_BLOCK_EXPLORE, 0, header_bytes, EXPLORE_HEADER_BYTES);
+    /* 走行ログを書けなかったときも、探索の判断のログは書く(前は書かずに、古いものが Flash に残っていた) */
+    explore_ok = flash_memory_erase_block(FLASH_BLOCK_EXPLORE)
+                 && write_bytes(FLASH_BLOCK_EXPLORE, EXPLORE_HEADER_BYTES, s_explore_area, length)
+                 && write_bytes(FLASH_BLOCK_EXPLORE, 0, header_bytes, EXPLORE_HEADER_BYTES);
+    s_explore_log_is_new = false;
   }
-  return ok;
+  return log_ok && explore_ok;
+}
+
+/* log_start() してから、まだ Flash に残していない走行ログがあれば true(走り終わったあとに sys/mode.c が見る) */
+bool log_is_run_log_new(void)
+{
+  if (s_count > 0 && s_run_log_is_new) {
+    return true;
+  }
+  return false;
+}
+
+/* 同じく、探索の判断のログ */
+bool log_is_explore_log_new(void)
+{
+  if (s_explore_count > 0 && s_explore_log_is_new) {
+    return true;
+  }
+  return false;
 }
 
 /* Flash に残したログを RAM に戻す(電源を入れたときに 1 回呼ぶ)。何か戻せたら true。確かめの数が合わないものは戻さない */

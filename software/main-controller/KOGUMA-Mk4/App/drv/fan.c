@@ -41,6 +41,10 @@
 /* かけたい電圧 [V]。メインの処理で書き、割り込み(fan_update())で読むので volatile */
 static volatile float s_target_v = 0.0f;
 static volatile bool s_allow_high = false;
+/* フェイルセーフで止めたら true(sys/failsafe.c)。立っているあいだは、fan_set_voltage() を呼んでも回さない。
+ * 4kHz の fan_update() でも見るので、メインの処理が電圧を書いている途中にフェイルセーフで止められても、
+ * 次の 4kHz の処理(0.25ms 以内)で止まる */
+static volatile bool s_locked = false;
 static volatile uint32_t s_current_sum = 0;   /* ファンの電流の足し合わせ [カウント] */
 static volatile int s_current_count = 0;
 static volatile float s_current_mA = 0.0f;    /* 平均したファンの電流 [mA] */
@@ -89,7 +93,18 @@ void fan_allow_high_voltage(bool on)
 void fan_stop(void)
 {
   s_target_v = 0.0f;
-  __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, 0);
+  if (htim16.Instance != NULL) {  /* 起動の途中(TIM16 をまだ用意していない)で困ったときに呼ばれても大丈夫なように */
+    __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, 0);
+  }
+}
+
+/* on が true なら止めて、false にするまで回さない(フェイルセーフ。sys/failsafe.c) */
+void fan_lock(bool on)
+{
+  s_locked = on;
+  if (on) {
+    fan_stop();
+  }
 }
 
 /* 今かけたい電圧 [V](0 なら止まっている) */
@@ -102,6 +117,9 @@ float fan_get_voltage(void)
 void fan_update(void)
 {
   float battery_v = current_get_battery_v();
+  if (s_locked) {
+    s_target_v = 0.0f;  /* フェイルセーフで止めている(s_locked のコメント) */
+  }
   if (s_target_v <= 0.0f || battery_v < FAN_BATTERY_MIN_V) {
     __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, 0);
     return;

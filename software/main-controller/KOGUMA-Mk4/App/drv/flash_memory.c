@@ -10,6 +10,16 @@
  * ■ 書いたあとに読むとき
  * 命令のキャッシュ(ICACHE)は Flash の中身を覚えている。書いた・消したあとは、古い中身を読まないように
  * キャッシュを捨てる(HAL_ICACHE_Invalidate。docs/firmware_memory.md の 5 章)。
+ *
+ * ■ 消す・書くあいだはキャッシュを切る(2026-11-29 のコードの見直しで足した)
+ * ST の H5 の Flash の例は、Flash を書き換える前に ICACHE を切り(HAL_ICACHE_Disable)、終わってから入れ直している。
+ * キャッシュが入ったまま、キャッシュされる場所(Flash)に書くと、ICACHE が「使い方の誤り」(ERRF)にするため。
+ * 切っているあいだは、割り込みのプログラムを Flash から直接読むので少し遅くなるが、保存は走っていないときだけなので困らない。
+ *
+ * ■ 読めない所(ECC の 2 ビットの誤り)
+ * 書いている・消しているあいだに電源が切れると、16 バイトの組が中途半端になり、読むと ECC の誤り(直せない 2 ビット)
+ * になることがある。H5 はそのとき NMI の割り込みを起こす。flash_memory_take_ecc_error() で、それがバンク 2 の
+ * 保存場所の誤りなら印を消して戻る(読んだ値はでたらめになるが、確かめの和で捨てられる)。
  */
 #include "drv/flash_memory.h"
 
@@ -45,6 +55,38 @@ static void clear_error_flags(void)
   __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_ERRORS);
 }
 
+/* 消す・書く前に呼ぶ: キャッシュを切り、Flash を書き換えられるようにし、前のエラーの印を消す(先頭のコメント) */
+static void begin_change(void)
+{
+  HAL_ICACHE_Disable();
+  HAL_FLASH_Unlock();
+  clear_error_flags();
+}
+
+/* 消した・書いたあとに呼ぶ: Flash を書き換えられなくし、キャッシュを入れ直して、古い中身を捨てる */
+static void end_change(void)
+{
+  HAL_FLASH_Lock();
+  HAL_ICACHE_Enable();
+  HAL_ICACHE_Invalidate();
+}
+
+/* NMI の割り込み(Core/Src/stm32h5xx_it.c)から呼ぶ。Flash の ECC の直せない誤り(2 ビット)が起きていて、
+ * それがバンク 2(保存場所)なら、印を消して true を返す(先頭のコメントの「読めない所」)。
+ * バンク 1(プログラム)の誤りや、ほかのわけの NMI なら false(そのときは止めるしかない) */
+bool flash_memory_take_ecc_error(void)
+{
+  if (!__HAL_FLASH_GET_FLAG(FLASH_FLAG_ECCD)) {
+    return false;  /* ECC の誤りではない */
+  }
+  /* ECCDETR の BK_ECC(誤りが起きたバンク)が 1 ならバンク 2。READ_BIT はその印だけを取り出す */
+  if (READ_BIT(FLASH->ECCDETR, FLASH_ECCR_BK_ECC) == 0U) {
+    return false;  /* バンク 1 = プログラムの所。読み続けると、また同じ誤りになる */
+  }
+  __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ECCD);
+  return true;
+}
+
 /* 保存場所 area(32KB、セクタ 4 つ)を消す。どの語も 0xFFFFFFFF になる。うまくいったら true。
  * 約 8ms かかる。バンク 2 なので CPU は止まらないが、走っているときは呼ばない(ToraNeko と同じ決まり) */
 bool flash_memory_erase(flash_area_t area)
@@ -56,11 +98,9 @@ bool flash_memory_erase(flash_area_t area)
   erase.NbSectors = AREA_SECTOR_COUNT;
   uint32_t error_sector = 0;                  /* 失敗したときに、そのセクタの番号が入る(使わない) */
 
-  HAL_FLASH_Unlock();
-  clear_error_flags();
+  begin_change();
   HAL_StatusTypeDef status = HAL_FLASHEx_Erase(&erase, &error_sector);
-  HAL_FLASH_Lock();
-  HAL_ICACHE_Invalidate();
+  end_change();
 
   return status == HAL_OK;
 }
@@ -76,12 +116,10 @@ bool flash_memory_write_word(flash_area_t area, int index, uint32_t value)
   /* 16 バイト = 4 語。先頭に書きたい語、残りは消したままの値 */
   uint32_t slot[4] = {value, FLASH_ERASED_WORD, FLASH_ERASED_WORD, FLASH_ERASED_WORD};
 
-  HAL_FLASH_Unlock();
-  clear_error_flags();
+  begin_change();
   /* HAL_FLASH_Program の 3 つ目は「書く中身がある RAM の番地」を数として渡す決まりなので、配列の番地を uint32_t にして渡す */
   HAL_StatusTypeDef status = HAL_FLASH_Program(FLASH_TYPEPROGRAM_QUADWORD, address, (uint32_t)slot);
-  HAL_FLASH_Lock();
-  HAL_ICACHE_Invalidate();
+  end_change();
 
   return status == HAL_OK;
 }
@@ -137,11 +175,9 @@ bool flash_memory_erase_block(flash_block_t block)
   erase.NbSectors = block_sector_count(block);
   uint32_t error_sector = 0;
 
-  HAL_FLASH_Unlock();
-  clear_error_flags();
+  begin_change();
   HAL_StatusTypeDef status = HAL_FLASHEx_Erase(&erase, &error_sector);
-  HAL_FLASH_Lock();
-  HAL_ICACHE_Invalidate();
+  end_change();
   return status == HAL_OK;
 }
 
@@ -154,11 +190,10 @@ bool flash_memory_write_block16(flash_block_t block, uint32_t offset, const uint
   /* HAL は書く中身を 4 バイトの数の並びとして読むので、4 バイトにそろった配列に写してから渡す */
   uint32_t slot[4];
   memcpy(slot, data, 16);
-  HAL_FLASH_Unlock();
-  clear_error_flags();
+  begin_change();
   /* 3 つ目は「書く中身がある RAM の番地」を数として渡す決まり(flash_memory_write_word と同じ) */
   HAL_StatusTypeDef status = HAL_FLASH_Program(FLASH_TYPEPROGRAM_QUADWORD, block_address(block) + offset, (uint32_t)slot);
-  HAL_FLASH_Lock();
+  end_change();
   return status == HAL_OK;
 }
 

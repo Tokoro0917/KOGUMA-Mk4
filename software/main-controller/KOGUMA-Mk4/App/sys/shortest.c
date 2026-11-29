@@ -415,8 +415,9 @@ static void extend_into_goal(int goal_x, int goal_y)
   if (!is_in_goal(next_x, next_y, goal_x, goal_y)) {
     return;  /* 次の区画はゴールの外 */
   }
-  if (maze_map_get_wall(s_path.end_x, s_path.end_y, s_path.end_dir) == WALL_EXIST) {
-    return;  /* あいだに壁がある（ゴールの中には壁がないはずなので、ふつうは起きない） */
+  if (maze_map_get_wall(s_path.end_x, s_path.end_y, s_path.end_dir) != WALL_NONE) {
+    return;  /* あいだに壁がある・まだわからない（ゴールの中には壁がないはずなので、ふつうは起きない。
+              * わからない壁は、経路を作るときと同じく、壁があるとみなす） */
   }
   int last = s_path.count - 1;
   if (s_path.steps[last].motion == MOTION_STRAIGHT) {

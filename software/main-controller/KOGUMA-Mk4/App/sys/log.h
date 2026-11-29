@@ -112,6 +112,8 @@ void log_print_explore(void);
 
 /* Flash に残す・Flash から戻す(走り終わったら残し、電源を入れたら戻す。docs/log.md の 1 章) */
 bool log_save_to_flash(void);
+bool log_is_run_log_new(void);
+bool log_is_explore_log_new(void);
 bool log_load_from_flash(void);
 
 #endif /* SYS_LOG_H */

@@ -14,6 +14,7 @@
 void motor_init(void);
 void motor_set_duty(float left_duty, float right_duty);
 void motor_stop(void);
+void motor_emergency_off(void);
 void motor_enable(bool on);
 bool motor_is_fault(void);
 

@@ -133,6 +133,8 @@ void encoder_cal_run(void)
   printf("ENCODER_CAL result L %s R %s\r\n", status_name(left_status), status_name(right_status));
   if (left_status == 3 && right_status == 3) {
     ui_wait_ms(AFTER_SUCCESS_WAIT_MS);
+    /* 待ち終わってから、また読む(止めたままだと、電源を入れ直さずに走らせたとき、速さが 0 のままになる。2026-11-29) */
+    encoder_set_paused(false);
     printf("ENCODER_CAL done. Turn the power off and on\r\n");
     ui_signal_ok();
   } else {

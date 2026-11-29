@@ -47,7 +47,7 @@
  *   モード6 No.3     吸引 ON（吸引ファンを回し、スイッチを押すまで吸い続ける）
  *   モード6 No.4     吸引の力（吸引の強さを段ごとに上げて回す。はかりで測る）
  *   モード6 No.5     エンコーダの校正(MK4: MT6835 の自動の校正。タイヤを浮かせて、左右のモーターを回す。sys/encoder_cal.c)
- *   モード6 No.6     長い直進（16 区画 1360mm を、横の壁に沿う補正を入れて走って止まる。タイヤの直径を合わせる。2026-11-21）
+ *   モード6 No.6     長い直進（16 区画 2734mm を、横の壁に沿う補正を入れて走って止まる。タイヤの直径を合わせる。2026-11-21）
  *   モード7 No.1     ログ出力（迷路と走行ログを PC へ出す）
  *   モード7 No.2     倍率合わせ（区画の境目で測って、感度の倍率を Flash に保存する。置いた位置がずれないように、
  *                    スタート待ちをせず、決定してから 2 秒後に測る）
@@ -261,7 +261,13 @@ static void run_explore(int number)
     ui_wait_failsafe_reset();
     failsafe_clear();
   } else if (result == EXPLORE_RESULT_NO_ROUTE) {
-    ui_signal_error();  /* 道がなくなった（行き・帰りのどちらか）か、動きすぎた。迷路は保存しない */
+    /* 道がなくなった（行き・帰りのどちらか）か、動きすぎた。迷路は保存しない。
+     * 壁の読み違いで道がなくなったときは、RAM の迷路にその壁が残り、次の探索・最短走行も同じように失敗するので、
+     * 最後に保存した迷路に戻す（保存した迷路がなければ、何もない迷路にする。2026-11-29） */
+    if (!flash_load_maze()) {
+      maze_map_init();
+    }
+    ui_signal_error();
   }
 }
 
@@ -401,8 +407,8 @@ static void run_selected(void)
  * 書いているあいだ(1〜2 秒)は外側の 4 個の LED を点けておく(ToraNeko の迷路の保存と同じ合図) */
 static void save_logs(void)
 {
-  if (!log_has_data() && log_get_explore_count() == 0) {
-    return;
+  if (!log_is_run_log_new() && !log_is_explore_log_new()) {
+    return;  /* この走行では、新しいログを取っていない(前のログは Flash に残っている) */
   }
   led_set(1, true);
   led_set(2, true);
@@ -413,8 +419,9 @@ static void save_logs(void)
 }
 
 /* 走り終わったときに、PC と BLE でつながっていれば、結果を送る(docs/ble.md の 3 章)。
- * 探索は #EVENT explore_done と迷路と探索の判断とログ、ほかは #EVENT run_done とログ */
-static void send_after_run(void)
+ * 探索は #EVENT explore_done と迷路と探索の判断とログ、ほかは #EVENT run_done とログ。
+ * ログは、この走行で取ったとき(new_log)だけ送る(前の走行のログを、今の走行のものとして送らないため) */
+static void send_after_run(bool new_log)
 {
   if (!cmd_is_link_up() || params_get(PARAM_LINK_AUTO_SEND) < 0.5f) {
     return;
@@ -426,7 +433,7 @@ static void send_after_run(void)
   } else {
     printf("#EVENT run_done\r\n");
   }
-  if (log_has_data()) {
+  if (new_log && log_has_data()) {
     log_print();
   }
 }
@@ -454,12 +461,20 @@ void mode_run_once(void)
     cmd_set_running(true);
     run_selected();
     cmd_set_running(false);
+    if (failsafe_is_stopped()) {
+      /* 探索・最短走行のほかのモード（テスト・調整）がフェイルセーフで止まったまま戻ってきたとき。
+       * 解除しないと、次に走らせたモードがすぐ止まってしまう（探索・最短走行は自分で解除している） */
+      ui_wait_failsafe_reset();
+      failsafe_clear();
+    }
+    bool new_log = log_is_run_log_new();  /* save_logs() で「残した」になるので、先に見ておく */
     save_logs();
-    send_after_run();
+    send_after_run(new_log);
   }
   if (s_from_command) {
     params_restore();  /* run の 名前=値 は、その 1 回だけ(sys/cmd.c) */
     s_from_command = false;
+    cmd_end_run_request();  /* また run を受けられる */
   }
 
   ui_show_loading();

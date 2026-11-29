@@ -33,6 +33,14 @@
  * current_ctrl_set_*() は 4kHz の処理(ctrl/control.c)やメインの処理から呼ぶ。20kHz の処理はこれより優先度が高く、
  * 途中で割り込むことがある。左右の目標を書いているあいだに割り込まれても、片方が 50µs 古いだけなので困らない。
  * 動かし方(s_mode)は、値を全部書いてから最後に変える。
+ *
+ * ■ 止めたままにする印(2026-11-29 のコードの見直しで直した)
+ *   - s_tripped: 電流の守り(6A)で止めた。current_ctrl_stop() では消えない
+ *   - s_locked: フェイルセーフで止めた(sys/failsafe.c が current_ctrl_lock() を呼ぶ)
+ * どちらかが立っているあいだは、current_ctrl_set_*() を呼んでもモーターは回らない。20kHz の処理も、毎回 OFF にする。
+ * 消すのは current_ctrl_unlock() だけ(フェイルセーフを解除したとき。sys/failsafe.c の failsafe_clear())。
+ * 前は current_ctrl_stop() で守りの印が消えたので、メインの処理から電圧をかけ続けるテスト(モード4・6)が、
+ * 守りやフェイルセーフで止めた直後にまた回してしまっていた。
  */
 #include "ctrl/current_ctrl.h"
 
@@ -76,7 +84,8 @@ static volatile wheel_state_t s_left;
 static volatile wheel_state_t s_right;
 static volatile current_ctrl_mode_t s_mode = CURRENT_CTRL_OFF;
 static volatile float s_limit_mA = CURRENT_LIMIT_MA;
-static volatile bool s_tripped = false;   /* 守りで止めたら true(current_ctrl_stop() で戻る) */
+static volatile bool s_tripped = false;   /* 守り(6A)で止めたら true(current_ctrl_unlock() で戻る) */
+static volatile bool s_locked = false;    /* フェイルセーフで止めたら true(current_ctrl_unlock() で戻る) */
 static volatile float s_battery_mA = 0.0f;     /* 電池から出る電流の見積もり [mA] */
 static volatile float s_battery_scale = 1.0f;  /* 電池の見張りで、電流の上限にかける割合(1 なら下げていない) */
 static volatile float s_battery_v = 12.0f;     /* この回の電池の電圧(回生の見張り用) */
@@ -204,7 +213,9 @@ void current_ctrl_update(void)
   bool right_trip = check_trip(&s_right, right_mA);
   if (left_trip || right_trip) {
     s_tripped = true;
-    s_mode = CURRENT_CTRL_OFF;
+  }
+  if (s_tripped || s_locked) {
+    s_mode = CURRENT_CTRL_OFF;  /* 止めたままにする(先頭のコメントの「止めたままにする印」) */
   }
 
   update_heat(&s_left, left_mA);
@@ -229,15 +240,27 @@ static void reset_integral(void)
   s_right.integral_v = 0.0f;
 }
 
-/* 左右の電流の目標 [mA] を決めて、電流で回す(+ が機体の前に進む向き) */
+/* 守り・フェイルセーフで止めたままにしているとき true(先頭のコメントの「止めたままにする印」) */
+static bool is_held_off(void)
+{
+  if (s_tripped || s_locked) {
+    return true;
+  }
+  return false;
+}
+
+/* 左右の電流の目標 [mA] を決めて、電流で回す(+ が機体の前に進む向き)。
+ * 止めたままにしているときは、目標だけ覚えて回さない */
 void current_ctrl_set_target_mA(float left_mA, float right_mA)
 {
   s_left.target_mA = left_mA;
   s_right.target_mA = right_mA;
-  if (s_mode != CURRENT_CTRL_CURRENT && !s_tripped) {
+  if (s_mode != CURRENT_CTRL_CURRENT && !is_held_off()) {
     reset_integral();
-    motor_enable(true);
+    /* 先に s_mode を変えてから MP6551 を起こす。逆の順だと、そのあいだに 20kHz の処理が入ったとき
+     * 「OFF なのでスリープにする」をしてしまい、s_mode は CURRENT なのに MP6551 は寝たままになる */
     s_mode = CURRENT_CTRL_CURRENT;
+    motor_enable(true);
   }
 }
 
@@ -246,13 +269,13 @@ void current_ctrl_set_voltage(float left_v, float right_v)
 {
   s_left.voltage_v = left_v;
   s_right.voltage_v = right_v;
-  if (s_mode != CURRENT_CTRL_VOLTAGE && !s_tripped) {
+  if (s_mode != CURRENT_CTRL_VOLTAGE && !is_held_off()) {
+    s_mode = CURRENT_CTRL_VOLTAGE;  /* 先に s_mode を変える(current_ctrl_set_target_mA と同じわけ) */
     motor_enable(true);
-    s_mode = CURRENT_CTRL_VOLTAGE;
   }
 }
 
-/* 止める(duty 0、MP6551 はスリープ)。守りで止めた印も消す */
+/* 止める(duty 0、MP6551 はスリープ)。守りで止めた印は消さない(消すのは current_ctrl_unlock()) */
 void current_ctrl_stop(void)
 {
   s_mode = CURRENT_CTRL_OFF;
@@ -261,8 +284,21 @@ void current_ctrl_stop(void)
   s_left.voltage_v = 0.0f;
   s_right.voltage_v = 0.0f;
   reset_integral();
-  s_tripped = false;
   output_off();
+}
+
+/* 止めて、current_ctrl_unlock() までは回さないようにする(フェイルセーフで止めたとき。sys/failsafe.c) */
+void current_ctrl_lock(void)
+{
+  s_locked = true;
+  current_ctrl_stop();
+}
+
+/* 止めたままにする印(守り・フェイルセーフ)を消す。また回せるようになる(フェイルセーフを解除したとき) */
+void current_ctrl_unlock(void)
+{
+  s_tripped = false;
+  s_locked = false;
 }
 
 /* 電流の目標の上限 [mA] を決める(CURRENT_LIMIT_MAX_MA より大きくはしない) */

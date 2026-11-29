@@ -112,7 +112,10 @@
 /* 割り込みの中で書き換える（volatile の理由は sys/scheduler.c の先頭のコメント） */
 static volatile bool s_running = false;
 static volatile float s_position_error_mm = 0.0f;  /* 位置のずれ（速さのずれの足し合わせ） */
-static volatile float s_target_heading_deg = 0.0f; /* 目標の向き [deg]（ジャイロの角度と同じ数え方。先頭のコメントの「目標の向き」） */
+/* 目標の向き [deg]（ジャイロの角度と同じ数え方。先頭のコメントの「目標の向き」）。
+ * その場 180° を何十回もすると数千度になり、float では 1 周期分の小さな足し算が丸めで消えるので double にする
+ * (drv/imu.c の s_angle_sum_deg と同じわけ。読み書きするのは 4kHz の処理と、走っていないときの control_start() だけ) */
+static volatile double s_target_heading_deg = 0.0;
 static volatile float s_angle_error_deg = 0.0f;    /* 角度のずれ [deg]（目標の向き − ジャイロの角度） */
 static volatile float s_start_angle_deg = 0.0f;    /* 始めたときの向き */
 static volatile float s_left_current_mA = 0.0f;    /* 最後に決めた電流の目標(ログ用) */
@@ -147,7 +150,9 @@ static volatile control_failsafe_reason_t s_failsafe_reason = CONTROL_FAILSAFE_N
 /* FAILSAFE_HOLD_MS を、制御周期の数にしたもの */
 #define FAILSAFE_HOLD_TICKS (FAILSAFE_HOLD_MS * CTRL_FREQ_HZ / 1000)
 
-#define WALL_FILTER_RATIO 0.05f  /* ずれのゆれを減らす割合（1 周期で新しい値に 5% 近づける。約 10ms で落ち着く） */
+/* ずれのゆれを減らす割合（1 周期で新しい値に 2.5% 近づける。約 10ms で落ち着く）。
+ * ToraNeko は 2kHz で 0.05 だった。MK4 は 4kHz なので半分にして、落ち着くまでの時間を同じにする(2026-11-29) */
+#define WALL_FILTER_RATIO 0.025f
 
 /* control_start()・control_restart() の、共通のところ。今の向きを、まっすぐの向きにする */
 static void start_common(void)
@@ -551,7 +556,7 @@ static float turn_current_mA(void)
   /* 目標の向きを、この周期の目標の角速度（補正も入れたもの）の分だけ進める（先頭のコメントの「目標の向き」） */
   float omega_with_correction_deg_s = target_omega + correction_deg_s;
   s_target_heading_deg = s_target_heading_deg + omega_with_correction_deg_s * CTRL_PERIOD_S;
-  s_angle_error_deg = s_target_heading_deg - imu_get_angle_deg();
+  s_angle_error_deg = s_target_heading_deg - imu_get_angle_deg();  /* ずれは小さいので float に入れてよい */
   float omega_error_deg_s = omega_with_correction_deg_s - imu_get_gyro_z_dps();
 
   /* 目標の角速度・角加速度で回るときの、タイヤ 1 つの速さ [mm/s]・加速度 [mm/s²] */

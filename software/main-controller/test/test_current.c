@@ -117,6 +117,7 @@ static void run_ticks(int count, float wheel_mm_s)
 static void reset(void)
 {
   current_ctrl_stop();
+  current_ctrl_unlock();
   s_current_left_mA = 0.0f;
   s_current_right_mA = 0.0f;
   s_battery_v = 12.0f;
@@ -182,7 +183,29 @@ static void test_trip(void)
   check(s_duty_left == 0.0f, "止めたあとは、目標を入れても回さない(current_ctrl_stop() まで)");
   s_forced_current_mA = 0.0f;
   current_ctrl_stop();
-  check(!current_ctrl_is_tripped(), "current_ctrl_stop() で守りの印が消える");
+  check(current_ctrl_is_tripped(), "current_ctrl_stop() では守りの印は消えない(2026-11-29)");
+  current_ctrl_set_voltage(3.0f, 3.0f);
+  run_ticks(5, 0.0f);
+  check(s_duty_left == 0.0f && !s_enabled, "守りの印があるあいだは、電圧で回すこともしない");
+  current_ctrl_unlock();
+  check(!current_ctrl_is_tripped(), "current_ctrl_unlock() で守りの印が消える");
+  current_ctrl_stop();
+
+  /* フェイルセーフで止めた(current_ctrl_lock)あとは、unlock まで回さない */
+  current_ctrl_set_target_mA(500.0f, 500.0f);
+  run_ticks(5, 0.0f);
+  check(s_enabled, "ふつうは目標を入れると回す");
+  current_ctrl_lock();
+  check(!s_enabled && current_ctrl_get_mode() == CURRENT_CTRL_OFF, "current_ctrl_lock() で止まる");
+  current_ctrl_set_target_mA(500.0f, 500.0f);
+  current_ctrl_set_voltage(3.0f, 3.0f);
+  run_ticks(5, 0.0f);
+  check(s_duty_left == 0.0f && !s_enabled, "lock のあいだは、目標・電圧を入れても回さない");
+  current_ctrl_unlock();
+  current_ctrl_set_target_mA(500.0f, 500.0f);
+  run_ticks(5, 0.0f);
+  check(s_enabled && current_ctrl_get_mode() == CURRENT_CTRL_CURRENT, "unlock のあとは、また回せる");
+  current_ctrl_stop();
 }
 
 static void test_voltage_mode(void)
