@@ -140,6 +140,7 @@ static volatile bool s_heading_hold_enabled = false;   /* 向きを戻すのを�
 static volatile bool s_hold_without_walls = false;     /* 補正を切っている直進でも、向きを戻すか（ターンの調整で入れる） */
 static volatile bool s_heading_auto_reset = false;     /* 両側の壁が続いたら、基準の向きをリセットするか（探索と最短走行で入れる） */
 static volatile float s_both_walls_mm = 0.0f;          /* 両側の壁で、まっすぐ・まん中を走れている状態が続いた距離 [mm] */
+static volatile int s_heading_auto_reset_count = 0;    /* 両側の壁で、基準の向きをリセットした回数（control_start() で 0 に戻す。sim で使う） */
 static volatile bool s_heading_hold_active = false;    /* 今、向きを戻しているか（ログ用） */
 static volatile float s_heading_error_deg = 0.0f;      /* 迷路の向きからのずれ [deg]（+ なら左を向いている。ログ用） */
 static volatile float s_heading_hold_omega_deg_s = 0.0f;  /* 向きを戻すために足した角速度（ログ用） */
@@ -180,6 +181,7 @@ void control_start(void)
   s_heading_hold_enabled = false;
   s_hold_without_walls = false;
   s_heading_auto_reset = false;
+  s_heading_auto_reset_count = 0;
   s_running = true;   /* 最後に、動いているにする */
 }
 
@@ -480,6 +482,7 @@ static void update_heading_auto_reset(void)
   if (s_both_walls_mm >= HEADING_RESET_DISTANCE_MM) {
     control_reset_heading_reference();
     s_both_walls_mm = 0.0f;
+    s_heading_auto_reset_count = s_heading_auto_reset_count + 1;
   }
 }
 
@@ -792,6 +795,12 @@ float control_get_position_error_mm(void)
 float control_get_heading_hold_omega_deg_s(void)
 {
   return s_heading_hold_omega_deg_s;
+}
+
+/* 両側の壁で、基準の向きをリセットした回数（control_start() からの数。test/sim_maze.c が走行ごとに出す） */
+int control_get_heading_auto_reset_count(void)
+{
+  return s_heading_auto_reset_count;
 }
 
 /* 角度のずれ [deg]（目標の向き − ジャイロの角度。+ なら目標より右を向いている＝左回りが足りない） */
