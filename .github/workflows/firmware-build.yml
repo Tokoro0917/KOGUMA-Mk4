@@ -3,11 +3,13 @@ name: firmware-build
 # KOGUMA MK4 の STM32 のプログラム(software/main-controller/KOGUMA-Mk4)とブートローダ(software/bootloader)が
 # ARM 向けにビルドできることと、App/ の PC 上のテスト(software/main-controller/test の make)が通ることを確かめる。
 # ToraNeko.Mk3 の .github/workflows/firmware-build.yml と同じ形(2026-11-28)。
+# 2026-11-29: ビューアの試験(software/viewer/test)を足した。本物のファームウェアの出力を、ビューアが読めるかを確かめる。
+#   道具(software/main-controller/tools。wall_table.py・mouse.py は make の test_wall_table.py で試す)とビューアを変えたときも走らせる
 on:
   push:
-    paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/bootloader/**', '.github/workflows/firmware-build.yml']
+    paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/main-controller/tools/**', 'software/bootloader/**', 'software/viewer/**', '.github/workflows/firmware-build.yml']
   pull_request:
-    paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/bootloader/**', '.github/workflows/firmware-build.yml']
+    paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/main-controller/tools/**', 'software/bootloader/**', 'software/viewer/**', '.github/workflows/firmware-build.yml']
 
 jobs:
   build:
@@ -76,3 +78,26 @@ jobs:
 
       - name: PC 上のテスト(test_mode・test_current・test_cmd・test_trajectory・test_wall_dist・test_turn・test_control・test_wall_ctrl・test_output・test_flash・test_maze)
         run: make
+
+  viewer-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Playwright と Chromium のインストール(ビューアを、画面のないブラウザで動かす)
+        working-directory: software/viewer/test
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: 本物のファームウェアの出力を作る(モード7 No.1 と同じ。test_output --samples)
+        working-directory: software/main-controller/test
+        run: make test_output && ./test_output --samples /tmp/sample_firmware.txt
+
+      - name: ビューアの試験(見本・本物の出力を読めるか、にせの機体に書き込めるか。software/viewer/README.md の「試験」)
+        working-directory: software/viewer/test
+        run: OUT_DIR=/tmp python3 make_sample.py && OUT_DIR=/tmp node test.js

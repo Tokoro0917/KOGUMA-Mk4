@@ -109,8 +109,11 @@ const VIEWER = 'file://' + path.resolve(__dirname, '..', 'viewer.html');
   await p.waitForTimeout(300);
   await p.click('#bFwWrite');
   await p.waitForFunction(() => !fw.busy && fw.log.length > 2, null, { timeout: 60000 });
-  console.log((await p.evaluate(() => fw.log)).join('\n'));
+  const fwLog = await p.evaluate(() => fw.log);
+  console.log(fwLog.join('\n'));
   await p.screenshot({ path: OUT + '/v_fw.png' });
+  if (!fwLog.some((l) => l.includes('書けました'))) { console.log('失敗: 書き込みが終わらない'); process.exitCode = 1; }
   console.log('エラー:', errs);
+  if (errs.length) process.exitCode = 1;	// ページのエラー(JavaScript の例外など)があれば失敗(CI で気づくため)
   await b.close();
 })();
