@@ -404,8 +404,12 @@ static float forward_current_mA(void)
   float speed_error_mm_s = target_speed - measured_speed_mm_s();
   s_position_error_mm = s_position_error_mm + speed_error_mm_s * CTRL_PERIOD_S;
 
-  float feedforward_mA = target_accel_mm_s2() * FF_ACCEL_MA_PER_MM_S2
-                       + friction_current(target_speed, forward_friction_mA());
+  float feedforward_mA = target_accel_mm_s2() * FF_ACCEL_MA_PER_MM_S2;
+  /* 摩擦の分は、走っているときだけ足す。前壁合わせのあいだは、目標の速さがセンサのずれから決まり、0 のまわりで + と − を
+   * 行き来するので、摩擦の分を足すと電流が ±30mA(吸引しているときは ±90mA)ばたつく(2026-11-29) */
+  if (!s_front_align) {
+    feedforward_mA = feedforward_mA + friction_current(target_speed, forward_friction_mA());
+  }
 
   float feedback_mA = speed_error_mm_s * SPEED_KP + s_position_error_mm * SPEED_KI;
   return feedforward_mA + feedback_mA;
@@ -565,7 +569,7 @@ static float turn_current_mA(void)
   float feedforward_mA = wheel_accel_mm_s2 * FF_TURN_ACCEL_MA_PER_MM_S2;
   /* 摩擦の分は、その場旋回のときだけ足す(左右のタイヤが逆に回り、床をこするので摩擦が大きい)。
    * スラロームでは左右とも前に回っていて、摩擦の分は前に進む分(forward_current_mA)に入っている */
-  if (trajectory_get_kind() == TRAJECTORY_PIVOT) {
+  if (trajectory_get_kind() == TRAJECTORY_PIVOT && !s_front_align) {  /* 前壁合わせのあいだは足さない(forward_current_mA と同じわけ) */
     feedforward_mA = feedforward_mA + friction_current(wheel_speed_mm_s, FF_TURN_FRICTION_MA);
   }
   /* 吸引しながらスラロームで曲がるときは、タイヤが横にこすれる分を足す(config/ctrl_gains.h の FF_SUCTION_SLALOM_MA_PER_DEG_S) */
