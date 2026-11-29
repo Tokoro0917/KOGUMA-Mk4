@@ -10,3 +10,4 @@ test_wall_ctrl
 test_current
 test_cmd
 *.dSYM
+sim_control

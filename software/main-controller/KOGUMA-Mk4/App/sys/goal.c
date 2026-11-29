@@ -52,6 +52,9 @@ bool goal_is_valid(int goal_x, int goal_y)
   if (maze_is_in_area(0, 0, goal_x, goal_y, GOAL_WIDTH, GOAL_HEIGHT)) {
     return false;  /* スタートの区画を含む */
   }
+  if (maze_is_in_area(0, 1, goal_x, goal_y, GOAL_WIDTH, GOAL_HEIGHT)) {
+    return false;  /* スタートの北隣 (0, 1) を含む（最短走行の経路が作れない。maze/dijkstra.c） */
+  }
   return true;
 }
 

@@ -24,6 +24,9 @@
  * BLE の HY0020 は、PC へ送りきれずにたまってくると XOFF(0x13)を送ってくる。来たら送るのを止め、
  * XON(0x11)が来たら続ける。この 2 文字は受信バッファには入れない(テキストには出てこない文字)。
  * 有線のときは来ないので、そのまま流れる。
+ * XON は 1 文字なので、HY0020 が送る前にリセットした・取りこぼした、などで来ないことがある。
+ * そのときにずっと待たないように、uart_wait_free() で XOFF_TIMEOUT_MS 待っても XON が来なければ、送るのを続ける
+ * (文字が抜けるかもしれないが、メインの処理が止まったままになるよりよい。2026-11-29)。
  *
  * ■ リングバッファ
  * 配列を輪のように使う。書き込み位置と読み出し位置があり、どちらも配列の最後まで進んだら 0 に戻る。
@@ -53,6 +56,7 @@
 #define UART_SEND_CHUNK 64      /* HAL に一度に渡す文字数の上限 */
 #define CHAR_XON  0x11          /* 送ってよい */
 #define CHAR_XOFF 0x13          /* 送るのを止めて */
+#define XOFF_TIMEOUT_MS 2000    /* XOFF のまま、これだけ待っても XON が来なければ、送るのを続ける [ms] */
 
 static uint8_t s_buf[UART_BUF_SIZE];
 static uint8_t s_rx_buf[UART_RX_BUF_SIZE];
@@ -188,8 +192,18 @@ static uint32_t get_free_count(void)
  * 割り込みの中から呼んではいけない(送信完了の割り込みが来ないと、空きが増えないため) */
 void uart_wait_free(uint32_t count)
 {
+  uint32_t start_ms = HAL_GetTick();
   while (get_free_count() < count) {
     /* 送り終わって、空きが増えるのを待つ(XOFF のあいだは XON が来るまで待つ) */
+    if (s_paused && HAL_GetTick() - start_ms >= XOFF_TIMEOUT_MS) {
+      /* XON が来ない(先頭のコメントの「XON・XOFF」)。止めたのをやめて、送るのを続ける */
+      uint32_t primask = __get_PRIMASK();
+      __disable_irq();
+      s_paused = false;
+      start_sending();
+      __set_PRIMASK(primask);
+      start_ms = HAL_GetTick();
+    }
   }
 }
 
@@ -225,10 +239,14 @@ uint32_t uart_get_rx_error_count(void)
   return s_rx_error_count;
 }
 
-/* 今の行が "stop" かを 1 文字ずつ調べる(割り込みの中。先頭のコメントの「stop」) */
+/* 今の行が "stop" かを 1 文字ずつ調べる(割り込みの中。先頭のコメントの「stop」)。
+ * 空白は数えない(" stop" や "stop " も stop にする。sys/cmd.c は空白で区切るので、どちらも stop として返事をする) */
 static void check_stop_line(uint8_t ch)
 {
   const char stop_text[4] = {'s', 't', 'o', 'p'};
+  if (ch == ' ' || ch == '\t') {
+    return;
+  }
   if (ch == '\n' || ch == '\r') {
     if (s_line_is_stop && s_line_length == 4) {
       s_stop_request = true;

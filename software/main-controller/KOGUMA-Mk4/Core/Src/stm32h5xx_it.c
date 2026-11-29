@@ -18,6 +18,7 @@
 #include "stm32h5xx_it.h"
 
 /* USER CODE BEGIN Includes */
+#include "drv/flash_memory.h"
 #include "sys/scheduler.h"
 /* USER CODE END Includes */
 
@@ -31,20 +32,27 @@ extern UART_HandleTypeDef huart1;
 /*           Cortex Processor Interruption and Exception Handlers          */
 /******************************************************************************/
 
+/* NMI。H5 では、Flash の ECC の直せない誤りでも来る(電源が切れて、保存の途中の所を読んだときなど)。
+ * それがバンク 2(保存場所)なら、印を消して戻る。読んだ値はでたらめだが、確かめの和で捨てられる
+ * (drv/flash_memory.c の先頭のコメントの「読めない所」)。ここで止まると、起動するたびに止まってしまう */
 void NMI_Handler(void)
 {
   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
-
+  if (flash_memory_take_ecc_error()) {
+    return;
+  }
+  scheduler_emergency_stop();  /* モーター・ファンの出力を切ってから止まる */
   /* USER CODE END NonMaskableInt_IRQn 0 */
   while (1) {
   }
 }
 
-/* 困ったとき(ない番地を読んだ、0 で割ったなど)。止まる。デバッガで見ると、どこで起きたか分かる */
+/* 困ったとき(ない番地を読んだ、0 で割ったなど)。モーター・ファンの出力を切ってから止まる。
+ * デバッガで見ると、どこで起きたか分かる。デバッガがなければ、IWDG で約 50ms のあとリセットされる */
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
-
+  scheduler_emergency_stop();
   /* USER CODE END HardFault_IRQn 0 */
   while (1) {
   }
@@ -52,18 +60,27 @@ void HardFault_Handler(void)
 
 void MemManage_Handler(void)
 {
+  /* USER CODE BEGIN MemoryManagement_IRQn 0 */
+  scheduler_emergency_stop();
+  /* USER CODE END MemoryManagement_IRQn 0 */
   while (1) {
   }
 }
 
 void BusFault_Handler(void)
 {
+  /* USER CODE BEGIN BusFault_IRQn 0 */
+  scheduler_emergency_stop();
+  /* USER CODE END BusFault_IRQn 0 */
   while (1) {
   }
 }
 
 void UsageFault_Handler(void)
 {
+  /* USER CODE BEGIN UsageFault_IRQn 0 */
+  scheduler_emergency_stop();
+  /* USER CODE END UsageFault_IRQn 0 */
   while (1) {
   }
 }

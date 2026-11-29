@@ -23,6 +23,8 @@ void current_ctrl_update(void);
 void current_ctrl_set_target_mA(float left_mA, float right_mA);
 void current_ctrl_set_voltage(float left_v, float right_v);
 void current_ctrl_stop(void);
+void current_ctrl_lock(void);
+void current_ctrl_unlock(void);
 void current_ctrl_set_limit_mA(float limit_mA);
 
 current_ctrl_mode_t current_ctrl_get_mode(void);

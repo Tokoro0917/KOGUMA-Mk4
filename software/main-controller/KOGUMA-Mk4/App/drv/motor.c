@@ -37,6 +37,10 @@
  * (drv/fan.c の fan_init() をこのすぐあとに呼ぶ) */
 void motor_init(void)
 {
+  /* デバッガで止めたとき(ブレークポイント)は TIM1・TIM16 も止める。止めないと、最後の duty のまま回り続ける。
+   * TIM1 は止まると、出力も切れる(MOE を 0 にしたのと同じ)。IWDG も止まるので、リセットにも頼れない */
+  __HAL_DBGMCU_FREEZE_TIM1();
+  __HAL_DBGMCU_FREEZE_TIM16();
   motor_enable(false);
   motor_stop();
   HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
@@ -93,6 +97,19 @@ void motor_enable(bool on)
   } else {
     HAL_GPIO_WritePin(MOT_EN_GPIO_Port, MOT_EN_Pin, GPIO_PIN_RESET);
   }
+}
+
+/* 困ったとき(HardFault など)に呼ぶ。TIM1 の出力を全部切り、MP6551 をスリープにする。
+ * その場で無限に待つので、IWDG のリセット(約 50ms)まで最後の duty のまま回り続けないように。
+ * __HAL_TIM_MOE_DISABLE_UNCONDITIONALLY は TIM1 のレジスタ(BDTR)の MOE を 0 にする命令で、HAL の状態は使わない。
+ * TIM1 をまだ用意していない(起動の途中)ときは、TIM1 には触らない */
+void motor_emergency_off(void)
+{
+  if (htim1.Instance != NULL) {
+    motor_stop();
+    __HAL_TIM_MOE_DISABLE_UNCONDITIONALLY(&htim1);
+  }
+  HAL_GPIO_WritePin(MOT_EN_GPIO_Port, MOT_EN_Pin, GPIO_PIN_RESET);
 }
 
 /* MP6551 が異常(過電流・過熱など)を知らせていれば true(nFAULT が L) */

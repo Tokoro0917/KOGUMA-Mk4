@@ -460,6 +460,7 @@ void adjust_straight_along_wall(void)
 void adjust_uturn(void)
 {
   imu_remeasure_offset();  /* ジャイロのゼロ点を測り直す（約 0.5 秒） */
+  control_start();         /* 前に走った動きの向きの目標などを残さない（ほかの調整の動きと同じ。2026-11-29） */
   log_start(UTURN_LOG_INTERVAL_MS);
   control_set_wall_control(true);  /* 探索と同じく、横の壁に沿って走る補正を入れる */
   run_search_go_from_center(RUN_TURN_NONE);   /* 次の区画の入口へ（前に壁がなければ、そのまま発進） */

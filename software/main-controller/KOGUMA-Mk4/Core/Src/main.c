@@ -22,6 +22,7 @@
 
 /* USER CODE BEGIN Includes */
 #include "app.h"
+#include "sys/scheduler.h"
 /* USER CODE END Includes */
 
 void SystemClock_Config(void);
@@ -141,6 +142,7 @@ void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
   __disable_irq();
+  scheduler_emergency_stop();  /* モーター・ファンの出力を切ってから止まる(sys/scheduler.c) */
   while (1) {
   }
   /* USER CODE END Error_Handler_Debug */

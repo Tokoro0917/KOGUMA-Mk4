@@ -106,7 +106,8 @@ void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
 }
 float current_get_battery_v(void) { return 11.82f; }
 bool maze_map_is_visited(int x, int y) { (void)x; (void)y; return false; }
-bool failsafe_is_stopped(void) { return false; }
+static bool s_failsafe_stopped = false;
+bool failsafe_is_stopped(void) { return s_failsafe_stopped; }
 void failsafe_clear(void) { s_failsafe_cleared = true; }
 failsafe_reason_t failsafe_get_reason(void) { return FAILSAFE_REASON_NONE; }
 const char *failsafe_get_reason_name(failsafe_reason_t reason) { (void)reason; return "none"; }
@@ -175,6 +176,18 @@ static void test_status(void)
   check(s_reply[0] == '\0', "改行が来るまでは返事をしない");
   send("tus\n");
   check(reply_has("#STATUS"), "途中で切れて届いても、1 行にまとめて読む");
+  send("a b c d e f g h i j k l m\n");
+  check(reply_has("#ERR too many words"), "言葉が多すぎる行は、後ろを捨てずに断る");
+  char long_line[400];
+  for (int i = 0; i < 350; i++) {
+    long_line[i] = 'x';
+  }
+  long_line[350] = '\n';
+  long_line[351] = '\0';
+  send(long_line);
+  check(reply_has("#ERR line too long"), "長すぎる行は、切って使わずに断る");
+  send("status\n");
+  check(reply_has("#STATUS"), "そのあとの行はふつうに読む");
 }
 
 static void test_set(void)
@@ -186,6 +199,12 @@ static void test_set(void)
   check(params_get(PARAM_CURRENT_LIMIT_MA) == 2500.0f && s_limit_mA == 2500.0f, "値が変わり、電流の制御に渡る");
   send("set current.limit_mA 9000\n");
   check(reply_has("#ERR range current.limit_mA") && params_get(PARAM_CURRENT_LIMIT_MA) == 2500.0f, "範囲の外は断り、値は変えない");
+  send("set current.limit_mA nan\n");
+  check(reply_has("#ERR range current.limit_mA") && params_get(PARAM_CURRENT_LIMIT_MA) == 2500.0f, "nan は断る");
+  send("set current.limit_mA abc\n");
+  check(reply_has("#ERR range current.limit_mA") && params_get(PARAM_CURRENT_LIMIT_MA) == 2500.0f, "数でないものは断る");
+  send("set current.limit_mA 2000x\n");
+  check(reply_has("#ERR range current.limit_mA") && params_get(PARAM_CURRENT_LIMIT_MA) == 2500.0f, "後ろに余計な文字があれば断る");
   send("set nothing 1\n");
   check(reply_has("#ERR unknown name: nothing"), "知らない名前は断る");
   send("set buzzer.mute 1\n");
@@ -221,17 +240,30 @@ static void test_run(void)
   check(cmd_take_run_request(&mode, &number) && mode == 3 && number == 2, "モード3 No.2 を頼む");
   check(!cmd_take_run_request(&mode, &number), "頼みは 1 回で消える");
   check(params_get(PARAM_CURRENT_LIMIT_MA) == 4000.0f, "名前=値 が入る");
+  send("run 3 2 current.limit_mA=4500\n");
+  check(reply_has("#ERR busy") && params_get(PARAM_CURRENT_LIMIT_MA) == 4000.0f,
+        "前の run が終わるまでは、次の run を断る(元の値をなくさないため)");
+  send("set current.limit_mA 2000\n");
+  check(reply_has("#ERR busy") && params_get(PARAM_CURRENT_LIMIT_MA) == 4000.0f, "そのあいだは set も断る");
+  send("save\n");
+  check(reply_has("#ERR busy"), "save も断る(その 1 回だけの値を Flash に書かないため)");
+  send("status\n");
+  check(reply_has("#STATUS"), "status は受ける");
   params_restore();
+  cmd_end_run_request();  /* sys/mode.c がすること */
   check(params_get(PARAM_CURRENT_LIMIT_MA) == 3000.0f, "走り終わったら(params_restore)元の値に戻る");
   send("run turn_test 1 turn.big90.post_mm=2.5\n");
   check(cmd_take_run_request(&mode, &number) && mode == 3 && number == 1 && s_big90_post_mm == 2.5f,
         "run turn_test 1 turn.big90.post_mm=2.5 で、大回り 90° の後距離に 2.5mm 足して走る(ctrl/run.c に渡る)");
   params_restore();
+  cmd_end_run_request();
   check(s_big90_post_mm == 0.0f, "走り終わったら 0 に戻る");
   send("run turn_test 5\n");
   check(cmd_take_run_request(&mode, &number) && mode == 3 && number == 5, "run turn_test 5 はモード3 No.5");
+  cmd_end_run_request();
   send("run explore\n");
   check(cmd_take_run_request(&mode, &number) && mode == 0 && number == 1, "run explore はモード0 No.1");
+  cmd_end_run_request();
   send("run 3 2 nothing=1\n");
   check(reply_has("#ERR bad value: nothing") && !cmd_take_run_request(&mode, &number), "知らない名前=値 なら走らない");
   send("run 9 9\n");
@@ -278,6 +310,15 @@ static void test_link_and_fw(void)
   check(reply_has("#OK stop"), "stop に #OK stop(止めるのは drv/uart.c と sys/scheduler.c)");
   send("clear\n");
   check(reply_has("#OK clear") && s_failsafe_cleared, "clear でフェイルセーフを解く");
+  s_failsafe_cleared = false;
+  cmd_set_running(true);
+  send("clear\n");
+  check(reply_has("#ERR busy") && !s_failsafe_cleared, "走っているあいだは clear を断る");
+  s_failsafe_stopped = true;
+  send("clear\n");
+  check(reply_has("#OK clear") && s_failsafe_cleared, "フェイルセーフで止まって待っているときは、走っている途中でも clear を受ける");
+  s_failsafe_stopped = false;
+  cmd_set_running(false);
 }
 
 int main(void)

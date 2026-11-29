@@ -220,7 +220,10 @@ bool params_set_by_index(int index, float value)
   if (index < 0 || index >= PARAM_COUNT) {
     return false;
   }
-  if (value < s_params[index].min_value || value > s_params[index].max_value) {
+  /* 「下限以上 かつ 上限以下」でなければ入れない。nan(数でない値)はどの比べ方も false になるので、
+   * 「下限より小さい か 上限より大きい」で調べると nan が通ってしまう(2026-11-29 に直した) */
+  bool in_range = value >= s_params[index].min_value && value <= s_params[index].max_value;
+  if (!in_range) {
     return false;
   }
   s_values[index] = value;

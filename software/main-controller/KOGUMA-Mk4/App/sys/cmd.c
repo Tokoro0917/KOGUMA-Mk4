@@ -42,14 +42,16 @@
 #include "sys/output.h"
 #include "sys/params.h"
 
-#define LINE_MAX 300   /* 1 行の長さの上限 [文字](これより長い行は、後ろを捨てる) */
+#define LINE_MAX 300   /* 1 行の長さの上限 [文字](これより長い行は #ERR にする) */
 #define WORD_MAX 12    /* 1 行の言葉の数の上限 */
 
 static char s_line[LINE_MAX + 1];  /* 受けている途中の行(最後に '\0' を置くので 1 つ多い) */
 static int s_line_length = 0;
 static bool s_link_up = false;      /* PC と BLE でつながっているか(@link up から @link down まで) */
-static bool s_running = false;      /* 走っているか(sys/mode.c が知らせる) */
+static volatile bool s_running = false;  /* 走っているか(sys/mode.c が知らせる。4kHz の処理からも読むので volatile) */
 static bool s_run_requested = false;
+static bool s_run_active = false;   /* run を受けてから、そのモードが終わって値を戻すまで true(cmd_end_run_request()) */
+static bool s_line_too_long = false; /* 今の行が LINE_MAX を超えた */
 static int s_run_mode = 0;
 static int s_run_number = 0;
 
@@ -61,6 +63,7 @@ void cmd_init(void)
 }
 
 /* 行 line を、空白で区切った言葉に分ける。words[] にそれぞれの先頭を入れ、言葉の数を返す。
+ * 言葉が WORD_MAX より多いときは -1(後ろを黙って捨てないため)。
  * 区切りの空白は '\0' に書き換える(line の中身が変わる) */
 static int split_words(char line[], char *words[])
 {
@@ -83,7 +86,35 @@ static int split_words(char line[], char *words[])
       i = i + 1;
     }
   }
+  while (line[i] == ' ') {
+    i = i + 1;
+  }
+  if (line[i] != '\0') {
+    return -1;  /* まだ言葉が残っている = WORD_MAX より多い */
+  }
   return count;
+}
+
+/* 文字 text を数にして *value に入れる。数として読めない(空、後ろに余計な文字がある)なら false。
+ * strtof は、読み終わった所を end に入れる。text のままなら 1 文字も読めていない、'\0' でなければ後ろに何か残っている */
+static bool parse_number(const char *text, float *value)
+{
+  char *end = NULL;
+  float number = strtof(text, &end);
+  if (end == text || *end != '\0') {
+    return false;
+  }
+  *value = number;
+  return true;
+}
+
+/* 走っている・PC の run で頼まれたモードが終わっていないとき true(このあいだは stop と status だけ受ける) */
+static bool is_busy(void)
+{
+  if (s_running || s_run_active) {
+    return true;
+  }
+  return false;
 }
 
 /* #STATUS の行を出す(状態・電池・迷路・ログ・止めたわけ・つながり) */
@@ -120,7 +151,8 @@ static void command_set(char *words[], int count)
     printf("#ERR unknown name: %s\r\n", words[1]);
     return;
   }
-  if (!params_set_by_index(index, strtof(words[2], NULL))) {
+  float value = 0.0f;
+  if (!parse_number(words[2], &value) || !params_set_by_index(index, value)) {
     printf("#ERR range %s\r\n", words[1]);
     return;
   }
@@ -151,7 +183,9 @@ static bool apply_temporary_values(char *words[], int first, int count)
     }
     word[equal] = '\0';  /* '=' を '\0' にして、名前と値を分ける(名前は word、値は word[equal + 1] から) */
     int index = params_find(word);
-    if (index < 0 || !params_set_by_index(index, strtof(&word[equal + 1], NULL))) {
+    float value = 0.0f;
+    bool good = index >= 0 && parse_number(&word[equal + 1], &value) && params_set_by_index(index, value);
+    if (!good) {
       printf("#ERR bad value: %s\r\n", words[i]);
       return false;
     }
@@ -196,8 +230,8 @@ static void command_run(char *words[], int count)
   int mode = 0;
   int number = 0;
   int first_value = 0;
-  if (s_running) {
-    printf("#ERR busy\r\n");
+  if (is_busy()) {
+    printf("#ERR busy\r\n");  /* 前の run がまだ終わっていない(2 回目の params_backup() で、元の値をなくさないため) */
     return;
   }
   if (!parse_run_target(words, count, &mode, &number, &first_value) || !mode_has_action(mode, number)) {
@@ -212,6 +246,7 @@ static void command_run(char *words[], int count)
   s_run_mode = mode;
   s_run_number = number;
   s_run_requested = true;
+  s_run_active = true;
   printf("#OK run %d %d\r\n", mode, number);
 }
 
@@ -220,7 +255,8 @@ static void command_log(char *words[], int count)
 {
   if (count >= 3 && strcmp(words[1], "div") == 0) {
     int index = params_find("log.div_ms");
-    if (!params_set_by_index(index, strtof(words[2], NULL))) {
+    float value = 0.0f;
+    if (!parse_number(words[2], &value) || !params_set_by_index(index, value)) {
       printf("#ERR range log div\r\n");
       return;
     }
@@ -266,7 +302,7 @@ static void command_fw(char *words[], int count)
   if (count < 2 || strcmp(words[1], "begin") != 0) {
     return;  /* ブートローダ向けのほかの行(fw <位置> …、fw end)は、走るプログラムでは使わない */
   }
-  if (s_running) {
+  if (is_busy()) {
     printf("#ERR busy\r\n");
     return;
   }
@@ -293,7 +329,22 @@ static void handle_line(char line[])
   }
   char *words[WORD_MAX];
   int count = split_words(line, words);
+  if (count < 0) {
+    printf("#ERR too many words (max %d)\r\n", WORD_MAX);
+    return;
+  }
   if (count == 0) {
+    return;
+  }
+  bool always_ok = strcmp(words[0], "status") == 0 || strcmp(words[0], "stop") == 0;
+  if (strcmp(words[0], "clear") == 0 && failsafe_is_stopped()) {
+    always_ok = true;  /* フェイルセーフで止まって、スイッチを待っているとき(sys/ui.c の ui_wait_failsafe_reset())の clear */
+  }
+  if (is_busy() && !always_ok) {
+    /* 走っているあいだ(PC の run で頼まれて、手をかざすのを待っているあいだも)は、stop と status だけ受ける
+     * (docs/ble.md の 3 章)。ログを出す・Flash に書く・値を変える、は走っているモードとぶつかるため。
+     * フェイルセーフで止まっているときは clear も受ける */
+    printf("#ERR busy\r\n");
     return;
   }
   if (strcmp(words[0], "status") == 0) {
@@ -331,13 +382,18 @@ void cmd_poll(void)
   while (uart_read_char(&ch)) {
     if (ch == '\n' || ch == '\r') {
       s_line[s_line_length] = '\0';
-      if (s_line_length > 0) {
+      if (s_line_too_long) {
+        printf("#ERR line too long (max %d)\r\n", LINE_MAX);  /* 後ろが切れた行は、値が変わるので使わない */
+      } else if (s_line_length > 0) {
         handle_line(s_line);
       }
       s_line_length = 0;
+      s_line_too_long = false;
     } else if (s_line_length < LINE_MAX) {
       s_line[s_line_length] = (char)ch;
       s_line_length = s_line_length + 1;
+    } else {
+      s_line_too_long = true;
     }
   }
 }
@@ -364,4 +420,16 @@ bool cmd_is_link_up(void)
 void cmd_set_running(bool running)
 {
   s_running = running;
+}
+
+/* PC の run で頼まれたモードが終わって、その 1 回だけの値を戻したら呼ぶ(sys/mode.c)。また run を受けられる */
+void cmd_end_run_request(void)
+{
+  s_run_active = false;
+}
+
+/* 走っている(モードを動かしている)とき true。4kHz の処理(sys/scheduler.c の stop を見る所)からも読む */
+bool cmd_is_running(void)
+{
+  return s_running;
 }

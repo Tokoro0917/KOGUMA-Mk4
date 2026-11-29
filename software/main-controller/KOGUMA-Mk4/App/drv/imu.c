@@ -57,7 +57,14 @@
 
 /* 割り込みの中で書き換える値（volatile の理由は sys/scheduler.c の先頭のコメント） */
 static volatile float s_gyro_z_dps = 0.0f;
-static volatile float s_angle_deg = 0.0f;
+/* 角度は double(64 ビット)で足していく(2026-11-29 のコードの見直しで直した)。
+ * float(32 ビット)だと、角度が大きくなると細かい数が足せなくなる。探索でその場 180° を何十回もすると
+ * 7200° を超え、そのとき float の 1 目盛りは 0.0005°。4kHz で足す 1 回分(1 deg/s なら 0.00025°)が丸めで消える。
+ * ただし double は 1 回では読み書きできない(32 ビットずつ 2 回)ので、メインの処理が読むと、
+ * 割り込みが書いている途中の半分だけ新しい値を読むことがある。そこで、読む用に float の写しも置く */
+static volatile double s_angle_sum_deg = 0.0;
+static volatile float s_angle_deg = 0.0f;     /* s_angle_sum_deg の写し(読む用) */
+static volatile uint32_t s_error_count = 0;   /* SPI のやり取りに失敗した回数(sys/failsafe.c が見る) */
 static volatile float s_accel_x_mps2 = 0.0f;
 static volatile float s_accel_y_mps2 = 0.0f;
 static volatile float s_gyro_offset_dps = 0.0f;
@@ -137,6 +144,7 @@ static void measure_offset(float raw_dps)
   s_offset_count = s_offset_count + 1;
   if (s_offset_count >= OFFSET_SAMPLE_COUNT) {
     s_gyro_offset_dps = s_offset_sum_dps / OFFSET_SAMPLE_COUNT;
+    s_angle_sum_deg = 0.0;
     s_angle_deg = 0.0f;
     s_offset_ready = true;
   }
@@ -170,8 +178,17 @@ void imu_update(void)
   uint8_t send[7] = {READ_FLAG + REG_OUTZ_L_G, 0, 0, 0, 0, 0, 0};
   uint8_t receive[7] = {0, 0, 0, 0, 0, 0, 0};
   set_cs(true);
-  HAL_SPI_TransmitReceive(&hspi1, send, receive, 7, SPI_TIMEOUT_MS);
+  HAL_StatusTypeDef status = HAL_SPI_TransmitReceive(&hspi1, send, receive, 7, SPI_TIMEOUT_MS);
   set_cs(false);
+  if (status != HAL_OK) {
+    /* 読めなかった。前の値を使い続け、失敗を数える(続いたら sys/failsafe.c が止める。エンコーダと同じ) */
+    s_error_count = s_error_count + 1;
+    if (s_offset_ready) {
+      s_angle_sum_deg = s_angle_sum_deg + s_gyro_z_dps / CTRL_FREQ_HZ;
+      s_angle_deg = s_angle_sum_deg;
+    }
+    return;
+  }
 
   /* receive[0] は番号を送っているあいだのもの。[1][2] 角速度 Z、[3][4] 加速度 X、[5][6] 加速度 Y */
   float raw_dps = GYRO_Z_SIGN * to_signed(receive[1], receive[2]) * GYRO_DPS_PER_LSB;
@@ -185,7 +202,14 @@ void imu_update(void)
 
   s_gyro_z_dps = raw_dps - s_gyro_offset_dps;
   /* 角度 = 角速度 × 時間 を足していく(1 回は 1 / CTRL_FREQ_HZ 秒 = 0.25ms) */
-  s_angle_deg = s_angle_deg + s_gyro_z_dps / CTRL_FREQ_HZ;
+  s_angle_sum_deg = s_angle_sum_deg + s_gyro_z_dps / CTRL_FREQ_HZ;
+  s_angle_deg = s_angle_sum_deg;
+}
+
+/* SPI のやり取りに失敗した回数(起動してから) */
+uint32_t imu_get_error_count(void)
+{
+  return s_error_count;
 }
 
 /* 起動時に読んだ WHO_AM_I の値（LSM6DSR なら 0x6B） */
