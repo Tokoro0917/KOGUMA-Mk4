@@ -65,6 +65,51 @@ void uart_wait_free(uint32_t count)
   (void)count;
 }
 
+/* かたまりの確かめの数(drv/uart.c の代わり)。PC では printf が一時ファイルへ行くので、uart_crc_start() のときの
+ * ファイルの位置を覚え、uart_crc_finish() で、そこからあとに書かれた文字の CRC32 を数える('\r' は数えない。drv/uart.c と同じ) */
+static long s_crc_begin_pos = 0;
+
+/* CRC32(zlib と同じ)に 1 文字足す(drv/uart.c と同じ式) */
+static uint32_t crc32_add(uint32_t crc, uint8_t byte)
+{
+  crc = crc ^ byte;
+  for (int i = 0; i < 8; i++) {
+    if ((crc & 1U) != 0U) {
+      crc = (crc >> 1) ^ 0xEDB88320U;
+    } else {
+      crc = crc >> 1;
+    }
+  }
+  return crc;
+}
+
+void uart_crc_start(void)
+{
+  fflush(stdout);
+  s_crc_begin_pos = lseek(fileno(stdout), 0, SEEK_CUR);
+}
+
+uint32_t uart_crc_finish(uint32_t *length)
+{
+  fflush(stdout);
+  long end_pos = lseek(fileno(stdout), 0, SEEK_CUR);
+  uint32_t crc = 0xFFFFFFFFU;
+  uint32_t count = 0;
+  for (long pos = s_crc_begin_pos; pos < end_pos; pos++) {
+    uint8_t byte = 0;
+    if (pread(fileno(stdout), &byte, 1, pos) != 1) {
+      break;
+    }
+    if (byte != '\r') {
+      crc = crc32_add(crc, byte);
+      count = count + 1;
+    }
+  }
+  *length = count;
+  return crc ^ 0xFFFFFFFFU;
+}
+
+
 /* ---------------------------------------------------------------------------
  * 出力を一時ファイルに受け取って、1 行ずつ読み直す
  * ------------------------------------------------------------------------- */
@@ -106,6 +151,27 @@ static void end_capture(void)
     s_line_count = s_line_count + 1;
   }
   fclose(s_capture_file);
+}
+
+/* s_lines の begin 行目(#BEGIN)と end 行目(#END)のあいだの行から、PC と同じやり方(行 + '\n')で CRC32 と長さを求め、
+ * #END の行の crc=・len= と合うかを返す(PC の mouse.py・ビューアが確かめるのと同じ) */
+static bool block_crc_matches(int begin, int end)
+{
+  uint32_t crc = 0xFFFFFFFFU;
+  unsigned long count = 0;
+  for (int line = begin + 1; line < end; line++) {
+    for (size_t i = 0; s_lines[line][i] != '\0'; i++) {
+      crc = crc32_add(crc, (uint8_t)s_lines[line][i]);
+      count = count + 1;
+    }
+    crc = crc32_add(crc, '\n');
+    count = count + 1;
+  }
+  crc = crc ^ 0xFFFFFFFFU;
+  unsigned long expected_crc = crc;
+  char expected[80];
+  snprintf(expected, sizeof(expected), "crc=%08lx len=%lu", expected_crc, count);
+  return strstr(s_lines[end], expected) != NULL;
 }
 
 /* text で始まる最初の行の番号。なければ -1 */
@@ -489,6 +555,8 @@ static void test_maze_output(void)
   output_maze(10, 3);
   end_capture();
   check(find_line("#BEGIN MAZE size=16 goal_x=10 goal_y=3") >= 0, "#BEGIN MAZE の行に、ゴールの左下の位置を書く");
+  check(find_line("#END MAZE crc=") >= 0 && block_crc_matches(find_line("#BEGIN MAZE"), find_line("#END MAZE")),
+        "#END MAZE の crc=・len= が、あいだの行と合う");
   check(find_line("NO PATH") >= 0, "何も見ていない迷路では、最短経路がない（まだ見ていない壁は「あり」とみなす）");
 }
 
@@ -617,6 +685,8 @@ static void test_log(void)
         "2 行目は docs/log.md の 2 章の列名");
   int end = find_line("#END LOG");
   check(end - begin - 2 == 150, "値の行が 150 行");
+  check(end >= 0 && strncmp(s_lines[end], "#END LOG crc=", 13) == 0, "#END LOG に crc= と len= が付く");
+  check(end >= 0 && block_crc_matches(begin, end), "#END LOG の crc=・len= が、あいだの行(行 + \\n)と合う");
 
   /* 1 行目は最初に呼んだときの値(i = 0)。11 行目は i = 40 */
   const char *row_rest = "500,-9810,6000,498,502,12.3,-45.7,90.0,91.3,812,-100,790,-95,45.7,-10.0,11.823,"
@@ -695,6 +765,8 @@ static void test_log(void)
   check(begin >= 0 && strcmp(s_lines[begin + 2], "180,0,1,0,0,1,0,300,1200,34,310,0,120,500") == 0, "1 行目の値(時刻は探索の始めから)");
   check(begin >= 0 && strcmp(s_lines[begin + 3], "360,0,2,1,1,0,1,300,1200,34,310,2,65535,500") == 0, "計算の時間は 65535µs で頭打ち");
   check(find_line("#END EXPLORE") == begin + 4, "最後は #END EXPLORE");
+  check(find_line("#END EXPLORE") >= 0 && block_crc_matches(begin, find_line("#END EXPLORE")),
+        "#END EXPLORE の crc=・len= が、あいだの行と合う");
 
   printf("[4c] Flash に残して、戻す\n");
   flash_memory_erase_block(FLASH_BLOCK_LOG);

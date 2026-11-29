@@ -53,6 +53,7 @@
 #include "drv/uart.h"
 #include "drv/wall.h"
 #include "sys/params.h"
+#include "sys/output.h"
 
 #define LOG_AREA_BYTES (256 * 1024)  /* ログの場所の大きさ [バイト] */
 
@@ -520,6 +521,7 @@ void log_print(void)
   uart_wait_free(LINE_LENGTH_MAX);
   printf("\r\n#BEGIN LOG kind=%s dt=%.5f n=%d div=%d full=%d\r\n",
          log_get_kind_name(s_recorded_kind), interval_s, count, div, full);
+  output_block_start();
   uart_wait_free(LINE_LENGTH_MAX);
   print_header();
 
@@ -534,8 +536,7 @@ void log_print(void)
     }
   }
 
-  uart_wait_free(LINE_LENGTH_MAX);
-  printf("#END LOG\r\n");
+  output_block_end("LOG");
 }
 
 /* 探索の判断のログを最初から取る(探索の始めに sys/explore.c が呼ぶ) */
@@ -600,6 +601,7 @@ void log_print_explore(void)
 {
   uart_wait_free(LINE_LENGTH_MAX);
   printf("\r\n#BEGIN EXPLORE n=%d\r\n", s_explore_count);
+  output_block_start();
   uart_wait_free(LINE_LENGTH_MAX);
   printf("t_ms,cell_x,cell_y,dir,wall_F,wall_L,wall_R,s_FL,s_L,s_R,s_FR,action,calc_us,v\r\n");
   for (int i = 0; i < s_explore_count; i++) {
@@ -611,8 +613,7 @@ void log_print_explore(void)
            time_ms, row.x, row.y, row.dir, row.walls[0], row.walls[1], row.walls[2],
            row.sensor[0], row.sensor[1], row.sensor[2], row.sensor[3], row.action, row.calc_us, row.speed);
   }
-  uart_wait_free(LINE_LENGTH_MAX);
-  printf("#END EXPLORE\r\n");
+  output_block_end("EXPLORE");
 }
 
 /* ---------------------------------------------------------------------------

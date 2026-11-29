@@ -10,5 +10,7 @@
 
 void output_all(int goal_x, int goal_y);
 void output_maze(int goal_x, int goal_y);
+void output_block_start(void);
+void output_block_end(const char *kind);
 
 #endif /* SYS_OUTPUT_H */

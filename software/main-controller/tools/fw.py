@@ -46,7 +46,8 @@ class SerialLink:
         while time.time() < end:
             if b'\n' in self.buffer:
                 line, self.buffer = self.buffer.split(b'\n', 1)
-                return line.decode(errors='replace').strip()
+                # '\r' だけを除く(前後の空白は残す。#END の crc= は、送ったとおりの行で数えるため。docs/ble.md の 4.1)
+                return line.decode(errors='replace').replace('\r', '')
             self.buffer += self.port.read(256)
             await asyncio.sleep(0)
         return None
@@ -80,7 +81,7 @@ class BleLink:
         self.buffer += bytes(data)
         while b'\n' in self.buffer:
             line, self.buffer = self.buffer.split(b'\n', 1)
-            self.lines.put_nowait(line.decode(errors='replace').strip())
+            self.lines.put_nowait(line.decode(errors='replace').replace('\r', ''))   # '\r' だけを除く(SerialLink と同じ)
 
     async def send(self, text):
         data = text.encode()
@@ -124,6 +125,14 @@ async def enter_bootloader(link, header):
     reply = await wait_for(link, '#', 1.5)
     if reply == '#OK fw begin':
         return True                                   # もうブートローダにいた
+    if reply is not None and reply.startswith('#BOOT ready'):
+        # はじめの返事が #BOOT ready なら、ブートローダはもう待っていて、いま送った fw begin を受けて消している途中
+        # (待っているあいだ 10 秒ごとに出す #BOOT ready が、先に届いた)。送り直すと 2 回消すことになるので、
+        # まず #OK fw begin を待つ。来なければ、下で送り直す(2026-11-29)
+        reply = await wait_for(link, '#OK fw begin', 10.0)
+        if reply == '#OK fw begin':
+            return True
+        reply = '#BOOT ready'
     if reply is None or reply.startswith('#ERR'):
         if reply is not None and 'busy' in reply:
             sys.exit('機体が走っている。止まってから、もう一度')
@@ -138,7 +147,6 @@ async def enter_bootloader(link, header):
     if reply is None or not reply.startswith('#BOOT ready'):
         sys.exit('ブートローダが返事をしない')
     print('ブートローダに入りました。消しています…')
-    await drain(link)   # たまっている古い #BOOT ready を読み捨てる(読み残すと、fw begin を 2 回送ることになる)
     await link.send(header)
     reply = await wait_for(link, '#OK fw begin', 10.0)
     if reply != '#OK fw begin':
