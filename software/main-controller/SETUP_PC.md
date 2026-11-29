@@ -15,9 +15,9 @@ KOGUMA MK4 のプログラムを作って機体に書き、ログを見るため
 | 入れるもの | 使う所 | 必ず要るか |
 |---|---|---|
 | Git(GitHub Desktop でもよい) | リポジトリを手元に持ってくる | 要る |
-| VS Code + 拡張「STM32Cube for Visual Studio Code」 | コードを書く、ビルド、STLINK で書き込み・デバッグ | 要る |
-| Arm GNU Toolchain(arm-none-eabi-gcc、**11 以降**)、CMake(**3.22 以降**)、Ninja | ビルド(VS Code の拡張が案内する) | 要る |
-| STM32CubeProgrammer | STLINK で .hex を書く(最初のブートローダ)。STLINK のドライバも一緒に入る | 要る |
+| VS Code + 拡張「STM32Cube for Visual Studio Code」 | コードを書く、ビルド、STLINK で書き込み・デバッグ(最初のブートローダもこれで書ける) | 要る |
+| Arm GNU Toolchain(arm-none-eabi-gcc、**11 以降**)、CMake(**3.22 以降**)、Ninja、STLINK のドライバ・`STM32_Programmer_CLI` | ビルドと STLINK の書き込み(VS Code の拡張が STM32CubeCLT として一緒に入れる) | 要る |
+| STM32CubeProgrammer(画面のある書き込み器) | STLINK がつながらないときに、Target voltage や設定を画面で見て直す | **なくてもよい**(あると困ったときに便利) |
 | Python 3 + `pyserial`・`bleak` | 有線・無線の書き込み(`tools/fw.py`)、シリアルを見る(`tools/mouse.py`) | 要る |
 | Chrome か Edge | ビューア(`../viewer/viewer.html`。ログを見る、コマンドを送る、書き込む) | 要る |
 | `pyocd`(Python)と Raspberry Pi Pico(debugprobe) | BLE モジュール HY0020 の最初の書き込み | 無線を使うときだけ(1 回) |
@@ -63,21 +63,38 @@ cmake --build --preset Release
 | `.ARM.extab` のエラー | gcc が古い(10 以前)。古い版を消して、`build` フォルダを消してから作り直す |
 | 道具を入れ直したのに直らない | `build` フォルダを消してから `cmake --preset Release` からやり直す(古い道具の場所が残っているため) |
 
-## 3. STM32CubeProgrammer と STLINK
+## 3. STLINK(と、なくてもよい STM32CubeProgrammer)
 
-1. STM32CubeProgrammer を入れる(ST のページ。ダウンロードに ST のアカウントが要る)。STLINK のドライバも一緒に入る
-2. STLINK-V3MODS を PC の USB に挿す
+STLINK で書くのは、**最初に 1 回だけ、ブートローダを書くとき**と、デバッグのときだけです。走るプログラムは、そのあと UART・無線(4 章の `tools/fw.py` かビューア)で書きます。
+STLINK のドライバとコマンドの書き込み器(`STM32_Programmer_CLI`)は、2 章の STM32Cube の拡張と一緒に入ります(STM32CubeCLT)。
+**画面のある STM32CubeProgrammer は入れなくてよい**(2026-11-29、ユーザー)。つながらないときに Target voltage や読み出しの禁止などを画面で見て直せるので、困ったときに入れる。
+
+1. STLINK-V3MODS を PC の USB に挿す
 
 **確かめ**(機体なしでよい):
 
 - デバイスマネージャーの「ポート (COM と LPT)」に **STMicroelectronics STLink Virtual COM Port (COMx)** が出る。この **COM の番号**を覚えておく(手順の `COM5` はこの番号に読み替える)
-- STM32CubeProgrammer の右上で **ST-LINK** を選ぶと、Serial number の欄に STLINK の番号が出る
+- ターミナルで `STM32_Programmer_CLI -l` → ST-LINK の一覧に STLINK の番号(ST-LINK SN)が出る
 
-機体につないで書くとき(最初のブートローダ)は [BRINGUP.md](BRINGUP.md) の 3 章。
+### 最初のブートローダの書き方(どれか 1 つ)
+
+機体につないで電源を入れてから書く(手順の前後は [BRINGUP.md](BRINGUP.md) の 3 章)。
+
+1. **VS Code で書く**: `software/bootloader/` のフォルダを VS Code で開き、CMake のプリセット `Release` でビルド → **F5(実行)**。STM32Cube の拡張が STLINK で書く
+2. **コマンドで書く**(`software/bootloader/` で):
+
+   ```
+   STM32_Programmer_CLI -c port=SWD -w build/Release/KOGUMA-Mk4-bootloader.hex -v -rst
+   ```
+
+   最後に `File download complete` と `Verify ... OK` のような表示が出れば成功
+3. **STM32CubeProgrammer(画面)で書く**: 入れてあるなら、右上で ST-LINK → Connect → Erasing & programming で .hex を選んで Start Programming
+
+**気をつけること**
 
 - STLINK は機体に電気を送らないので、書き込むときも機体の電源を入れる
-- `could not connect` と出たら、STM32CubeProgrammer の「Target voltage」を見る。約 3.3V ならよい。0.5V 前後なら、機体の 3.3V が STLINK に届いていない(線か、機体の電源)
-- **「Full chip erase」は押さない**(ブートローダも消える)
+- つながらない(`could not connect`、`No STM32 target found`)ときは、機体の 3.3V が STLINK に届いているかを見る(STM32CubeProgrammer なら「Target voltage」が約 3.3V か。0.5V 前後なら届いていない)。それでもだめなら BRINGUP.md の 3 章の「だめなとき」(TP4 を 3.3V につないだまま電源を入れる)
+- **全部消す(Full chip erase、`-e all`)はしない**(ブートローダも消える)
 
 ## 4. Python と書き込み・シリアルの道具
 
@@ -136,7 +153,7 @@ PC の用意ができたあと、ふだん使うのは次のとおり。
 
 | したいこと | すること | くわしく |
 |---|---|---|
-| 最初にブートローダを書く(1 回だけ) | STM32CubeProgrammer + STLINK で `software/bootloader/build/Release/KOGUMA-Mk4-bootloader.hex` | BRINGUP.md の 3 章 |
+| 最初にブートローダを書く(1 回だけ) | STLINK で `software/bootloader/build/Release/KOGUMA-Mk4-bootloader.hex`(VS Code の F5、`STM32_Programmer_CLI`、STM32CubeProgrammer のどれか) | この 3 章、BRINGUP.md の 3 章 |
 | 走るプログラムを書く(有線) | `python tools/fw.py KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin --port COM5`(TP1 の線をつなぐ) | BRINGUP.md の 4 章 |
 | 走るプログラムを書く(無線) | `python tools/fw.py KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin --ble`、またはビューアの「書き込み」 | docs/ble.md の 6.3 |
 | デバッグ(止めて中を見る) | VS Code(STM32Cube 拡張)で F5。STLINK で書いて `main()` で止まる | CUBEMX_SETUP.md の 11 章 |
