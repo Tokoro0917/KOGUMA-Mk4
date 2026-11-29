@@ -31,15 +31,17 @@
 | `AN5419_STM32H72x_hardware.pdf` | ST AN5419(STM32H72x/73x のハードウェアの始め方。電源のコンデンサ)。ユーザーから(2026-11-23) |
 | `AN2606_STM32_bootloader.pdf` | ST AN2606(STM32 の書き込み用のプログラム。H72x は USART1 が PA9・PA10 だけ)。ユーザーから(2026-11-23) |
 
-### 充電器(`docs/charger.md`、2026-11-29)
+### 充電器(`docs/charger.md`、2026-11-29。PD 15V + LTC4079 + セルごとのシャント)
 
 | ファイル | 部品 |
 |---|---|
-| `BQ21040_TI_SLUSCE2D.pdf` | TI BQ21040(1 セルのリニア充電 IC、U1〜U6。SLUSCE2D)。ピンは 6 章、満充電の電圧 4.16〜4.23V・OVP 6.5〜6.8V・KISET 490〜590 は 7.5 章、TS を使わないときは 10kΩ で GND へ(6 章のピンの表) |
-| `B0505S-2WR3_YLPTEC.pdf` | YLPTEC B0505S-2WR3(絶縁の DC-DC 2W、PS1〜PS6、LCSC C5369473。中国語)。ピンは 5 ページ(1 +Vin、2 −Vin、4 −Vout、6 +Vout。本体 19.5 × 7.0 × 10mm)、誤差の図・入出力のコンデンサの表 1・負荷は 10% 以上で抵抗の定格は 5 倍以上(4 ページの 3.)、入力 1% あたり出力 1.2%(3 ページ)。2026-11-29 に 1W 品(B0505S-1WR3)から替えた |
-| `AO3401A_AOS.pdf` | AOS AO3401A(ゆっくり ON にする P-MOSFET、Q1)。VGS(th) −0.5〜−1.3V、VGS ±12V、RθJA 125°C/W(1 平方インチの銅) |
-| `1206L300_LUTE.pdf` | LUTE 1206L シリーズ(ポリスイッチ、F1 の 1206L300/6NR、LCSC C19078718)。1206L300 は保持 3.0A(25°C、50°C で 2.28A)・遮断 6A・6V・抵抗 0.05Ω 以下(3 ページの表、温度は 6 ページの表)。2026-11-29 に電池 2 個用にして 1206L150 から替えた |
-| `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1) |
+| `LTC4079_ADI.pdf` | ADI LTC4079(60V・250mA のリニアの充電 IC、U100・U200、Rev.A)。ピンは PIN FUNCTIONS(7 ページ)、FB 1.165〜1.175V・ICHG = 250 × 1.19V / RPROG・C/10 は電気的特性の表、分圧の決め方と FBG の 160Ω は 14 ページ、TIMER は 18.2nF で 1 時間、EN 1.19V、θJA 43°C/W |
+| `HUSB238_Hynetek.pdf` | Hynetek HUSB238(USB PD の受け側の IC、U3、Rev.2.5。中国語)。ピンは表 1、VSET の抵抗は表 6(14kΩ で 15V)、ISET は表 7(0Ω で 1.25A)、`_002DD` は頼んだ電圧がないと次に低い電圧を頼む(注文の表)。裏のパッド 1.7 × 2.4mm |
+| `TLV431_Diodes.pdf` | Diodes TLV431(1.24V のシャントの基準、U110 など、DS32088)。SOT23 のピンは 1 REF・2 CATHODE・3 ANODE。B は 1.234〜1.246V(25°C)、IREF 0.15µA(最大 0.5µA)、最小の電流 80µA |
+| `BCX53_Nexperia.pdf` | Nexperia BCX53(PNP 80V 1A、SOT-89、Q110 など)。ピンは 1 ベース・2 コレクタ・3 エミッタ、hFE は -16 で 100〜250 |
+| `SMD1210-075-24V_TECHFUSE.pdf` | TECHFUSE SMD1210-075-24V(ポリスイッチ、F1)。24V、保持 0.75A(25°C)、遮断 1.5A |
+| `BZT52C10_CJ.pdf` | CJ BZT52C10(10V のツェナー、D3。15V が来たときだけ電源の LED を点ける)。9.4〜10.6V |
+| `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1。20V 5A) |
 | `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2・J3 の B4B-XH-A)。3A、2.5mm |
 
-SMF5.0A(D1)は上の `SMF_Littelfuse.pdf`。
+SMF18A(D1)は上の `SMF_Littelfuse.pdf`(VR 18V、VBR 20.0〜22.1V、29.2V で抑える)。

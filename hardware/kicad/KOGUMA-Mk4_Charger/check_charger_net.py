@@ -18,44 +18,52 @@ SCH = os.path.join(HERE, "KOGUMA-Mk4_Charger.kicad_sch")
 
 def expected_nets():
     """こうつながっているはず、の表: {ネットの名前: {"部品-ピン", ...}}。
-    DC-DC(B0505S-2WR3)のピンは 1 +Vin、2 −Vin、4 −Vout、6 +Vout。
-    セルの充電は 6 組: 1〜3 が電池 A(J2)、4〜6 が電池 B(J3)"""
+    部品の番号: 入力は 1 けた(J1・U3 など)。電池 A は百の位が 1、電池 B は 2。
+    十の位が 0 なら充電 IC(U100・R101 など)、1〜3 ならそのセルのシャント(U110・R111 など)"""
     nets = {}
-    nets["GND"] = {"J1-A1", "J1-A12", "J1-B1", "J1-B12", "J1-S1",
-                   "R1-2", "R2-2", "D1-2", "C1-2", "R3-2", "D2-1"}
-    nets["VBUS"] = {"J1-A4", "J1-A9", "J1-B4", "J1-B9", "F1-1"}
-    nets["CC1"] = {"J1-A5", "R1-1"}
-    nets["CC2"] = {"J1-B5", "R2-1"}
-    nets["VBUS_F"] = {"F1-2", "D1-1", "C1-1", "Q1-2", "C2-1"}
-    nets["SS_G"] = {"Q1-1", "C2-2", "R3-1"}
-    nets["+5V"] = {"Q1-3", "R4-1"}
-    nets["LED_PWR"] = {"R4-2", "D2-2"}
-    # 電池のバランス端子: 電池 A は J2、電池 B は J3
-    for b in [0, 1, 2, 3]:
-        nets[f"A_BAL{b}"] = {f"J2-{b + 1}"}
-        nets[f"B_BAL{b}"] = {f"J3-{b + 1}"}
-    for c in [1, 2, 3, 4, 5, 6]:
-        battery = "A"
-        k = c
-        if c >= 4:
-            battery = "B"
-            k = c - 3
-        minus = f"{battery}_BAL{k - 1}"
-        plus = f"{battery}_BAL{k}"
-        nets["GND"] |= {f"C{c}1-2", f"PS{c}-2"}
-        nets["+5V"] |= {f"C{c}1-1", f"PS{c}-1"}
-        nets[f"VCHG{c}"] = {f"PS{c}-6", f"C{c}2-1", f"R{c}1-1", f"R{c}5-1", f"U{c}-6", f"R{c}4-1"}
-        nets[f"TS{c}"] = {f"U{c}-1", f"R{c}3-1"}
-        nets[f"ISET{c}"] = {f"U{c}-4", f"R{c}2-1"}
-        nets[f"CHG{c}"] = {f"U{c}-3", f"D{c}1-1"}
-        nets[f"LED{c}"] = {f"R{c}4-2", f"D{c}1-2"}
-        nets[minus] |= {f"PS{c}-4", f"C{c}2-2", f"R{c}1-2", f"R{c}5-2", f"U{c}-5", f"R{c}3-2", f"R{c}2-2", f"C{c}3-2"}
-        nets[plus] |= {f"U{c}-2", f"C{c}3-1"}
+    nets["GND"] = {"J1-A1", "J1-A12", "J1-B1", "J1-B12", "J1-S1", "D1-2", "C1-2", "U3-9", "U3-11", "R1-2", "D2-1"}
+    nets["VBUS"] = {"J1-A4", "J1-A9", "J1-B4", "J1-B9", "D1-1", "C1-1", "U3-1", "F1-1"}
+    nets["CC1"] = {"J1-A5", "U3-4"}
+    nets["CC2"] = {"J1-B5", "U3-5"}
+    nets["DP"] = {"J1-A6", "J1-B6", "U3-2"}
+    nets["DM"] = {"J1-A7", "J1-B7", "U3-3"}
+    nets["VSET"] = {"U3-8", "R1-1"}
+    nets["VBUS_F"] = {"F1-2", "R2-1"}
+    nets["PWR_Z"] = {"R2-2", "D3-1"}
+    nets["PWR_LED"] = {"D3-2", "D2-2"}
+    for battery, h, connector in [("A", 1, "J2"), ("B", 2, "J3")]:
+        b = battery
+        # 充電 IC(LTC4079)
+        nets["VBUS_F"] |= {f"U{h}00-1", f"C{h}01-1", f"R{h}01-1", f"R{h}06-1"}
+        nets["GND"] |= {f"U{h}00-5", f"U{h}00-11", f"C{h}01-2", f"R{h}02-2", f"R{h}03-2", f"C{h}03-2", f"C{h}02-2", f"{connector}-1"}
+        nets[f"{b}_EN"] = {f"U{h}00-2", f"R{h}01-2", f"R{h}02-1"}
+        nets[f"{b}_PROG"] = {f"U{h}00-3", f"R{h}03-1"}
+        nets[f"{b}_TIMER"] = {f"U{h}00-6", f"C{h}03-1"}
+        nets[f"{b}_CHRG"] = {f"U{h}00-7", f"D{h}01-1"}
+        nets[f"{b}_FBG"] = {f"U{h}00-8", f"R{h}05-2"}
+        nets[f"{b}_FB"] = {f"U{h}00-9", f"R{h}04-2", f"R{h}05-1"}
+        nets[f"{b}_LED"] = {f"R{h}06-2", f"D{h}01-2"}
+        nets[f"{b}_BAL1"] = {f"{connector}-2"}
+        nets[f"{b}_BAL2"] = {f"{connector}-3"}
+        nets[f"{b}_BAL3"] = {f"{connector}-4", f"U{h}00-10", f"R{h}04-1", f"C{h}02-1"}
+        # セルごとのシャント
+        for k in [1, 2, 3]:
+            n = f"{h}{k}"
+            plus = f"{b}_BAL{k}"
+            minus = f"{b}_BAL{k - 1}"
+            if k == 1:
+                minus = "GND"
+            nets[plus] |= {f"R{n}1-1", f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1"}
+            nets[minus] |= {f"R{n}2-2", f"U{n}0-3", f"R{n}5-2", f"R{n}6-2", f"C{n}1-2"}
+            nets[f"{b}_REF{k}"] = {f"R{n}1-2", f"R{n}2-1", f"U{n}0-1"}
+            nets[f"{b}_K{k}"] = {f"U{n}0-2", f"R{n}4-2"}
+            nets[f"{b}_B{k}"] = {f"R{n}4-1", f"R{n}3-2", f"Q{n}0-1"}
+            nets[f"{b}_C{k}"] = {f"Q{n}0-2", f"R{n}5-1", f"R{n}6-1"}
     return nets
 
 
-# USB-C のデータの足(つながない)
-NOT_CONNECTED = {"J1-A6", "J1-B6", "J1-A7", "J1-B7", "J1-A8", "J1-B8"}
+# つながないピン: USB-C の SBU、HUSB238 の GATE・SDA・SCL、LTC4079 の NTCBIAS
+NOT_CONNECTED = {"J1-A8", "J1-B8", "U3-10", "U3-6", "U3-7", "U100-4", "U200-4"}
 
 
 def read_netlist():
