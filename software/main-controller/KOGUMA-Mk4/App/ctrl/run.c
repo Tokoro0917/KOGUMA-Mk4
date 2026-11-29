@@ -87,6 +87,8 @@
 #include "sys/failsafe.h"
 #include "sys/log.h"
 
+#define TURN_HEADING_FIX_LIMIT_DEG 5.0f  /* 大回り・斜めのターンで、迷路の向きとのずれを直すいちばん大きい角度 [deg](fast_turn()) */
+
 #define SEARCH_LOG_INTERVAL_MS 8  /* 探索の走行ログの間隔 [ms](4096 行で約 33 秒ぶん。いっぱいになったら古い行から上書き) */
 
 /* 探索の速さ・加速度(MK4。初めは config/run_params.h の SEARCH_*。吸引探索のときだけ run_set_search_speed() で変える) */
@@ -873,7 +875,19 @@ static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left)
   if (failsafe_is_stopped()) {
     return;
   }
-  trajectory_start_slalom(angle_deg, speed_mm_s, turn.omega_deg_s * ratio, turn.alpha_deg_s2 * ratio * ratio);
+  /* 曲がる角度を、今の向きの迷路の向きからのずれの分だけ直して、ターンが迷路の向きでちょうど終わるようにする(2026-11-29)。
+   * 直進の終わりには、横の壁の補正がまん中へ戻そうとして、向きを 1〜2° 傾けていることがある。そのまま曲がると、
+   * 傾きがターンのあとにも残り、大回り・斜めのターンが続くと横のずれがたまって柱に当たる(クラシックはハーフの 2 倍の
+   * 大きさで曲がるので、同じ傾きでも 2 倍ずれる。test/sim_maze.c で、迷路 15 個のうち 9 件が当たった → 直すと 0 件)。
+   * たとえば左を向いて(+1.5°)いて左に 90° 曲がるときは、88.5° だけ曲がる。読み違いで大きく直さないように ±5° まで */
+  float heading_error_deg = control_get_heading_error_45_deg();
+  if (heading_error_deg > TURN_HEADING_FIX_LIMIT_DEG) {
+    heading_error_deg = TURN_HEADING_FIX_LIMIT_DEG;
+  }
+  if (heading_error_deg < -TURN_HEADING_FIX_LIMIT_DEG) {
+    heading_error_deg = -TURN_HEADING_FIX_LIMIT_DEG;
+  }
+  trajectory_start_slalom(angle_deg - heading_error_deg, speed_mm_s, turn.omega_deg_s * ratio, turn.alpha_deg_s2 * ratio * ratio);
   wait_until_done();
   if (failsafe_is_stopped()) {
     return;
