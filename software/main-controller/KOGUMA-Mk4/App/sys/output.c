@@ -221,6 +221,9 @@ void output_maze(int goal_x, int goal_y)
 void output_all(int goal_x, int goal_y)
 {
   output_maze(goal_x, goal_y);
+  if (log_get_explore_count() > 0) {
+    log_print_explore();  /* 探索の判断(MK4。docs/log.md の 5 章) */
+  }
   if (log_has_data()) {
     log_print();
   }

@@ -13,6 +13,8 @@
  */
 #include "drv/flash_memory.h"
 
+#include <string.h>
+
 #include "main.h"
 
 #define BANK2_START_ADDRESS 0x08080000U  /* バンク 2 の先頭 */
@@ -93,4 +95,78 @@ uint32_t flash_memory_read_word(flash_area_t area, int index)
   /* Flash は、RAM と同じように番地を指定して読める。index 番目の組の先頭の番地を「uint32_t の場所」とみなして読む */
   const volatile uint32_t *word = (const volatile uint32_t *)(area_address(area) + index * SLOT_BYTES);
   return *word;
+}
+
+/* ログの保存場所 block の、バンク 2 の中の最初のセクタの番号と、セクタの数
+ * (LOG = 12〜44 の 33 個 = 264KB、EXPLORE = 45〜50 の 6 個 = 48KB。flash_memory.h の先頭) */
+static uint32_t block_first_sector(flash_block_t block)
+{
+  if (block == FLASH_BLOCK_EXPLORE) {
+    return 45;
+  }
+  return 12;
+}
+
+static uint32_t block_sector_count(flash_block_t block)
+{
+  if (block == FLASH_BLOCK_EXPLORE) {
+    return 6;
+  }
+  return 33;
+}
+
+/* ログの保存場所 block の大きさ [バイト] */
+uint32_t flash_memory_get_block_bytes(flash_block_t block)
+{
+  return block_sector_count(block) * 0x2000U;
+}
+
+/* ログの保存場所 block の先頭の番地 */
+static uint32_t block_address(flash_block_t block)
+{
+  return BANK2_START_ADDRESS + block_first_sector(block) * 0x2000U;
+}
+
+/* ログの保存場所 block を全部消す(LOG は約 70ms。CPU は止まらない) */
+bool flash_memory_erase_block(flash_block_t block)
+{
+  FLASH_EraseInitTypeDef erase;
+  erase.TypeErase = FLASH_TYPEERASE_SECTORS;
+  erase.Banks = FLASH_BANK_2;
+  erase.Sector = block_first_sector(block);
+  erase.NbSectors = block_sector_count(block);
+  uint32_t error_sector = 0;
+
+  HAL_FLASH_Unlock();
+  clear_error_flags();
+  HAL_StatusTypeDef status = HAL_FLASHEx_Erase(&erase, &error_sector);
+  HAL_FLASH_Lock();
+  HAL_ICACHE_Invalidate();
+  return status == HAL_OK;
+}
+
+/* ログの保存場所 block の先頭から offset バイト目(16 の倍数)に、data の 16 バイトを書く。うまくいったら true */
+bool flash_memory_write_block16(flash_block_t block, uint32_t offset, const uint8_t data[16])
+{
+  if (offset + 16 > flash_memory_get_block_bytes(block)) {
+    return false;
+  }
+  /* HAL は書く中身を 4 バイトの数の並びとして読むので、4 バイトにそろった配列に写してから渡す */
+  uint32_t slot[4];
+  memcpy(slot, data, 16);
+  HAL_FLASH_Unlock();
+  clear_error_flags();
+  /* 3 つ目は「書く中身がある RAM の番地」を数として渡す決まり(flash_memory_write_word と同じ) */
+  HAL_StatusTypeDef status = HAL_FLASH_Program(FLASH_TYPEPROGRAM_QUADWORD, block_address(block) + offset, (uint32_t)slot);
+  HAL_FLASH_Lock();
+  return status == HAL_OK;
+}
+
+/* ログの保存場所 block の offset バイト目から length バイトを data に読む(全部書いたあと、HAL_ICACHE_Invalidate() は
+ * flash_memory_erase_block() がしているが、書いたあとの古い中身を読まないように、読む前にもう一度捨てる) */
+void flash_memory_read_block(flash_block_t block, uint32_t offset, uint8_t data[], uint32_t length)
+{
+  HAL_ICACHE_Invalidate();
+  /* Flash は RAM と同じように番地で読めるので、その番地から memcpy で写す */
+  memcpy(data, (const void *)(block_address(block) + offset), length);
 }

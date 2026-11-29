@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "config/run_params.h"
 #include "ctrl/wall_ctrl.h"
 #include "drv/encoder.h"
 #include "drv/buzzer.h"
@@ -630,6 +631,17 @@ bool log_has_data(void)
 void log_print(void)
 {
 }
+void log_print_explore(void)
+{
+}
+int log_get_explore_count(void)
+{
+  return 0;
+}
+bool log_save_to_flash(void)
+{
+  return true;
+}
 void output_maze(int goal_x, int goal_y)
 {
   (void)goal_x;
@@ -642,6 +654,22 @@ float params_get(param_id_t id)
 }
 void params_restore(void)
 {
+}
+static float s_suction_v = 0.0f;       /* 吸引探索で回した吸引の電圧 */
+static float s_search_speed_mm_s = SEARCH_SPEED_MM_S;  /* 探索の速さ(run_set_search_speed で最後に決めたもの。初めはふだんの速さ) */
+static float s_explore_search_speed_mm_s = 0.0f;  /* 探索を走ったときの速さ */
+void suction_ramp_up_to(float voltage_v)
+{
+  s_suction_v = voltage_v;
+}
+void fan_stop(void)
+{
+  s_suction_v = 0.0f;
+}
+void run_set_search_speed(float speed_mm_s, float accel_mm_s2)
+{
+  (void)accel_mm_s2;
+  s_search_speed_mm_s = speed_mm_s;
 }
 static int s_motor_test_count = 0;  /* モード4 No.14・15 が呼ばれた回数 */
 void motor_test_current_step(void)
@@ -663,6 +691,7 @@ explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int go
   s_explore_goal[2] = goal_width;
   s_explore_goal[3] = goal_height;
   s_explore_time_ms = s_now_ms;
+  s_explore_search_speed_mm_s = s_search_speed_mm_s;
   s_left_count = s_left_count + 100000;
   s_right_count = s_right_count + 77777;
   return s_explore_result;
@@ -859,7 +888,20 @@ static void test_explore_known(void)
   mode_run_once();
 
   check(s_explore_count == 1 && s_explore_type == EXPLORE_UNKNOWN_WALLS_KNOWN, "No.4 は未知壁探索＋既知区間加速");
-  check(mode_has_action(0, 5) && mode_has_action(0, 6) && !mode_has_action(0, 7), "モード0 は No.1〜6（No.5・6 は全面探索。2026-11-21）を決定できる");
+  check(mode_has_action(0, 5) && mode_has_action(0, 6) && mode_has_action(0, 7) && mode_has_action(0, 8) && !mode_has_action(0, 9),
+        "モード0 は No.1〜8(No.5・6 は全面探索、No.7・8 は MK4 の吸引探索)を決定できる");
+  check(s_explore_search_speed_mm_s == SEARCH_SPEED_MM_S && s_suction_v == 0.0f, "No.4 はふだんの速さで、吸引なし");
+
+  printf("[5] モード0 No.8 は吸引探索(吸いながら 1000mm/s で、未知壁探索＋既知区間加速)\n");
+  reset_world();
+  mode_init();
+  rotate_right_at(100, 8);   /* No.8 */
+  press_switch_at(500);
+  hand_at(1500, 500);
+  mode_run_once();
+  check(s_explore_count == 1 && s_explore_type == EXPLORE_UNKNOWN_WALLS_KNOWN, "No.8 は未知壁探索＋既知区間加速");
+  check(s_explore_search_speed_mm_s == SUCTION_SEARCH_SPEED_MM_S, "吸引探索の速さで走る");
+  check(s_search_speed_mm_s == SEARCH_SPEED_MM_S && s_suction_v == 0.0f, "走り終わったら、探索の速さを戻し、吸引を止める");
   check(mode_has_action(1, 4) && mode_has_action(1, 12) && !mode_has_action(1, 13), "モード1 は No.1〜12 を決定できる");
 }
 

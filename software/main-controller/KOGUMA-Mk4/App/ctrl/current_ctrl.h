@@ -37,4 +37,9 @@ float current_ctrl_get_right_duty(void);
 /* 左右のタイヤの速さ [mm/s](4kHz の処理が ctrl/odometry.c の値を入れる。逆起電力の分を足すのに使う) */
 void current_ctrl_set_wheel_speed(float left_mm_s, float right_mm_s);
 
+/* 電流の見張り(電池の電流・モーターの温度。current_ctrl.c の先頭のコメント) */
+float current_ctrl_get_battery_mA(void);
+bool current_ctrl_is_battery_limited(void);
+bool current_ctrl_is_heat_limited(void);
+
 #endif /* CTRL_CURRENT_CTRL_H */

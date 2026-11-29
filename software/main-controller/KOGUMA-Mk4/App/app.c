@@ -22,6 +22,7 @@
 #include "drv/uart.h"
 #include "drv/watchdog.h"
 #include "sys/cmd.h"
+#include "sys/log.h"
 #include "sys/mode.h"
 #include "sys/params.h"
 #include "sys/scheduler.h"
@@ -76,6 +77,9 @@ void app_init(void)
     printf("Params loaded from Flash\r\n");
   }
   params_apply();
+  if (log_load_from_flash()) {
+    printf("Last log loaded from Flash\r\n");
+  }
   scheduler_start();  /* ここから、20kHz・4kHz の処理が動く。ジャイロのゼロ点は最初の 0.5 秒で測る */
   measure_current_zero();
   timebase_wait_ms(10);  /* 電池の電圧のゆれを減らす処理が落ち着くのを待つ */

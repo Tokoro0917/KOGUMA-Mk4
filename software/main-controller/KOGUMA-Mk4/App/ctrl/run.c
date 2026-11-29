@@ -89,6 +89,26 @@
 
 #define SEARCH_LOG_INTERVAL_MS 8  /* 探索の走行ログの間隔 [ms](4096 行で約 33 秒ぶん。いっぱいになったら古い行から上書き) */
 
+/* 探索の速さ・加速度(MK4。初めは config/run_params.h の SEARCH_*。吸引探索のときだけ run_set_search_speed() で変える) */
+static float s_search_speed_mm_s = SEARCH_SPEED_MM_S;
+static float s_search_accel_mm_s2 = SEARCH_ACCEL_MM_S2;
+
+/* 探索の速さ [mm/s] と加速度 [mm/s²] を決める(sys/mode.c が吸引探索の前後に呼ぶ。止まっているときに呼ぶ) */
+void run_set_search_speed(float speed_mm_s, float accel_mm_s2)
+{
+  s_search_speed_mm_s = speed_mm_s;
+  s_search_accel_mm_s2 = accel_mm_s2;
+}
+
+/* 既知区間加速の最高速 [mm/s](探索の速さより遅くはしない) */
+static float known_max_speed_mm_s(void)
+{
+  if (KNOWN_MAX_SPEED_MM_S < s_search_speed_mm_s) {
+    return s_search_speed_mm_s;
+  }
+  return KNOWN_MAX_SPEED_MM_S;
+}
+
 /* 動きが戻ってから次の動きを頼まれるまでの時間を測る（探索の計算の時間） */
 static bool s_waiting = false;          /* 走ったまま戻って、次の動きを待っているところか */
 static uint32_t s_return_us = 0;        /* 戻った時刻 [µs] */
@@ -455,7 +475,7 @@ static void go_straight_one_cell(void)
   watch_edges_start(trajectory_get_overrun_mm());
   bool edge_used = false;
 
-  trajectory_start_straight(CELL_MM, SEARCH_SPEED_MM_S, SEARCH_SPEED_MM_S, SEARCH_ACCEL_MM_S2);
+  trajectory_start_straight(CELL_MM, s_search_speed_mm_s, s_search_speed_mm_s, s_search_accel_mm_s2);
   while (!trajectory_is_done() && !failsafe_is_stopped()) {
     if (edge_used) {
       continue;  /* もう使った。あとは着くのを待つ（休まずに待つ理由は wait_until_done() と同じ） */
@@ -476,7 +496,7 @@ static void go_straight(float distance_mm)
   if (failsafe_is_stopped()) {
     return;
   }
-  trajectory_start_straight(distance_mm, SEARCH_SPEED_MM_S, SEARCH_SPEED_MM_S, SEARCH_ACCEL_MM_S2);
+  trajectory_start_straight(distance_mm, s_search_speed_mm_s, s_search_speed_mm_s, s_search_accel_mm_s2);
   wait_until_done();
 }
 
@@ -492,7 +512,10 @@ static void slalom(float angle_deg)
   if (failsafe_is_stopped()) {
     return;
   }
-  trajectory_start_slalom(angle_deg, SEARCH_SPEED_MM_S, SLALOM_OMEGA_DEG_S, SLALOM_ALPHA_DEG_S2);
+  /* 速さが SEARCH_SPEED_MM_S の ratio 倍なら、角速度を ratio 倍、角加速度を ratio の 2 乗倍にすると、同じ形で曲がる
+   * (大回りのターンの run_fast_turn() と同じ考え) */
+  float ratio = s_search_speed_mm_s / SEARCH_SPEED_MM_S;
+  trajectory_start_slalom(angle_deg, s_search_speed_mm_s, SLALOM_OMEGA_DEG_S * ratio, SLALOM_ALPHA_DEG_S2 * ratio * ratio);
   wait_until_done();
   go_straight(SLALOM_POST_MM);
 }
@@ -573,7 +596,7 @@ void run_search_known_straight(int cells)
 {
   measure_wait();
   if (!failsafe_is_stopped()) {
-    trajectory_start_straight(cells * CELL_MM, KNOWN_MAX_SPEED_MM_S, SEARCH_SPEED_MM_S, KNOWN_ACCEL_MM_S2);
+    trajectory_start_straight(cells * CELL_MM, known_max_speed_mm_s(), s_search_speed_mm_s, KNOWN_ACCEL_MM_S2);
     wait_until_done();
   }
   mark_return();
@@ -605,7 +628,7 @@ void run_search_stop_at_center(void)
   }
   /* 前に壁があれば（行き止まりなど）、止まる距離を前壁補正で直す */
   float stop_mm = HALF_CELL_MM + front_correction_mm();
-  trajectory_start_straight(stop_mm, SEARCH_SPEED_MM_S, 0.0f, SEARCH_ACCEL_MM_S2);
+  trajectory_start_straight(stop_mm, s_search_speed_mm_s, 0.0f, s_search_accel_mm_s2);
   wait_until_done();
   if (failsafe_is_stopped()) {
     return;
@@ -997,8 +1020,39 @@ static fast_turn_values_t fast_turn_values_set4(run_fast_turn_t turn)
   return fast_turn_values_set1(turn);
 }
 
-/* 今の組（s_turn_set）のターン turn の値 */
+static fast_turn_values_t fast_turn_values_of_set(run_fast_turn_t turn);
+
+/* コマンドの set で足す前距離・後距離 [mm](MK4。ターンごと、組によらず足す。sys/params.c の turn.*.pre_mm・post_mm。
+ * 添字は run_fast_turn_t の順: 大回り 90・180、斜め入り 45・135、斜め出 45・135、V90) */
+#define FAST_TURN_KIND_COUNT 7
+static float s_extra_pre_mm[FAST_TURN_KIND_COUNT];
+static float s_extra_post_mm[FAST_TURN_KIND_COUNT];
+
+/* ターン turn の前距離・後距離に足す分 [mm] を決める(sys/params.c が、値を変えたときに呼ぶ) */
+void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
+{
+  int index = (int)turn;
+  if (index < 0 || index >= FAST_TURN_KIND_COUNT) {
+    return;
+  }
+  s_extra_pre_mm[index] = pre_mm;
+  s_extra_post_mm[index] = post_mm;
+}
+
+/* 今の組（s_turn_set）のターン turn の値に、コマンドで足す分を足したもの */
 static fast_turn_values_t fast_turn_values(run_fast_turn_t turn)
+{
+  fast_turn_values_t values = fast_turn_values_of_set(turn);
+  int index = (int)turn;
+  if (index >= 0 && index < FAST_TURN_KIND_COUNT) {
+    values.pre_mm = values.pre_mm + s_extra_pre_mm[index];
+    values.post_mm = values.post_mm + s_extra_post_mm[index];
+  }
+  return values;
+}
+
+/* 今の組（s_turn_set）のターン turn の値(config/turn_params.h のまま) */
+static fast_turn_values_t fast_turn_values_of_set(run_fast_turn_t turn)
 {
   if (s_turn_set == 2) {
     return fast_turn_values_set2(turn);

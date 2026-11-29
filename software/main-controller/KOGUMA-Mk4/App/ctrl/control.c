@@ -373,11 +373,30 @@ static float forward_friction_mA(void)
   return friction_mA;
 }
 
+/* 速さのフィードバックに、IMU の加速度と合わせた速さ(ctrl/odometry.c の相補フィルタ)を使うか(MK4)。
+ * 初めは使わない(エンコーダの速さだけ)。実機で加速度の向き・ずれを確かめてから、set ctrl.use_accel 1 で使う */
+static volatile bool s_use_estimated_speed = false;
+
+/* 速さのフィードバックに、加速度と合わせた速さを使う(true)・エンコーダの速さを使う(false)。sys/params.c が呼ぶ */
+void control_set_use_estimated_speed(bool on)
+{
+  s_use_estimated_speed = on;
+}
+
+/* 速さのフィードバックに使う、測った速さ [mm/s] */
+static float measured_speed_mm_s(void)
+{
+  if (s_use_estimated_speed) {
+    return odometry_get_estimated_speed_mm_s();
+  }
+  return odometry_get_speed_mm_s();
+}
+
 /* 前に進む分の電流の目標 [mA](タイヤ 1 つ)を決める */
 static float forward_current_mA(void)
 {
   float target_speed = target_speed_mm_s();
-  float speed_error_mm_s = target_speed - odometry_get_speed_mm_s();
+  float speed_error_mm_s = target_speed - measured_speed_mm_s();
   s_position_error_mm = s_position_error_mm + speed_error_mm_s * CTRL_PERIOD_S;
 
   float feedforward_mA = target_accel_mm_s2() * FF_ACCEL_MA_PER_MM_S2
@@ -568,6 +587,12 @@ static int log_flags(void)
   if (motor_is_fault()) {
     flags = flags + LOG_FLAG_MOTOR_FAULT;
   }
+  if (current_ctrl_is_battery_limited()) {
+    flags = flags + LOG_FLAG_BATTERY_LIMIT;
+  }
+  if (current_ctrl_is_heat_limited()) {
+    flags = flags + LOG_FLAG_HEAT_LIMIT;
+  }
   return flags;
 }
 
@@ -576,7 +601,7 @@ static void record_log(void)
 {
   log_values_t values = {0};  /* {0} で、全部の値を 0 にしてから入れる */
   values.distance_mm = odometry_get_distance_mm();
-  values.speed_mm_s = odometry_get_speed_mm_s();
+  values.speed_mm_s = measured_speed_mm_s();
   values.speed_target_mm_s = target_speed_mm_s();
   values.accel_mm_s2 = imu_get_accel_y_mps2() * 1000.0f;  /* 前後の加速度。m/s² を mm/s² に直す(向きは実機で確かめる) */
   values.accel_target_mm_s2 = target_accel_mm_s2();

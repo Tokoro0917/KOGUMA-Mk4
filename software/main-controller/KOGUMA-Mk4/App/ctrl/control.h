@@ -21,6 +21,7 @@ void control_turn_heading_reference(float angle_deg);
 void control_set_heading_auto_reset(bool on);
 void control_set_front_align(bool on);
 bool control_is_running(void);
+void control_set_use_estimated_speed(bool on);
 
 /* 制御を始めてからの位置のずれ [mm] と、角度のずれ [deg]（目標の向き − ジャイロの角度）。動作確認用 */
 float control_get_position_error_mm(void);

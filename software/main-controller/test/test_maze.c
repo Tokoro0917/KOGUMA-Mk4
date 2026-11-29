@@ -51,6 +51,8 @@
 #include "sys/failsafe.h"
 #include "sys/flash.h"
 #include "sys/goal.h"
+#include "sys/log.h"
+#include "drv/timebase.h"
 #include "sys/shortest.h"
 #include "config/run_params.h"
 #include "config/turn_params.h"
@@ -1865,6 +1867,29 @@ static void sim_must_be_moving(const char *name)
 }
 
 /* スタート区画から走り出し、北隣の区画 (0, 1) の入口の辺へ行く */
+/* 探索の判断のログ(MK4):行数だけ数える。時刻は進まない仮の時計 */
+static int s_explore_log_count = 0;
+void log_explore_start(void)
+{
+  s_explore_log_count = 0;
+}
+void log_record_explore(int x, int y, int dir, bool wall_front, bool wall_left, bool wall_right, int action, uint32_t calc_us)
+{
+  (void)x;
+  (void)y;
+  (void)dir;
+  (void)wall_front;
+  (void)wall_left;
+  (void)wall_right;
+  (void)action;
+  (void)calc_us;
+  s_explore_log_count = s_explore_log_count + 1;
+}
+uint32_t timebase_get_us(void)
+{
+  return 0;
+}
+
 void run_search_start(void)
 {
   if (!sim_begin_motion()) {
@@ -2271,6 +2296,9 @@ static bool explore_and_check(explore_type_t type, bool verbose)
   bool ok = true;
   if (result != EXPLORE_RESULT_DONE) {
     ok = false;
+  }
+  if (s_explore_log_count == 0) {
+    ok = false;  /* 探索の判断のログ(MK4)が 1 行も残っていない */
   }
   if (s_sim_error_count != 0) {
     ok = false;

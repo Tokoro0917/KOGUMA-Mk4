@@ -17,6 +17,22 @@ typedef enum {
   PARAM_CURRENT_LIMIT_MA,     /* 電流の目標の上限 [mA] */
   PARAM_LOG_DIV_MS,           /* 走行ログの間隔 [ms](0 なら、走り方ごとに決めた間隔) */
   PARAM_LINK_AUTO_SEND,       /* BLE でつながっていれば、走り終わりにログを送る(1)・送らない(0) */
+  PARAM_CTRL_USE_ACCEL,       /* 速さのフィードバックに IMU の加速度と合わせた速さを使う(1)・エンコーダだけ(0) */
+  PARAM_TURN_TEST_SET,        /* モード3(ターンの調整)で走らせるターンの組(1〜6。config/turn_params.h の TURN_TEST_TURN_SET の代わり) */
+  PARAM_TURN_BIG90_PRE_MM,  /* 大回り 90° の前距離に足す分 [mm] */
+  PARAM_TURN_BIG90_POST_MM, /* 大回り 90° の後距離に足す分 [mm] */
+  PARAM_TURN_BIG180_PRE_MM,  /* 大回り 180° の前距離に足す分 [mm] */
+  PARAM_TURN_BIG180_POST_MM, /* 大回り 180° の後距離に足す分 [mm] */
+  PARAM_TURN_IN45_PRE_MM,  /* 斜め入り 45° の前距離に足す分 [mm] */
+  PARAM_TURN_IN45_POST_MM, /* 斜め入り 45° の後距離に足す分 [mm] */
+  PARAM_TURN_IN135_PRE_MM,  /* 斜め入り 135° の前距離に足す分 [mm] */
+  PARAM_TURN_IN135_POST_MM, /* 斜め入り 135° の後距離に足す分 [mm] */
+  PARAM_TURN_OUT45_PRE_MM,  /* 斜め出 45° の前距離に足す分 [mm] */
+  PARAM_TURN_OUT45_POST_MM, /* 斜め出 45° の後距離に足す分 [mm] */
+  PARAM_TURN_OUT135_PRE_MM,  /* 斜め出 135° の前距離に足す分 [mm] */
+  PARAM_TURN_OUT135_POST_MM, /* 斜め出 135° の後距離に足す分 [mm] */
+  PARAM_TURN_V90_PRE_MM,  /* V90° の前距離に足す分 [mm] */
+  PARAM_TURN_V90_POST_MM, /* V90° の後距離に足す分 [mm] */
   PARAM_COUNT                 /* 値の数(いちばん最後に置く) */
 } param_id_t;
 

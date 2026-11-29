@@ -74,6 +74,7 @@
 #include "drv/timebase.h"
 #include "sys/failsafe.h"
 #include "sys/log.h"
+#include "sys/params.h"
 #include "sys/suction.h"
 #include "sys/ui.h"
 
@@ -89,7 +90,7 @@
 /* 吸引を上げ、制御とログを始める（まだ動かない）。start_on_diagonal は、北東を向けて置いたか（No.5〜9） */
 static void prepare(bool start_on_diagonal)
 {
-  run_fast_set_turn_set(TURN_TEST_TURN_SET);  /* 走らせる組（config/turn_params.h） */
+  run_fast_set_turn_set((int)params_get(PARAM_TURN_TEST_SET));  /* 走らせる組(初めは config/turn_params.h の TURN_TEST_TURN_SET。set turn.test_set で変えられる) */
   run_fast_set_diag_correction(false);  /* ターンの調整では、斜めの補正を入れない（先頭のコメント） */
   suction_ramp_up_to(TURN_TEST_SUCTION_V);  /* 0.5 秒かけて吸引を上げる（sys/suction.c。電圧は config/turn_params.h） */
   ui_wait_ms(TURN_TEST_SUCTION_WAIT_MS);

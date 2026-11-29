@@ -16,6 +16,7 @@
  * ■ 今あるモード（ほかのモードは、中身を作ったときにここに足す。2026-11-10 に、番号の穴をなくし、
  *   似たものを同じモードに集めるように並べ直した。作者が決めた）
  *   モード0 No.1〜4  探索（往復・片道・未知壁探索・未知壁探索＋既知区間加速）
+ *   モード0 No.7・8  吸引探索(MK4。吸いながら 1000mm/s。No.7 は往復、No.8 は未知壁探索＋既知区間加速)
  *   モード0 No.5・6  全面探索（ゴールのあと、まだ見ていない壁がある区画を全部見に行ってからスタートへ戻る。
  *                    No.6 は既知区間加速あり。2026-11-21）
  *   モード1 No.1〜12 最短走行（No.1〜3 は曲がるところが探索と同じ小回りで、直進の速さが No.1 → 3 で速くなる。
@@ -62,6 +63,11 @@
 
 #include <stdio.h>
 
+#include "drv/led.h"
+#include "config/run_params.h"
+#include "ctrl/run.h"
+#include "drv/fan.h"
+#include "sys/suction.h"
 #include "maze/maze_map.h"
 #include "sys/adjust.h"
 #include "sys/encoder_cal.h"
@@ -114,8 +120,8 @@ int mode_get_number(void)
 bool mode_has_action(int mode, int number)
 {
   if (mode == 0) {
-    if (number >= 1 && number <= 6) {
-      return true;  /* 探索（No.5・6 は全面探索） */
+    if (number >= 1 && number <= 8) {
+      return true;  /* 探索（No.5・6 は全面探索、No.7・8 は吸引探索） */
     }
     return false;
   }
@@ -216,7 +222,7 @@ static void select_mode(void)
  * ------------------------------------------------------------------------- */
 
 /* 探索走行をする（No.1 往復、No.2 片道、No.3 未知壁探索、No.4 未知壁探索＋既知区間加速、
- * No.5 全面探索、No.6 全面探索＋既知区間加速） */
+ * No.5 全面探索、No.6 全面探索＋既知区間加速、No.7 吸引探索 往復、No.8 吸引探索 未知壁探索＋既知区間加速） */
 static void run_explore(int number)
 {
   explore_type_t type = EXPLORE_ROUND_TRIP;
@@ -230,9 +236,23 @@ static void run_explore(int number)
     type = EXPLORE_FULL;
   } else if (number == 6) {
     type = EXPLORE_FULL_KNOWN;
+  } else if (number == 7) {
+    type = EXPLORE_ROUND_TRIP;           /* 吸引探索 往復 */
+  } else if (number == 8) {
+    type = EXPLORE_UNKNOWN_WALLS_KNOWN;  /* 吸引探索 未知壁探索 + 既知区間加速 */
   }
 
+  /* 吸引探索(No.7・8。MK4。KOGUMA MK3 の SEARCH_SUCTION と同じ考え): 吸いながら速く探索する */
+  bool suction = (number == 7 || number == 8);
+  if (suction) {
+    suction_ramp_up_to(SUCTION_SEARCH_VOLTAGE_V);
+    run_set_search_speed(SUCTION_SEARCH_SPEED_MM_S, SUCTION_SEARCH_ACCEL_MM_S2);
+  }
   explore_result_t result = explore_run(type, goal_get_x(), goal_get_y(), GOAL_WIDTH, GOAL_HEIGHT);
+  if (suction) {
+    fan_stop();
+    run_set_search_speed(SEARCH_SPEED_MM_S, SEARCH_ACCEL_MM_S2);
+  }
 
   if (result == EXPLORE_RESULT_DONE) {
     ui_signal_ok();  /* 走り終わった（迷路の保存は explore_run() の中で済んでいる） */
@@ -377,8 +397,23 @@ static void run_selected(void)
   }
 }
 
+/* 走り終わったら、ログを Flash に残す(電源を切っても、あとで get log・モード7 No.1 で見られる。sys/log.c)。
+ * 書いているあいだ(1〜2 秒)は外側の 4 個の LED を点けておく(ToraNeko の迷路の保存と同じ合図) */
+static void save_logs(void)
+{
+  if (!log_has_data() && log_get_explore_count() == 0) {
+    return;
+  }
+  led_set(1, true);
+  led_set(2, true);
+  led_set(6, true);
+  led_set(7, true);
+  log_save_to_flash();
+  ui_all_off();
+}
+
 /* 走り終わったときに、PC と BLE でつながっていれば、結果を送る(docs/ble.md の 3 章)。
- * 探索は #EVENT explore_done と迷路とログ、ほかは #EVENT run_done とログ */
+ * 探索は #EVENT explore_done と迷路と探索の判断とログ、ほかは #EVENT run_done とログ */
 static void send_after_run(void)
 {
   if (!cmd_is_link_up() || params_get(PARAM_LINK_AUTO_SEND) < 0.5f) {
@@ -387,6 +422,7 @@ static void send_after_run(void)
   if (s_mode == 0) {
     printf("#EVENT explore_done\r\n");
     output_maze(goal_get_x(), goal_get_y());
+    log_print_explore();
   } else {
     printf("#EVENT run_done\r\n");
   }
@@ -418,6 +454,7 @@ void mode_run_once(void)
     cmd_set_running(true);
     run_selected();
     cmd_set_running(false);
+    save_logs();
     send_after_run();
   }
   if (s_from_command) {

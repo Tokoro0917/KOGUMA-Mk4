@@ -23,7 +23,9 @@
 #include "drv/current.h"
 #include "drv/flash_memory.h"
 #include "drv/uart.h"
+#include "ctrl/control.h"
 #include "ctrl/current_ctrl.h"
+#include "ctrl/run.h"
 #include "maze/maze_map.h"
 #include "sys/cmd.h"
 #include "sys/failsafe.h"
@@ -93,6 +95,15 @@ static bool s_failsafe_cleared = false;
 void boot_enter_bootloader(void) { s_boot_count = s_boot_count + 1; }
 void buzzer_set_mute(bool mute) { s_mute = mute; }
 void current_ctrl_set_limit_mA(float limit_mA) { s_limit_mA = limit_mA; }
+void control_set_use_estimated_speed(bool on) { (void)on; }
+static float s_big90_post_mm = 0.0f;
+void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
+{
+  (void)pre_mm;
+  if (turn == RUN_FAST_TURN_BIG90) {
+    s_big90_post_mm = post_mm;
+  }
+}
 float current_get_battery_v(void) { return 11.82f; }
 bool maze_map_is_visited(int x, int y) { (void)x; (void)y; return false; }
 bool failsafe_is_stopped(void) { return false; }
@@ -104,6 +115,9 @@ int goal_get_y(void) { return 7; }
 int log_get_count(void) { return 0; }
 bool log_has_data(void) { return false; }
 void log_print(void) { s_log_print_count = s_log_print_count + 1; }
+static int s_explore_count = 0;
+int log_get_explore_count(void) { return s_explore_count; }
+void log_print_explore(void) { s_log_print_count = s_log_print_count + 100; }
 bool log_set_kind_by_name(const char *name)
 {
   if (strcmp(name, "current") == 0) {
@@ -209,6 +223,11 @@ static void test_run(void)
   check(params_get(PARAM_CURRENT_LIMIT_MA) == 4000.0f, "名前=値 が入る");
   params_restore();
   check(params_get(PARAM_CURRENT_LIMIT_MA) == 3000.0f, "走り終わったら(params_restore)元の値に戻る");
+  send("run turn_test 1 turn.big90.post_mm=2.5\n");
+  check(cmd_take_run_request(&mode, &number) && mode == 3 && number == 1 && s_big90_post_mm == 2.5f,
+        "run turn_test 1 turn.big90.post_mm=2.5 で、大回り 90° の後距離に 2.5mm 足して走る(ctrl/run.c に渡る)");
+  params_restore();
+  check(s_big90_post_mm == 0.0f, "走り終わったら 0 に戻る");
   send("run turn_test 5\n");
   check(cmd_take_run_request(&mode, &number) && mode == 3 && number == 5, "run turn_test 5 はモード3 No.5");
   send("run explore\n");
@@ -235,6 +254,11 @@ static void test_log(void)
   check(reply_has("#OK log div") && params_get(PARAM_LOG_DIV_MS) == 4.0f, "log div 4 で、走行ログを 4ms ごとにする");
   send("get log\n");
   check(reply_has("#ERR no log") && s_log_print_count == 0, "ログがなければ #ERR no log");
+  send("get explore\n");
+  check(reply_has("#ERR no explore log"), "探索の判断のログがなければ #ERR no explore log");
+  s_explore_count = 3;
+  send("get explore\n");
+  check(s_log_print_count == 100, "あれば探索の判断のログを出す");
 }
 
 static void test_link_and_fw(void)
