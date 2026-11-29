@@ -30,3 +30,17 @@
 | `OPA2354_TI_ja.pdf` | TI OPAx354(受光アンプ、日本語版 Rev.H)。ユーザーから(2026-11-23) |
 | `AN5419_STM32H72x_hardware.pdf` | ST AN5419(STM32H72x/73x のハードウェアの始め方。電源のコンデンサ)。ユーザーから(2026-11-23) |
 | `AN2606_STM32_bootloader.pdf` | ST AN2606(STM32 の書き込み用のプログラム。H72x は USART1 が PA9・PA10 だけ)。ユーザーから(2026-11-23) |
+
+### 充電器(`docs/charger.md`、2026-11-29)
+
+| ファイル | 部品 |
+|---|---|
+| `BQ21040_TI_SLUSCE2D.pdf` | TI BQ21040(1 セルのリニア充電 IC、U1〜U3。SLUSCE2D)。ピンは 6 章、満充電の電圧 4.16〜4.23V・OVP 6.5〜6.8V・KISET 490〜590 は 7.5 章、TS を使わないときは 10kΩ で GND へ(6 章のピンの表) |
+| `B0505S-1WR3_YLPTEC.pdf` | YLPTEC B0505S-1WR3(絶縁の DC-DC、PS1〜PS3、LCSC C2992394。中国語)。ピンは 4 ページ(1 −Vin、2 +Vin、3 −Vout、4 +Vout)、負荷は 10% 以上・抵抗の定格は 5 倍以上(4 ページの 3.)、入出力のコンデンサは表 1 |
+| `B0505S-1WR3_MORNSUN.pdf` | MORNSUN B_S-1WR3(同じ品番の元のメーカー。英語)。入力 1% あたり出力 1.2%(Line Regulation)、負荷 10〜100% で 15% 以下 |
+| `AO3401A_AOS.pdf` | AOS AO3401A(ゆっくり ON にする P-MOSFET、Q1)。VGS(th) −0.5〜−1.3V、VGS ±12V |
+| `1206L110THYR_Littelfuse.pdf` | Littelfuse 1206L110THYR(ポリスイッチ、F1)。保持 1.1A(20°C)・遮断 2.2A・8V、温度ごとの保持電流の表 |
+| `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1) |
+| `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2 の B4B-XH-A)。3A、2.5mm |
+
+SMF5.0A(D1)は上の `SMF_Littelfuse.pdf`。
