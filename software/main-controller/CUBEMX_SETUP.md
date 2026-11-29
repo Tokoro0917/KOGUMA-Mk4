@@ -261,6 +261,8 @@ set_source_files_properties(${APP_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-We
 
 ## 11. VS Code の設定
 
+PC に入れるもの全体(ビルドの道具・STM32CubeProgrammer・Python・ビューア・BLE の道具)の入れ方は [SETUP_PC.md](SETUP_PC.md)。
+
 ToraNeko の `CUBEMX_SETUP.md` の11と同じです(STM32Cube for Visual Studio Code、arm-none-eabi-gcc 11 以降、CMake、Ninja、STM32CubeProgrammer、Serial Monitor)。
 
 - プロジェクトを開く: `software/main-controller/KOGUMA-Mk4/` を VS Code で開き、CMake のプリセット `Debug` を選ぶ
