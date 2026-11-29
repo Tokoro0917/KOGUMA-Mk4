@@ -48,6 +48,8 @@
  *   ./sim_maze --home-reference                             ← 横の壁の補正の目標を、会場で合わせない(家の値のまま)にする
  *   ./sim_maze --gyro-scale 1.01 --gyro-bias-dps 0.14       ← ジャイロの倍率のずれ・かたよりを入れる(初めは どちらもなし)
  *   ./sim_maze --no-heading-reset                           ← 両側の壁で基準の向きをリセットしない(set ctrl.heading_reset 0 と同じ)
+ *   ./sim_maze --no-turn-fix                                ← ターンの向きを直さない(set turn.fix_heading 0 と同じ)
+ *   ./sim_maze --sensor-noise 0.125                         ← 壁センサのゆれを 0.125 倍にする(初めは 1。実機に近いのは 0.1 くらい)
  *   ./sim_maze --trace                                      ← 探索の区画ごとの判断を全部出す
  *   ./sim_maze --motions                                    ← 最短走行の動き(直進・ターン)と、そのときの本当の位置を出す
  *   ./sim_maze --explore 7                                  ← 探索をモード0 の No.7(吸引探索)で走らせる(初めは No.1 往復)
@@ -99,6 +101,10 @@
  * ------------------------------------------------------------------------- */
 
 static bool s_noise = true;               /* センサのゆれを入れるか */
+/* 壁センサのゆれの倍率(--sensor-noise)。1 のとき、ゆれの大きさ(標準偏差)は 値の 1% + 5。
+ * ToraNeko で止まって測ったゆれは約 2(値 1600 のとき。ToraNeko.Mk3 の software/main-controller/logs/20261024_sensor_center-all-walls.txt)で、1 のときの約 1/10。
+ * 走っているときのゆれは、まだ測っていない */
+static float s_sensor_noise_scale = 1.0f;
 static float s_inductance_h = 0.0001f;    /* インダクタンス [H](test/sim_control.c と同じ仮の値) */
 static float s_friction_n = 0.04f;        /* 転がりの摩擦の力 [N](test/sim_control.c と同じ) */
 static int s_explore_number = 1;          /* 探索のモード0 の No.(1〜8。--explore) */
@@ -681,7 +687,7 @@ static int32_t sense(int num, float forward_mm, float left_mm, float angle_deg, 
     table_distance_mm = length_mm * sinf(fabsf(angle_deg) * DEG_TO_RAD) - fabsf(left_mm);
   }
   float value = value_of_mm(num, table_distance_mm) * s_sensor_scale;
-  value = value + noise(value * 0.01f + 5.0f);
+  value = value + noise((value * 0.01f + 5.0f) * s_sensor_noise_scale);
   if (value < 0.0f) {
     value = 0.0f;
   }
@@ -1276,6 +1282,11 @@ int main(int argc, char *argv[])
       i++;
     } else if (strcmp(argv[i], "--home-reference") == 0) {
       s_match_reference = false;
+    } else if (strcmp(argv[i], "--no-turn-fix") == 0) {
+      run_set_turn_heading_fix(false);  /* ctrl/run.c に残るので、このあとの最短走行のどれにも効く */
+    } else if (strcmp(argv[i], "--sensor-noise") == 0 && i + 1 < argc) {
+      s_sensor_noise_scale = atof(argv[i + 1]);
+      i++;
     } else if (strcmp(argv[i], "--no-heading-reset") == 0) {
       run_set_heading_auto_reset(false);  /* ctrl/run.c に残るので、このあとの探索・最短走行のどれにも効く */
     } else if (strcmp(argv[i], "--sensor-scale") == 0 && i + 1 < argc) {
