@@ -16,6 +16,7 @@
 | 左の一覧 | 機体から届いたログ(`#BEGIN LOG …` 〜 `#END LOG`)が 1 つずつ並ぶ。押すとグラフが出る |
 | 「ファイルを開く」 | 前に保存したログ(`.txt`)を読む |
 | 「保存先フォルダ」 | 選ぶと、届いたログを 1 つずつファイルにして自動で保存する(`software/main-controller/logs/` を選ぶ) |
+| 「メモ」の欄 | 書いたこと(例: `R 104mm`)を、次に届いたデータのファイル名(`…_sensor_R-104mm.txt`)と 1 行目(`# memo: R 104mm`)に入れる。壁までの距離の表を作るとき(`software/main-controller/tools/wall_table.py`)は、センサの名前(R・L・F・FL・FR)と距離を書く。測り終わったら消す(ToraNeko と同じ。2026-11-29) |
 | 下のコマンドの欄 | 1 行打って Enter で機体に送る(`get log`、`log current` など。`docs/log.md` の 6 章) |
 | 「書き込み」 | `.bin`(`build/Release/KOGUMA-Mk4.bin`)を選んで「書き込む」。ブートローダに入れて、4KB ずつ送り、CRC を確かめる(`tools/fw.py` と同じ手順) |
 

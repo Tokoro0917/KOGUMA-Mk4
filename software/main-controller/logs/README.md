@@ -11,7 +11,7 @@ ToraNeko.Mk3 の `software/main-controller/logs/` と同じ使い方。
 - **ビューア**(`../../viewer/viewer.html`): 「保存先フォルダ」でこのフォルダを選ぶと、届いたものが 1 つずつ自動で保存される(`../../viewer/README.md`)
 - **mouse.py**(`../tools/mouse.py`): `log`・`explore`・`run`・`listen` で届いたものを、自動で保存する
 
-壁までの距離の表を作るときは、置き方のメモを付けて保存する(`../tools/mouse.py` の `sensor`。ファイルの 1 行目が `# memo: R 104mm` になり、名前は `…_sensor_R-104mm.txt`)。
+壁までの距離の表を作るときは、置き方のメモを付けて保存する(`../tools/mouse.py` の `sensor`、またはビューアの「メモ」の欄。ファイルの 1 行目が `# memo: R 104mm` になり、名前は `…_sensor_R-104mm.txt`)。
 `../tools/wall_table.py` がメモから距離を読む(`../BRINGUP.md` の 10 章の 4)。
 
 ## GitHub に送る

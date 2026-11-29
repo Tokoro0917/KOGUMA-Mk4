@@ -10,8 +10,8 @@ ToraNeko.Mk3 の software/main-controller/tools/wall_table.py から(2026-11-29)
     python tools/wall_table.py logs/*_sensor_*.txt   ← ファイルを選ぶとき(* は、この道具の中でも広げるので、
                                                        Windows の PowerShell・コマンドプロンプトでもそのまま使える)
 
-■ メモの書き方(python tools/mouse.py sensor "R 104mm" の "R 104mm"。ファイルの 1 行目の「# memo: …」になる。
-  ToraNeko はビューアの「メモ」に書いていたが、MK4 のビューアにはメモがない)
+■ メモの書き方(python tools/mouse.py sensor "R 104mm" の "R 104mm"、またはビューアの「メモ」の欄に書く。
+  ファイルの 1 行目の「# memo: …」になり、名前の最後にも付く(…_sensor_R-104mm.txt)。ビューアのメモは 2026-11-29 に ToraNeko から足した)
     R 104mm  … 右のセンサを、右の壁まで 104mm で測った
     L 80mm   … 左のセンサを、左の壁まで 80mm で測った
     F 104mm  … 前のセンサ(左前と右前の両方)を、前の壁まで 104mm で測った

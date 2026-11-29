@@ -181,6 +181,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 4. **壁までの距離の表を作る**(`App/ctrl/wall_dist.c` の先頭の「表の作り方」):
    1. 機体を、右の壁まで 104mm の所に置く(ほかの壁は、今の仮の表を測ったときと同じく左右の壁あり・前の壁なし。前は前の壁だけ)
    2. `python tools/mouse.py --port COM5 sensor "R 104mm"` → 機体に触らずに、前センサへ手をかざして離す。`[保存しました] logs/…_sensor_R-104mm.txt` と出れば成功
+      (ビューアでもよい: 「保存先フォルダ」で `logs/` を選び、「メモ」の欄に `R 104mm` と書いてから、モード5 No.2 で測る。一覧に `[R 104mm]` が付けば成功)
    3. 距離を変えて 1〜2 をくり返す。横は 56・68・80・92・104・116・128mm くらい(まん中の 84mm をはさむ 78mm と 90mm より外にも点を取る)、前は区画の入口(174mm)より遠くまで
    4. `python tools/wall_table.py`(`logs/` の sensor のファイルを全部読む)→ 出た表の行を `wall_dist.c` の同じ名前の行と置きかえる。「注意」が出たら、その点を測り直す
    - 表を変えたら、`test/` で `make sim_maze && ./sim_maze` を走らせて、壁のしきい値(`ctrl/wall_ctrl.h` の `*_WALL_THRESHOLD`)を決め直す。`./sim_maze` と `python3 ../tools/sim_maze_sweep.py` が「しきい値の案」を出す(README の「迷路を通しで走るシミュレーション」)。Windows には、このためのコンパイラを入れていないので、表を push して Claude に頼む

@@ -168,6 +168,7 @@ progress { width: 100%; height: 14px; }
     <span id="status" class="pill">未接続</span>
     <button id="bDir">保存先フォルダ</button>
     <span id="dirName" class="pill">保存しない</span>
+    <input id="memo" type="text" placeholder="メモ(例: R 104mm)" title="ここに書いたことを、次に届いたデータのファイル名と中身(1 行目の # memo:)に入れる。壁までの距離の表を作るとき(tools/wall_table.py)は「センサの名前と距離」を書く" style="width:11em">
     <button id="bOpen">ファイルを開く</button>
     <input id="fOpen" type="file" multiple accept=".txt,.log,.csv" hidden>
     <button id="bFw" title="マイコン(STM32)のプログラムを書き込む">書き込み</button>
@@ -278,11 +279,14 @@ class Parser {
   line(line) {
     this.onLine(line);
     const t = line.trim();
-    if (t.startsWith("#BEGIN ")) {
+    if (t.startsWith("# memo:") && !this.cur) {
+      this.memo = t.slice(7).trim();	// 保存したファイルの先頭のメモ(ToraNeko と同じ)。次のかたまりに付ける
+    } else if (t.startsWith("#BEGIN ")) {
       const parts = t.slice(7).trim().split(/\s+/);
       const params = {};
       for (const p of parts.slice(1)) { const k = p.indexOf("="); if (k > 0) params[p.slice(0, k)] = p.slice(k + 1); }
-      this.cur = { type: parts[0], params, head: t, lines: [], body: [], time: new Date() };
+      this.cur = { type: parts[0], params, head: t, lines: [], body: [], time: new Date(), memo: this.memo || "" };
+      this.memo = "";
     } else if (t.startsWith("#END")) {
       if (this.cur) {
         // 保存する文字は、届いたままの行で作る(頭の空白を消すと、開き直したときに確かめの数が合わなくなる。2026-11-29)
@@ -368,6 +372,13 @@ function addBlock(b, source) {
   b.lastTime = b.time;
   b.id = blocks.length + 1;
   b.source = source;
+  if (b.memo == null) b.memo = "";
+  /* 機体から届いたものには、「メモ」の欄に書いたこと(例: R 104mm)を付ける。ファイルの 1 行目(# memo:)と名前に入る
+   * (ToraNeko のビューアと同じ。tools/wall_table.py が距離を読む。tools/mouse.py の sensor と同じ形。2026-11-29) */
+  if (source === "serial") {
+    const memo = $("memo").value.trim();
+    if (memo) { b.memo = memo; b.raw = `# memo: ${memo}\n` + b.raw; }
+  }
   blocks.push(b);
   if (source === "serial" && !STREAM_TYPES.has(b.type)) autoSave(b);
   if (bulk) return;
@@ -399,7 +410,7 @@ function renderList() {
   }
   for (const b of [...blocks].reverse()) {
     const d = el("div", { class: "blk" + (b === selected ? " sel" : "") },
-      el("div", { class: "t", text: `${(b.type === "LOG" && LOG_KIND_NAME[b.params.kind]) || typeName[b.type] || b.type}  ${timeStr(b.time)}` }),
+      el("div", { class: "t", text: `${(b.type === "LOG" && LOG_KIND_NAME[b.params.kind]) || typeName[b.type] || b.type}  ${timeStr(b.time)}` + (b.memo ? `  [${b.memo}]` : "") }),
       el("div", { class: "s", text: summary(b) + (b.source !== "serial" ? `(${b.source})` : "") + (b.saved ? " ・保存済み" : "") }));
     if (b.type === "LOG" && selected && selected.type === "LOG" && b !== selected) {
       const c = el("label", { class: "cmp" });
@@ -617,7 +628,9 @@ function fileName(b) {
   /* MK4 のログは種類も名前に付ける(20261128-061247_log_run.txt。tools/mouse.py と同じ) */
   let kind = "";
   if (b.type === "LOG" && b.params.kind) { kind = "_" + b.params.kind; }
-  return `${stamp(b.time)}_${b.type.toLowerCase()}${kind}${v}.txt`;
+  /* メモは名前の最後に付ける。ファイル名に使えない文字と空白は - にする(tools/mouse.py と同じく「R 104mm」→「R-104mm」) */
+  const memo = b.memo ? "_" + b.memo.replace(/[\\/:*?"<>|\s]+/g, "-") : "";
+  return `${stamp(b.time)}_${b.type.toLowerCase()}${kind}${v}${memo}.txt`;
 }
 async function pickDir() {
   if (!window.showDirectoryPicker) { alert("このブラウザではフォルダに保存できません。各データの「ファイルに保存」を使ってください。"); return; }

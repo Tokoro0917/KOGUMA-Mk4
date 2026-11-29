@@ -25,7 +25,7 @@
  *      強さを決めるため）。仮の表と同じ 56・68・80・92・104・116・128mm くらい
  *   3. python3 tools/wall_table.py に logs/ の sensor のファイルを全部渡すと（BRINGUP.md の命令）、下の表に貼る行と、新しい表に合わせた横の壁の補正の強さ
  *      （config/ctrl_gains.h の WALL_KP など）、区画のまん中の値（ctrl/wall_ctrl.h の WALL_HOME_CENTER_LEFT・RIGHT）が出る
- *   ToraNeko は、ビューアの「メモ」に書いてから出していた。MK4 のビューアにはメモがないので、mouse.py の sensor を使う
+ *   ビューアで測るときは、ToraNeko と同じく「メモ」の欄に「R 104mm」と書いてから、モード5 No.2 で測る(2026-11-29 にビューアに足した)
  *
  * ■ 表の書き方
  *   - 距離の近い順に並べる。センサの値は、距離が遠くなるほど小さくなること（同じ値が続いてもよい）
