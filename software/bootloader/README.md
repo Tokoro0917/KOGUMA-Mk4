@@ -74,7 +74,7 @@ STLINK-V3MODS(J7)で、`build/Release/KOGUMA-Mk4-bootloader.hex` を書く(STM32
 ## 走るプログラムがやること(STM32 のメインのプログラムを作るとき)
 
 1. リンカの設定(CubeMX が作る `*_FLASH.ld`)の Flash を **`ORIGIN = 0x08010000, LENGTH = 448K`** にする
-2. 起動したらすぐ **`SCB->VTOR = 0x08010000`**(`system_stm32h5xx.c` の `USER_VECT_TAB_ADDRESS` と `VECT_TAB_OFFSET 0x00010000U` でもよい)
+2. 起動したらすぐ **`SCB->VTOR = 0x08010000`**(H5 の `system_stm32h5xx.c` には `USER_VECT_TAB_ADDRESS` はなく、`VECT_TAB_OFFSET 0x00010000U` を CMake で渡す。MK4 はこれ。2026-11-29 に、ビルドしたファイルの `SystemInit` が 0x08010000 を書くことを確かめた)
 3. PC から `fw begin …` を受けたら(止まっているとき): TAMP の `BKP0R` に `0x464C5348` を書き、`NVIC_SystemReset()`。走っているときは `#ERR busy` を返す
 4. 起動したら `#STATUS …` を 1 行送る(PC の道具が「書けた」を確かめる)
 

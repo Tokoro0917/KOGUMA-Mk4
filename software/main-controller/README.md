@@ -68,7 +68,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 |---|---|---|
 | 作り | ToraNeko.Mk3 と同じ(フォルダ・層・名前・書き方・操作・テスト・ステップ) | 2026-11-23 ユーザーの決定 |
 | 開発環境 | `Core/` は CubeMX と同じ形で **Claude が手で書いた**(2026-11-28、ユーザーの決定)+ CMake + VS Code | CubeMX を使える環境がなかったため。あとで CubeMX で `.ioc` を作って生成し直しても、`USER CODE` 欄と `App/` は残る(`CUBEMX_SETUP.md` の 0 章) |
-| ビルド | `KOGUMA-Mk4/` で `cmake --preset Debug && cmake --build --preset Debug` | 成果物は `build/Debug/KOGUMA-Mk4.elf`・`.hex`・`.bin`。2026-11-28 で Flash 173KB(Release 123KB)/ 448KB |
+| ビルド | `KOGUMA-Mk4/` で `cmake --preset Debug && cmake --build --preset Debug` | 成果物は `build/Debug/KOGUMA-Mk4.elf`・`.hex`・`.bin`。2026-11-29 で Flash 179KB(Release 128KB)/ 448KB |
 | プログラムの番地 | **0x08010000 から**(先頭の 64KB はブートローダ) | 最初にブートローダ(`software/bootloader/`)を STLINK で書いておく。そのあとは STLINK でも無線・有線の `fw.py` でも書ける |
 | 書き込み・デバッグ | STLINK-V3MODS(J7) | IWDG(約 50ms)はデバッガで止めているあいだは止まる |
 | 電源 | **LDO**、VOS0 | H562 の VFQFPN68 は LDO だけ |
