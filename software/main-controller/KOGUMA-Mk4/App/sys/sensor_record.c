@@ -105,7 +105,7 @@ static void print_stat(const char *name, const sensor_stat_t *stat, float distan
 }
 
 /* 最後に測ったセンサの値をシリアルに出す。モード7 No.1（ログ出力）でも呼ぶ。まだ測っていなければ何も出さない。
- * ビューア（tools/viewer.html）が 1 つのデータとして受け取って保存できるように、次の形で出す。
+ * ビューア（software/viewer/viewer.html）が 1 つのデータとして受け取って保存できるように、次の形で出す。
  *   #BEGIN SENSOR n=測った回数
  *   sensor,average,min,max,mm
  *   FL,3243.9,3239,3249,84.0     （左前・左・右・右前の順。mm は平均を今の表（ctrl/wall_dist.c）で直した距離）

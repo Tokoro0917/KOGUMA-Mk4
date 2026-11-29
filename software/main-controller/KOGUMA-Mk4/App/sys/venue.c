@@ -193,7 +193,7 @@ static void print_scale_row(const char *name, float scale, float measured, float
 }
 
 /* 今の倍率と壁制御の目標をシリアルに出す。モード7 No.1（ログ出力）でも呼ぶ。
- * ビューア（tools/viewer.html）が受け取れるように、次の形で出す。
+ * ビューア（software/viewer/viewer.html）が受け取れるように、次の形で出す。
  *   #BEGIN CENTER measured=この電源で No.2 を測ったか（1 か 0）
  *   sensor,scale,measured,home
  *   FL,1.0213,924.3,905.0       （左前・左・右・右前の順。home は家の迷路で同じ置き方で測った値）

@@ -10,6 +10,11 @@
  *   ビューアで保存したファイル（または Tera Term のログ）を読み込み、迷路を作り直して、PC で計算した最短経路が
  *   実機の出した最短経路（DIJK_PATH）と同じかを表示する。同じなら 0、違えば 1 を返す。
  *
+ * ■ ビューアの試験の見本を作る(2026-11-29)
+ *   ./test_output --samples ファイル
+ *   モード7 No.1(ログ出力)と同じ output_all() の出力(迷路 → 探索の判断 → 走行ログ → #DONE)を、本物のコードのまま
+ *   ファイルに書く。software/viewer/test/test.js が読んで、ビューアが実機の形を読めるか確かめる
+ *
  * ■ しくみ
  * 出力は printf で出るので、テストのあいだだけ画面ではなく一時ファイルに書かせ（標準出力の付け替え）、
  * あとでそのファイルを 1 行ずつ読み直して調べる。
@@ -445,6 +450,46 @@ static int run_dump(const char *path)
  * 1・2. 迷路
  * ------------------------------------------------------------------------- */
 
+/* 出力の DIJK_CELLS の行を全部読み、通る区画の並びが正しいか調べる(ゴールは左下 (goal_x, goal_y) の 2×2) */
+static void check_route_cells(int goal_x, int goal_y)
+{
+  int cell_x[ROUTE_CELL_MAX];
+  int cell_y[ROUTE_CELL_MAX];
+  int count = 0;
+  bool short_lines = true;  /* どの行も CELLS_PER_LINE(16)区画以下か */
+  for (int i = 0; i < s_line_count; i++) {
+    if (strncmp(s_lines[i], "DIJK_CELLS:", 11) != 0) {
+      continue;
+    }
+    int in_line = 0;
+    char *word = strtok(s_lines[i] + 11, " \r\n");
+    while (word != NULL && count < ROUTE_CELL_MAX) {
+      sscanf(word, "%d,%d", &cell_x[count], &cell_y[count]);
+      count = count + 1;
+      in_line = in_line + 1;
+      word = strtok(NULL, " \r\n");
+    }
+    if (in_line > 16) {
+      short_lines = false;
+    }
+  }
+  check(count == dijkstra_get_route_length(), "DIJK_CELLS の区画の数が、ダイクストラの道の長さと同じ");
+  check(count >= 2 && cell_x[0] == 0 && cell_y[0] == 0 && cell_x[1] == 0 && cell_y[1] == 1,
+        "DIJK_CELLS は、スタート (0,0) → (0,1) から始まる");
+  bool neighbors = true;  /* となりの区画へ 1 つずつ進んでいるか */
+  for (int i = 1; i < count; i++) {
+    int step = abs(cell_x[i] - cell_x[i - 1]) + abs(cell_y[i] - cell_y[i - 1]);
+    if (step != 1) {
+      neighbors = false;
+    }
+  }
+  check(neighbors, "DIJK_CELLS は、となりの区画へ 1 つずつ進む");
+  bool in_goal = count > 0 && cell_x[count - 1] >= goal_x && cell_x[count - 1] < goal_x + 2
+                 && cell_y[count - 1] >= goal_y && cell_y[count - 1] < goal_y + 2;
+  check(in_goal, "DIJK_CELLS は、ゴールの区画で終わる");
+  check(short_lines && count > 16, "DIJK_CELLS は 1 行に 16 区画までで、続きは次の行に書く");
+}
+
 static void test_maze_output(void)
 {
   printf("[1] 迷路：出力を読み直すと、元の迷路と同じになる\n");
@@ -527,6 +572,16 @@ static void test_maze_output(void)
     strcat(s_lines[path_line], " 直進2");
   }
   check(!check_dump(false), "実機の最短経路が PC と違えば、違うと言う");
+
+  /* 通る区画の並び(DIJK_CELLS。ビューアが線を描く)。同じ迷路で、遠いゴール (12,12) にして、
+   * 道が 16 区画より長くなり、行が分かれるようにして調べる */
+  s_random_seed = 8;
+  make_random_map(100, 15);
+  begin_capture();
+  output_maze(12, 12);
+  end_capture();
+  check(find_line("DIJK_PATH:") >= 0, "壁が全部わかっていて少ない迷路には、遠いゴール (12,12) への最短経路もある");
+  check_route_cells(12, 12);
 
   /* ./test_output --dump と同じ：出力をファイルに保存して、そのファイルを確かめる */
   s_random_seed = 8;
@@ -849,10 +904,56 @@ static void test_output_all(void)
  * main
  * ------------------------------------------------------------------------- */
 
+/* ./test_output --samples ファイル:モード7 No.1 と同じ出力(output_all())を、ファイルに書く(ビューアの試験の見本) */
+static int write_samples(const char *path)
+{
+  /* 迷路:壁が全部わかっていて少ない迷路(最短経路がある。上の test_maze_output() と同じ種) */
+  s_random_seed = 8;
+  make_random_map(100, 15);
+
+  /* 探索の判断:スタートから北へ 10 区画、毎回「直進」を選んだことにする */
+  log_explore_start();
+  for (int i = 0; i < 10; i++) {
+    s_fake_ms = (uint32_t)(i * 360);
+    log_record_explore(0, i, 0, false, true, true, 0, 50 + i);
+  }
+
+  /* 走行ログ:1ms おきに 300 行(0.3 秒)。値は make_values() から、速さと向きを少しずつ変える */
+  log_set_kind(LOG_KIND_RUN);
+  log_start(1);
+  for (int i = 0; i < 1200; i++) {
+    log_values_t values = make_values(i);
+    values.speed_mm_s = i * 0.5f;
+    values.angle_deg = i * 0.05f;
+    values.angle_target_deg = i * 0.05f + 0.5f;
+    log_record(values);
+  }
+  log_stop();
+
+  FILE *file = fopen(path, "w+");  /* 読み書き:#END の確かめの数を、書いた文字を読み直して数える(上の uart_crc_finish) */
+  if (file == NULL) {
+    printf("書けない: %s\n", path);
+    return 1;
+  }
+  fflush(stdout);
+  int saved = dup(fileno(stdout));
+  dup2(fileno(file), fileno(stdout));
+  output_all(7, 7);
+  fflush(stdout);
+  dup2(saved, fileno(stdout));
+  close(saved);
+  fclose(file);
+  printf("書きました: %s\n", path);
+  return 0;
+}
+
 int main(int argc, char **argv)
 {
   if (argc == 3 && strcmp(argv[1], "--dump") == 0) {
     return run_dump(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--samples") == 0) {
+    return write_samples(argv[2]);
   }
 
   test_maze_output();

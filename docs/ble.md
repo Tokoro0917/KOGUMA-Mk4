@@ -13,13 +13,13 @@ BLE モジュール **FDK HY0020**(nRF52832、回路は `hardware/kicad/KOGUMA-M
  PC(Chrome の MK3 ビューア + Web Bluetooth、または Python)
    ↑↓ BLE(Nordic UART Service = NUS。2M PHY、データ長の拡張)
  nRF52832(HY0020)… UART と BLE の橋渡しだけ。中身は見ない(@ で始まる行だけ自分で処理)
-   ↑↓ UART 1Mbaud(STM32 の USART1、PB6・PB7)
+   ↑↓ UART 1Mbaud(STM32 の USART1、PB6・PB7。2026-11-29 時点では、まず動かすため 115200。下の「まだ決めていないこと」)
  STM32H562 … 今までどおり UART に文字を書く・読むだけ
 ```
 
 - **STM32 から見ると、今までの UART と同じ**。無線か有線(J7・TP1 の USB シリアル)かを気にしない。同じ決まりで、有線のときもそのまま動く
 - **有線と無線は、両方つないだままでよい**。STM32 に送る線(UART_RX)は、HY0020 と有線(TP1)がどちらもダイオードで L に引くだけ(ワイヤード AND)なので、ぶつからない。機体からの送信は両方に届く(9章)
-- やりとりは **行のテキスト(ASCII、改行で区切る)**。MK3 のビューアの形(`#BEGIN LOG …` の CSV、`tools/mazefile.py` の迷路の形)をそのまま使う。プログラムの書き込みだけは、バイナリを base64 にした行で送る
+- やりとりは **行のテキスト(ASCII、改行で区切る)**。MK3 のビューアの形(`#BEGIN LOG …` の CSV、KOGUMA の迷路の形。迷路は `software/main-controller/KOGUMA-Mk4/App/sys/output.c` の先頭)をそのまま使う。プログラムの書き込みだけは、バイナリを base64 にした行で送る
 
 ## 2. 受信側(PC)がいないとき
 
@@ -62,7 +62,7 @@ BLE モジュール **FDK HY0020**(nRF52832、回路は `hardware/kicad/KOGUMA-M
 #STATUS state=idle batt=11.82 maze=16x16 explored=1 log=3 fs=none mode=0.1 link=1
 #EVENT explore_done
 #BEGIN MAZE size=16 goal_x=7 goal_y=7
-(tools/mazefile.py の形の迷路)
+(KOGUMA の形の迷路。`sys/output.c` の先頭)
 #END MAZE crc=1a2b3c4d len=1234
 #BEGIN EXPLORE n=120
 (探索の判断のログ。docs/log.md の 5 章)
@@ -235,6 +235,7 @@ nRF52 DK の UART のピンは TX P0.06・RX P0.08 で HY0020 の使い方と同
 ## 8. まだ決めていないこと
 
 - UART の速さ: 1Mbaud にする(MK3 は 115200。256KB のログが約 22 秒かかる)。STLINK-V3 の仮想 COM ポートが 1Mbaud で使えるか確かめる
+  - 2026-11-29 時点では、ファームウェア(`Core/Src/usart.c`)・ブートローダ・HY0020・`tools/fw.py`・`mouse.py`・ビューアは、どれも 115200(`CUBEMX_SETUP.md` の「まず動かす」)。1Mbaud にするときは、これらを全部そろえて変える
 - ~~ログの列と、1 回の走行で取る長さ~~ → 2026-11-28 に決めた(`docs/log.md`)
 - `turn_test` のコースと、ずれの測り方(エンコーダ・IMU・壁センサのどれで出口を見るか)
 - 大会の規則(走行中の無線)。大会では、ログの取り出しとパラメータの変更だけに使う
