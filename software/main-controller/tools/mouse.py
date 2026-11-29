@@ -376,8 +376,7 @@ async def main():
     p.add_argument('text')
     p.add_argument('--until', help='この文字で始まる行が来るまで待つ(初めは #OK・#ERR・#STATUS のどれか)')
     p.add_argument('--seconds', type=float, default=3.0, help='待つ長さ(秒)')
-    p = sub.add_parser('log', help='ログを取って保存(get log)')
-    p.add_argument('id', nargs='?')
+    sub.add_parser('log', help='最後のログを取って保存(get log。Flash に残るログは 1 つだけ)')
     sub.add_parser('explore', help='探索の判断のログを取って保存(get explore)')
     sub.add_parser('maze', help='迷路を取って保存(get maze)')
     p = sub.add_parser('sensor', help='壁センサを 1 秒測って、メモを付けて保存(run 5 2)')
@@ -421,10 +420,7 @@ async def main():
         if args.until is None:
             ok = True       # get params のように # で始まらない返事もあるので、来なくても失敗にしない
     elif args.command == 'log':
-        text = 'get log'
-        if args.id is not None:
-            text = 'get log ' + args.id
-        ok = await command_send(link, saver, text, 60.0, '#END LOG')
+        ok = await command_send(link, saver, 'get log', 60.0, '#END LOG')
     elif args.command == 'explore':
         ok = await command_send(link, saver, 'get explore', 60.0, '#END EXPLORE')
     elif args.command == 'maze':
