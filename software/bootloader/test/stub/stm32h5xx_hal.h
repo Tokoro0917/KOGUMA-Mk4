@@ -3,6 +3,7 @@
  *
  * boot_flash.c が使う名前だけを置く。Flash を消す・書くのは test_boot.c が作る(番地 0x08000000 に置いた、Flash の代わりのメモリ)。
  * 走るプログラムへ移る関数(boot_flash_jump_to_app)のためのレジスタ(SysTick・SCB・NVIC)は、ただの変数にする(テストでは呼ばない)。
+ * 下の半分(GPIO・TAMP・時刻)は boot_main.c のため。中身は test_boot_main.c が作る(2026-11-30)
  */
 #ifndef STUB_STM32H5XX_HAL_H
 #define STUB_STM32H5XX_HAL_H
@@ -74,5 +75,53 @@ static inline void __set_MSP(uint32_t stack_top)
 {
   (void)stack_top;
 }
+
+/* ---- boot_main.c のため ---- */
+
+typedef enum {
+  GPIO_PIN_RESET = 0,
+  GPIO_PIN_SET = 1
+} GPIO_PinState;
+
+typedef struct {
+  uint32_t Pin;
+  uint32_t Mode;
+  uint32_t Pull;
+  uint32_t Speed;
+} GPIO_InitTypeDef;
+
+typedef struct {
+  int dummy;
+} GPIO_TypeDef;
+
+typedef struct {
+  volatile uint32_t BKP0R;
+} TAMP_TypeDef;
+
+extern GPIO_TypeDef fake_gpiob;
+extern GPIO_TypeDef fake_gpioc;
+extern TAMP_TypeDef fake_tamp;
+#define GPIOB (&fake_gpiob)
+#define GPIOC (&fake_gpioc)
+#define TAMP (&fake_tamp)
+
+#define GPIO_PIN_7               7U
+#define GPIO_PIN_11              11U
+#define GPIO_MODE_INPUT          0U
+#define GPIO_MODE_OUTPUT_PP      1U
+#define GPIO_NOPULL              0U
+#define GPIO_SPEED_FREQ_LOW      0U
+#define __HAL_RCC_GPIOB_CLK_ENABLE()  ((void)0)
+#define __HAL_RCC_GPIOC_CLK_ENABLE()  ((void)0)
+#define __HAL_RCC_RTCAPB_CLK_ENABLE() ((void)0)
+
+HAL_StatusTypeDef HAL_Init(void);
+void HAL_PWR_EnableBkUpAccess(void);
+void HAL_GPIO_Init(GPIO_TypeDef *port, GPIO_InitTypeDef *init);
+GPIO_PinState HAL_GPIO_ReadPin(GPIO_TypeDef *port, uint16_t pin);
+void HAL_GPIO_WritePin(GPIO_TypeDef *port, uint16_t pin, GPIO_PinState state);
+void HAL_GPIO_TogglePin(GPIO_TypeDef *port, uint16_t pin);
+uint32_t HAL_GetTick(void);
+void HAL_Delay(uint32_t delay_ms);
 
 #endif /* STUB_STM32H5XX_HAL_H */
