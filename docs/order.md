@@ -21,7 +21,10 @@
 | 頼むもの | ファイル・品番 | 材料・仕様 | 数 | 注文先 |
 |---|---|---|---|---|
 | 寸法を確かめるホイール | 京商 MZH131W-N2 | — | 1 | — |
-| 滑り板・スカートのフィルム・電池 | 品番は未定 | — | — | — |
+| 電池 | **Palm Power 3S 180mAh 45C**(30 × 15 × 21.2mm、16.3g。2026-11-29、ユーザー) | 放電のコネクタは届いたら BT2.0 に付け替える | 2(予備 1) | Palm Beach Bots(または取り扱い店) |
+| BT2.0(オス・メス、ケーブル付き) | BETAFPV BT2.0 | 電池と基板の電源のコネクタ | 2〜3 組 | — |
+| 3S のバランス充電器 | 3S のバランス端子で充電できるもの | 直列の電池を 1S の充電器で充電しない(`docs/spec.md`) | 1 | — |
+| 滑り板 | カグスベール(フリーサイズ)を φ5 に切る | 手持ちなら不要 | 1 枚 | — |
 
 JLC3DP の備考(英語、2026-11-26 に注文済み): 「Please do not fill the 1.6mm holes. We will tap M2 threads ourselves.」「Please do not sand or remove the thin contact ribs inside the holes.」「The motor and bearing holes are intentionally 0.1mm undersized for press fit.」
 

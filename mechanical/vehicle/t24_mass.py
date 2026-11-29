@@ -7,7 +7,8 @@ main の機体(vehicle.py v4、56.06g)の作り方で機体を作り(FAST=1)、�
   vehicle.py が t24 の値で作るもの: フレーム(frame t24v10、0.8mm・吸引する面を埋めた、z 2.0〜2.8、2026-11-23)・スカート、基板(t24v1)、ねじ(新しい位置)、ファンの台(継ぎ目 (14, ±20.3))
   なくすもの: 電池のホルダ(BATTERY_HOLDER = False。電池は両面テープで基板に貼る)
   動かすもの: 電池を 1.5mm 上へ(BATTERY_LIFT。電池の下に高さ 1.2mm までの部品を置くので、スペーサーで浮かせる)
-  そのまま: 電池、ファン(モーター・台)、壁センサ、配線、滑り板・スカート
+  電池: 2026-11-29 から Palm Power 3S 180mAh 45C(21.2 × 30 × 15mm、16.3g)に入れ替える
+  そのまま: ファン(モーター・台)、壁センサ、配線、滑り板・スカート
   羽根: 2026-11-26 から、作った羽根 t24v6(mechanical/impeller/impeller_t24v6.step)に入れ替える
 使い方(リポジトリの一番上で): python3 mechanical/vehicle/t24_mass.py → mechanical/vehicle/vehicle_t24_mass.json、mk4_vehicle_t24.step、vehicle_t24.png"""
 import os, sys, json
@@ -53,6 +54,14 @@ _src = _src.replace(_old5, "pass   # 塩ビのシートなし(t24v10)")
 _old2 = "right['mount'] = (mm.build(P2).val(), 'resin')"
 assert _old2 in _src
 _src = _src.replace(_old2, "import mount_t24 as _mt; right['mount'] = (mm.build(_mt.P).val(), 'resin')")
+# 2026-11-29(ユーザー「パルム」「おけ」): 電池を Palm Power 3S 180mAh 45C にする(Palm Beach Bots。30 × 15 × 21.2mm、16.3g、メーカーの値)。
+# 21.2mm を前後、30mm を左右、15mm を高さにして、今までの電池の場所(22.5 × 32mm)の中に置く。それまでは 1S 180mAh(7.5 × 32 × 14)× 3 を立てて並べる仮の形・14.5g
+_old7 = "BAT = dict(x=-5.0, lx=22.5, ly=32.0, lz=14.0)"
+assert _old7 in _src
+_src = _src.replace(_old7, "BAT = dict(x=-5.0, lx=21.2, ly=30.0, lz=15.0)")
+_old8 = "battery=14.5,"
+assert _old8 in _src
+_src = _src.replace(_old8, "battery=16.3,")
 try:
     exec(compile(_src, V['__file__'], 'exec'), V)
 except SystemExit:
