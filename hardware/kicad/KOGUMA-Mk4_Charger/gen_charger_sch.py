@@ -1,13 +1,13 @@
 """充電器(KOGUMA-Mk4_Charger)の回路図を作るスクリプト(2026-11-29)
 
 作るもの:
-  KOGUMA-Mk4_Charger.kicad_sch  回路図(A2 1枚)
+  KOGUMA-Mk4_Charger.kicad_sch  回路図(A3 1枚)
   KOGUMA-Mk4_Charger.kicad_sym  このプロジェクト用の記号(LTC4079、HUSB238、TLV431、単方向の TVS)
   sym-lib-table                 上の記号のライブラリを登録する
 
-回路: USB-C の PD で 15V を受け(HUSB238)、電池ごとに LTC4079 で 3S をまとめて定電流・定電圧で充電する。
+回路: USB-C の PD で 15V を受け(HUSB238)、LTC4079 で 3S をまとめて定電流・定電圧で充電する。
 セルごとのシャント(TLV431 + PNP + 抵抗)が、4.19V を超えようとしたセルの電流を横へ逃がす。
-電池は 2 個(A・B)。中身と部品の決め方は docs/charger.md。
+中身と部品の決め方は docs/charger.md。
 KiCad 7 の形式(version 20230121)で書く。KiCad 9 でそのまま開ける(保存すると 9 の形式になる)。
 
 線(wire)は引かず、ピンごとに短い線とラベル(ネットの名前)を付けてつなぐ。
@@ -522,69 +522,70 @@ def draw_input():
     add_text("D1: TVS(18V まで流れない。静電気・跳ね上がりを 29V で抑える)。C1: HUSB238 の VIN のコンデンサ", 25.4, 185.42)
     add_text("U3: HUSB238。CC の Rd は中にある(5.1kΩ はいらない)。R1 = 14kΩ で 15V を頼み、なければ次に低い電圧を頼む(_002DD)", 25.4, 187.96)
     add_text("  GATE・SDA・SCL は使わない(つながない)", 25.4, 190.5)
-    add_text("F1: ポリスイッチ(24V、0.75A まで)。2 個を充電して約 0.42A", 25.4, 193.04)
+    add_text("F1: ポリスイッチ(24V、0.75A まで)。ふだんは約 0.21A", 25.4, 193.04)
     add_text("D2・D3・R2: 15V が来たときだけ点く緑の LED((15 − 10 − 2)V / 1.5kΩ = 2mA)", 25.4, 195.58)
 
 
-def draw_charger(battery, h, x0, y0):
-    """電池 battery("A" か "B")の充電 IC(LTC4079)。h は部品の番号の百の位(A が 1、B が 2)"""
-    b = battery
-    add_text(f"電池 {b} の充電(LTC4079。3S をまとめて 200mA・12.47V で充電する)", x0, y0, 1.5)
-    place(f"U{h}00", NAME + ":LTC4079", "LTC4079", x0 + 80.0, y0 + 20.32, 0,
-          {"1": "VBUS_F", "2": f"{b}_EN", "3": f"{b}_PROG", "4": "NC", "5": "GND",
-           "10": f"{b}_BAL3", "9": f"{b}_FB", "8": f"{b}_FBG", "7": f"{b}_CHRG", "6": f"{b}_TIMER", "11": "GND"},
+def draw_charger(x0, y0):
+    """電池の充電 IC(LTC4079)とまわりの部品(U100・R101〜R106・C101〜C103・D101)"""
+    add_text("電池の充電(LTC4079。3S をまとめて 200mA・12.47V で充電する)", x0, y0, 1.5)
+    place("U100", NAME + ":LTC4079", "LTC4079", x0 + 80.0, y0 + 20.32, 0,
+          {"1": "VBUS_F", "2": "EN", "3": "PROG", "4": "NC", "5": "GND",
+           "10": "BAL3", "9": "FB", "8": "FBG", "7": "CHRG", "6": "TIMER", "11": "GND"},
           FP_DFN10, "C687269")
     row_y = y0 + 58.42
-    place(f"C{h}01", "Device:C", "1u 50V", x0 + 5.08, row_y, 0, {"1": "VBUS_F", "2": "GND"}, FP_C0603, "C15849")
-    place(f"R{h}01", "Device:R", "220k", x0 + 17.78, row_y, 0, {"1": "VBUS_F", "2": f"{b}_EN"}, FP_R0603, "C22961")
-    place(f"R{h}02", "Device:R", "22k", x0 + 30.48, row_y, 0, {"1": f"{b}_EN", "2": "GND"}, FP_R0603, "C31850")
-    place(f"R{h}03", "Device:R", "1.5k", x0 + 43.18, row_y, 0, {"1": f"{b}_PROG", "2": "GND"}, FP_R0603, "C22843")
-    place(f"C{h}03", "Device:C", "56n", x0 + 55.88, row_y, 0, {"1": f"{b}_TIMER", "2": "GND"}, FP_C0603, "C282072")
-    place(f"R{h}04", "Device:R", "215k 0.1%", x0 + 68.58, row_y, 0, {"1": f"{b}_BAL3", "2": f"{b}_FB"}, FP_R0603, "C861226")
-    place(f"R{h}05", "Device:R", "22.1k 0.1%", x0 + 86.36, row_y, 0, {"1": f"{b}_FB", "2": f"{b}_FBG"}, FP_R0603, "C723484")
-    place(f"C{h}02", "Device:C", "1u 50V", x0 + 104.14, row_y, 0, {"1": f"{b}_BAL3", "2": "GND"}, FP_C0603, "C15849")
-    place(f"R{h}06", "Device:R", "10k", x0 + 116.84, row_y, 0, {"1": "VBUS_F", "2": f"{b}_LED"}, FP_R0603, "C25804")
-    place(f"D{h}01", "Device:LED", "KT-0603R", x0 + 137.16, row_y, 180, {"1": f"{b}_CHRG", "2": f"{b}_LED"}, FP_LED0603, "C2286")
-    add_text(f"R{h}01・R{h}02: EN。入力が 1.19V × 242k / 22k = 13.1V を超えたときだけ充電する(5V・9V・12V では止まっている)", x0, y0 + 73.66)
-    add_text(f"R{h}03: 充電の電流 = 250 × 1.19V / 1.5kΩ = 198mA。C{h}03: 充電の時間の上限 56nF / 18.2nF = 3.1 時間。NTC は使わない(GND へ)", x0, y0 + 76.2)
-    add_text(f"R{h}04・R{h}05: 満充電の電圧 = 1.170V × (1 + 215k / (22.1k + 160Ω)) = 12.47V(1 セル平均 4.16V)。160Ω は FBG の中のスイッチ", x0, y0 + 78.74)
-    add_text(f"D{h}01: 充電中に点く(赤)。電流が 1/10(20mA)まで下がると消える", x0, y0 + 81.28)
+    place("C101", "Device:C", "1u 50V", x0 + 5.08, row_y, 0, {"1": "VBUS_F", "2": "GND"}, FP_C0603, "C15849")
+    place("R101", "Device:R", "220k", x0 + 17.78, row_y, 0, {"1": "VBUS_F", "2": "EN"}, FP_R0603, "C22961")
+    place("R102", "Device:R", "22k", x0 + 30.48, row_y, 0, {"1": "EN", "2": "GND"}, FP_R0603, "C31850")
+    place("R103", "Device:R", "1.5k", x0 + 43.18, row_y, 0, {"1": "PROG", "2": "GND"}, FP_R0603, "C22843")
+    place("C103", "Device:C", "56n", x0 + 55.88, row_y, 0, {"1": "TIMER", "2": "GND"}, FP_C0603, "C282072")
+    place("R104", "Device:R", "215k 0.1%", x0 + 68.58, row_y, 0, {"1": "BAL3", "2": "FB"}, FP_R0603, "C861226")
+    place("R105", "Device:R", "22.1k 0.1%", x0 + 86.36, row_y, 0, {"1": "FB", "2": "FBG"}, FP_R0603, "C723484")
+    place("C102", "Device:C", "1u 50V", x0 + 104.14, row_y, 0, {"1": "BAL3", "2": "GND"}, FP_C0603, "C15849")
+    place("R106", "Device:R", "10k", x0 + 116.84, row_y, 0, {"1": "VBUS_F", "2": "CHRG_LED"}, FP_R0603, "C25804")
+    place("D101", "Device:LED", "KT-0603R", x0 + 137.16, row_y, 180, {"1": "CHRG", "2": "CHRG_LED"}, FP_LED0603, "C2286")
+    add_text("R101・R102: EN。入力が 1.19V × 242k / 22k = 13.1V を超えたときだけ充電する(5V・9V・12V では止まっている)", x0, y0 + 73.66)
+    add_text("R103: 充電の電流 = 250 × 1.19V / 1.5kΩ = 198mA。C103: 充電の時間の上限 56nF / 18.2nF = 3.1 時間。NTC は使わない(GND へ)", x0, y0 + 76.2)
+    add_text("R104・R105: 満充電の電圧 = 1.170V × (1 + 215k / (22.1k + 160Ω)) = 12.47V(1 セル平均 4.16V)。160Ω は FBG の中のスイッチ", x0, y0 + 78.74)
+    add_text("D101: 充電中に点く(赤)。電流が 1/10(20mA)まで下がると消える", x0, y0 + 81.28)
 
 
-def draw_shunt(battery, h, k, x0, y0):
-    """電池 battery のセル k(1〜3)のシャント。セルが約 4.19V を超えようとすると、PNP が電流を R5・R6 へ逃がす"""
-    b = battery
-    plus = f"{b}_BAL{k}"
-    minus = f"{b}_BAL{k - 1}"
+def draw_shunt(k, x0, y0):
+    """セル k(1〜3)のシャント(U1k0・Q1k0・R1k1〜R1k6・C1k1)。
+    セルが約 4.19V を超えようとすると、PNP が電流を R1k5・R1k6 へ逃がす"""
+    plus = f"BAL{k}"
+    minus = f"BAL{k - 1}"
     if k == 1:
         minus = "GND"
-    n = f"{h}{k}"
-    add_text(f"電池 {b} のセル {k} のシャント({minus} が −、{plus} が +)", x0, y0, 1.5)
-    place(f"R{n}1", "Device:R", "47.5k 0.1%", x0 + 5.08, y0 + 20.32, 0, {"1": plus, "2": f"{b}_REF{k}"}, FP_R0603, "C136962")
-    place(f"R{n}2", "Device:R", "20k 0.1%", x0 + 22.86, y0 + 20.32, 0, {"1": f"{b}_REF{k}", "2": minus}, FP_R0603, "C723637")
+    n = f"1{k}"
+    s = f"S{k}_"
+    add_text(f"セル {k} のシャント({minus} が −、{plus} が +)", x0, y0, 1.5)
+    place(f"R{n}1", "Device:R", "47.5k 0.1%", x0 + 5.08, y0 + 20.32, 0, {"1": plus, "2": s + "REF"}, FP_R0603, "C136962")
+    place(f"R{n}2", "Device:R", "20k 0.1%", x0 + 22.86, y0 + 20.32, 0, {"1": s + "REF", "2": minus}, FP_R0603, "C723637")
     place(f"U{n}0", NAME + ":TLV431", "TLV431BFTA", x0 + 55.88, y0 + 20.32, 0,
-          {"1": f"{b}_REF{k}", "2": f"{b}_K{k}", "3": minus}, "Package_TO_SOT_SMD:SOT-23", "C189220")
-    place(f"R{n}4", "Device:R", "330", x0 + 73.66, y0 + 20.32, 0, {"1": f"{b}_B{k}", "2": f"{b}_K{k}"}, FP_R0603, "C23138")
-    place(f"R{n}3", "Device:R", "4.7k", x0 + 86.36, y0 + 20.32, 0, {"1": plus, "2": f"{b}_B{k}"}, FP_R0603, "C23162")
+          {"1": s + "REF", "2": s + "K", "3": minus}, "Package_TO_SOT_SMD:SOT-23", "C189220")
+    place(f"R{n}4", "Device:R", "330", x0 + 73.66, y0 + 20.32, 0, {"1": s + "B", "2": s + "K"}, FP_R0603, "C23138")
+    place(f"R{n}3", "Device:R", "4.7k", x0 + 86.36, y0 + 20.32, 0, {"1": plus, "2": s + "B"}, FP_R0603, "C23162")
     place(f"Q{n}0", "Transistor_BJT:BCX53", "BCX53-16", x0 + 111.76, y0 + 20.32, 0,
-          {"1": f"{b}_B{k}", "2": f"{b}_C{k}", "3": plus}, "Package_TO_SOT_SMD:SOT-89-3", "C47787")
-    place(f"R{n}5", "Device:R", "30 1W", x0 + 129.54, y0 + 20.32, 0, {"1": f"{b}_C{k}", "2": minus}, FP_R2512, "C309607")
-    place(f"R{n}6", "Device:R", "30 1W", x0 + 142.24, y0 + 20.32, 0, {"1": f"{b}_C{k}", "2": minus}, FP_R2512, "C309607")
+          {"1": s + "B", "2": s + "C", "3": plus}, "Package_TO_SOT_SMD:SOT-89-3", "C47787")
+    place(f"R{n}5", "Device:R", "30 1W", x0 + 129.54, y0 + 20.32, 0, {"1": s + "C", "2": minus}, FP_R2512, "C309607")
+    place(f"R{n}6", "Device:R", "30 1W", x0 + 142.24, y0 + 20.32, 0, {"1": s + "C", "2": minus}, FP_R2512, "C309607")
     place(f"C{n}1", "Device:C", "100n", x0 + 154.94, y0 + 20.32, 0, {"1": plus, "2": minus}, FP_C0603, "C14663")
     add_text(f"R{n}1・R{n}2: 1.24V × (1 + 47.5k / 20k) + 0.15µA × 47.5k = 4.19V を超えると U{n}0 が電流を引く", x0, y0 + 38.1)
     add_text(f"U{n}0 → R{n}4 → Q{n}0 のベース: PNP が ON になり、R{n}5・R{n}6(並べて 15Ω)へ最大 約 0.25A 逃がす。R{n}3: ふだんは PNP を OFF に", x0, y0 + 40.64)
 
 
-def draw_battery_connector(reference, battery, x, y):
-    """電池のバランス端子(JST-XH 4ピン)を 1 つ描く。1 番(電池の −)は GND"""
-    add_text(f"電池 {battery} のバランス端子(JST-XH 4ピン。充電の電流もここを通る)", x - 15.24, y - 12.7, 1.5)
-    place(reference, "Connector_Generic:Conn_01x04", "B4B-XH-A", x, y, 0,
-          {"1": "GND", "2": f"{battery}_BAL1", "3": f"{battery}_BAL2", "4": f"{battery}_BAL3"},
+def draw_battery_connector(x, y):
+    """電池のバランス端子 J2(JST-XH 4ピン)。1 番(電池の −)は GND"""
+    add_text("電池のバランス端子(JST-XH 4ピン)", x - 15.24, y - 12.7, 1.5)
+    add_text("充電の電流も 1 番と 4 番を通る", x - 15.24, y - 9.4)
+    place("J2", "Connector_Generic:Conn_01x04", "B4B-XH-A", x, y, 0,
+          {"1": "GND", "2": "BAL1", "3": "BAL2", "4": "BAL3"},
           "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical", "C144395", long_pins=["1"])
-    add_text("1: GND = 電池の −(黒)", x + 15.24, y - 2.54)
-    add_text(f"2: {battery}_BAL1 = セル1 の +", x + 15.24, y)
-    add_text(f"3: {battery}_BAL2 = セル2 の +", x + 15.24, y + 2.54)
-    add_text(f"4: {battery}_BAL3 = 電池の +(12.6V)", x + 15.24, y + 5.08)
+    add_text("1: GND = 電池の −(黒)", x - 15.24, y + 12.7)
+    add_text("2: BAL1 = セル1 の +", x - 15.24, y + 15.24)
+    add_text("3: BAL2 = セル2 の +", x - 15.24, y + 17.78)
+    add_text("4: BAL3 = 電池の +(12.6V)", x - 15.24, y + 20.32)
 
 
 def draw_mounting_holes():
@@ -595,27 +596,22 @@ def draw_mounting_holes():
 
 
 def sheet_text():
-    """回路図のファイル全体(A2。左に入力、真ん中の列が電池 A、右の列が電池 B)"""
+    """回路図のファイル全体(A3。左に入力、真ん中に充電 IC とセル 1〜3 のシャント、右上に電池のバランス端子)"""
     draw_input()
-    draw_charger("A", 1, 198.12, 30.48)
-    draw_shunt("A", 1, 1, 198.12, 121.92)
-    draw_shunt("A", 1, 2, 198.12, 172.72)
-    draw_shunt("A", 1, 3, 198.12, 223.52)
-    draw_battery_connector("J2", "A", 228.6, 289.56)
-    draw_charger("B", 2, 391.16, 30.48)
-    draw_shunt("B", 2, 1, 391.16, 121.92)
-    draw_shunt("B", 2, 2, 391.16, 172.72)
-    draw_shunt("B", 2, 3, 391.16, 223.52)
-    draw_battery_connector("J3", "B", 421.64, 289.56)
+    draw_charger(187.96, 30.48)
+    draw_shunt(1, 187.96, 121.92)
+    draw_shunt(2, 187.96, 165.1)
+    draw_shunt(3, 187.96, 208.28)
+    draw_battery_connector(375.92, 55.88)
     draw_mounting_holes()
 
     text = '(kicad_sch (version 20230121) (generator eeschema)\n\n'
     text += f'  (uuid {ROOT_UUID})\n\n'
-    text += '  (paper "A2")\n\n'
+    text += '  (paper "A3")\n\n'
     text += '  (title_block\n'
-    text += '    (title "KOGUMA-Mk4 充電器(3S の電池 2 個、PD 15V、LTC4079 + セルごとのシャント)")\n'
+    text += '    (title "KOGUMA-Mk4 充電器(3S、PD 15V、LTC4079 + セルごとのシャント)")\n'
     text += '    (date "2026-11-29")\n'
-    text += '    (rev "2.0")\n'
+    text += '    (rev "2.1")\n'
     text += '    (comment 1 "docs/charger.md")\n'
     text += '    (comment 2 "gen_charger_sch.py で作った")\n'
     text += '  )\n\n'

@@ -18,7 +18,7 @@ SCH = os.path.join(HERE, "KOGUMA-Mk4_Charger.kicad_sch")
 
 def expected_nets():
     """こうつながっているはず、の表: {ネットの名前: {"部品-ピン", ...}}。
-    部品の番号: 入力は 1 けた(J1・U3 など)。電池 A は百の位が 1、電池 B は 2。
+    部品の番号: 入力は 1 けた(J1・U3 など)。充電は百の位が 1 で、
     十の位が 0 なら充電 IC(U100・R101 など)、1〜3 ならそのセルのシャント(U110・R111 など)"""
     nets = {}
     nets["GND"] = {"J1-A1", "J1-A12", "J1-B1", "J1-B12", "J1-S1", "D1-2", "C1-2", "U3-9", "U3-11", "R1-2", "D2-1"}
@@ -31,39 +31,37 @@ def expected_nets():
     nets["VBUS_F"] = {"F1-2", "R2-1"}
     nets["PWR_Z"] = {"R2-2", "D3-1"}
     nets["PWR_LED"] = {"D3-2", "D2-2"}
-    for battery, h, connector in [("A", 1, "J2"), ("B", 2, "J3")]:
-        b = battery
-        # 充電 IC(LTC4079)
-        nets["VBUS_F"] |= {f"U{h}00-1", f"C{h}01-1", f"R{h}01-1", f"R{h}06-1"}
-        nets["GND"] |= {f"U{h}00-5", f"U{h}00-11", f"C{h}01-2", f"R{h}02-2", f"R{h}03-2", f"C{h}03-2", f"C{h}02-2", f"{connector}-1"}
-        nets[f"{b}_EN"] = {f"U{h}00-2", f"R{h}01-2", f"R{h}02-1"}
-        nets[f"{b}_PROG"] = {f"U{h}00-3", f"R{h}03-1"}
-        nets[f"{b}_TIMER"] = {f"U{h}00-6", f"C{h}03-1"}
-        nets[f"{b}_CHRG"] = {f"U{h}00-7", f"D{h}01-1"}
-        nets[f"{b}_FBG"] = {f"U{h}00-8", f"R{h}05-2"}
-        nets[f"{b}_FB"] = {f"U{h}00-9", f"R{h}04-2", f"R{h}05-1"}
-        nets[f"{b}_LED"] = {f"R{h}06-2", f"D{h}01-2"}
-        nets[f"{b}_BAL1"] = {f"{connector}-2"}
-        nets[f"{b}_BAL2"] = {f"{connector}-3"}
-        nets[f"{b}_BAL3"] = {f"{connector}-4", f"U{h}00-10", f"R{h}04-1", f"C{h}02-1"}
-        # セルごとのシャント
-        for k in [1, 2, 3]:
-            n = f"{h}{k}"
-            plus = f"{b}_BAL{k}"
-            minus = f"{b}_BAL{k - 1}"
-            if k == 1:
-                minus = "GND"
-            nets[plus] |= {f"R{n}1-1", f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1"}
-            nets[minus] |= {f"R{n}2-2", f"U{n}0-3", f"R{n}5-2", f"R{n}6-2", f"C{n}1-2"}
-            nets[f"{b}_REF{k}"] = {f"R{n}1-2", f"R{n}2-1", f"U{n}0-1"}
-            nets[f"{b}_K{k}"] = {f"U{n}0-2", f"R{n}4-2"}
-            nets[f"{b}_B{k}"] = {f"R{n}4-1", f"R{n}3-2", f"Q{n}0-1"}
-            nets[f"{b}_C{k}"] = {f"Q{n}0-2", f"R{n}5-1", f"R{n}6-1"}
+    # 充電 IC(LTC4079)
+    nets["VBUS_F"] |= {"U100-1", "C101-1", "R101-1", "R106-1"}
+    nets["GND"] |= {"U100-5", "U100-11", "C101-2", "R102-2", "R103-2", "C103-2", "C102-2", "J2-1"}
+    nets["EN"] = {"U100-2", "R101-2", "R102-1"}
+    nets["PROG"] = {"U100-3", "R103-1"}
+    nets["TIMER"] = {"U100-6", "C103-1"}
+    nets["CHRG"] = {"U100-7", "D101-1"}
+    nets["FBG"] = {"U100-8", "R105-2"}
+    nets["FB"] = {"U100-9", "R104-2", "R105-1"}
+    nets["CHRG_LED"] = {"R106-2", "D101-2"}
+    nets["BAL1"] = {"J2-2"}
+    nets["BAL2"] = {"J2-3"}
+    nets["BAL3"] = {"J2-4", "U100-10", "R104-1", "C102-1"}
+    # セルごとのシャント
+    for k in [1, 2, 3]:
+        n = f"1{k}"
+        plus = f"BAL{k}"
+        minus = f"BAL{k - 1}"
+        if k == 1:
+            minus = "GND"
+        nets[plus] |= {f"R{n}1-1", f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1"}
+        nets[minus] |= {f"R{n}2-2", f"U{n}0-3", f"R{n}5-2", f"R{n}6-2", f"C{n}1-2"}
+        nets[f"S{k}_REF"] = {f"R{n}1-2", f"R{n}2-1", f"U{n}0-1"}
+        nets[f"S{k}_K"] = {f"U{n}0-2", f"R{n}4-2"}
+        nets[f"S{k}_B"] = {f"R{n}4-1", f"R{n}3-2", f"Q{n}0-1"}
+        nets[f"S{k}_C"] = {f"Q{n}0-2", f"R{n}5-1", f"R{n}6-1"}
     return nets
 
 
 # つながないピン: USB-C の SBU、HUSB238 の GATE・SDA・SCL、LTC4079 の NTCBIAS
-NOT_CONNECTED = {"J1-A8", "J1-B8", "U3-10", "U3-6", "U3-7", "U100-4", "U200-4"}
+NOT_CONNECTED = {"J1-A8", "J1-B8", "U3-10", "U3-6", "U3-7", "U100-4"}
 
 
 def read_netlist():

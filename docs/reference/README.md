@@ -35,13 +35,13 @@
 
 | ファイル | 部品 |
 |---|---|
-| `LTC4079_ADI.pdf` | ADI LTC4079(60V・250mA のリニアの充電 IC、U100・U200、Rev.A)。ピンは PIN FUNCTIONS(7 ページ)、FB 1.165〜1.175V・ICHG = 250 × 1.19V / RPROG・C/10 は電気的特性の表、分圧の決め方と FBG の 160Ω は 14 ページ、TIMER は 18.2nF で 1 時間、EN 1.19V、θJA 43°C/W |
+| `LTC4079_ADI.pdf` | ADI LTC4079(60V・250mA のリニアの充電 IC、U100、Rev.A)。ピンは PIN FUNCTIONS(7 ページ)、FB 1.165〜1.175V・ICHG = 250 × 1.19V / RPROG・C/10 は電気的特性の表、分圧の決め方と FBG の 160Ω は 14 ページ、TIMER は 18.2nF で 1 時間、EN 1.19V、θJA 43°C/W |
 | `HUSB238_Hynetek.pdf` | Hynetek HUSB238(USB PD の受け側の IC、U3、Rev.2.5。中国語)。ピンは表 1、VSET の抵抗は表 6(14kΩ で 15V)、ISET は表 7(0Ω で 1.25A)、`_002DD` は頼んだ電圧がないと次に低い電圧を頼む(注文の表)。裏のパッド 1.7 × 2.4mm |
 | `TLV431_Diodes.pdf` | Diodes TLV431(1.24V のシャントの基準、U110 など、DS32088)。SOT23 のピンは 1 REF・2 CATHODE・3 ANODE。B は 1.234〜1.246V(25°C)、IREF 0.15µA(最大 0.5µA)、最小の電流 80µA |
 | `BCX53_Nexperia.pdf` | Nexperia BCX53(PNP 80V 1A、SOT-89、Q110 など)。ピンは 1 ベース・2 コレクタ・3 エミッタ、hFE は -16 で 100〜250 |
 | `SMD1210-075-24V_TECHFUSE.pdf` | TECHFUSE SMD1210-075-24V(ポリスイッチ、F1)。24V、保持 0.75A(25°C)、遮断 1.5A |
 | `BZT52C10_CJ.pdf` | CJ BZT52C10(10V のツェナー、D3。15V が来たときだけ電源の LED を点ける)。9.4〜10.6V |
 | `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1。20V 5A) |
-| `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2・J3 の B4B-XH-A)。3A、2.5mm |
+| `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2 の B4B-XH-A)。3A、2.5mm |
 
 SMF18A(D1)は上の `SMF_Littelfuse.pdf`(VR 18V、VBR 20.0〜22.1V、29.2V で抑える)。

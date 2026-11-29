@@ -93,19 +93,11 @@
       },
       {
         "netclass": "Power",
-        "pattern": "/A_BAL*"
+        "pattern": "/BAL*"
       },
       {
         "netclass": "Power",
-        "pattern": "/B_BAL*"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/A_C?"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/B_C?"
+        "pattern": "/S?_C"
       }
     ]
   },
