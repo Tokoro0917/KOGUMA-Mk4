@@ -74,6 +74,12 @@ class BleLink:
         self.client = BleakClient(device)
         await self.client.connect()
         await self.client.start_notify(NUS_TX, self._on_notify)
+        # 前の接続が行の途中で切れていると、HY0020 に書きかけの行が残っていて、次の行の頭にくっつく(@flash が @ で
+        # 始まらなくなる)。改行を 1 つ送って流しておき、その行への返事(#ERR など)は読み捨てる(2026-11-29)
+        await self.client.write_gatt_char(NUS_RX, b'\n', response=False)
+        await asyncio.sleep(0.3)
+        while not self.lines.empty():
+            self.lines.get_nowait()
         print('つながりました')
 
     def _on_notify(self, _sender, data):
@@ -111,6 +117,9 @@ async def wait_for(link, wanted, timeout_s):
         if line:
             print('  (機体)', line)
     return None
+
+
+RETRY_WAIT_S = 0.7   # 送り直す前に待つ長さ [秒](send_image の中の説明)
 
 
 async def drain(link):
@@ -174,6 +183,10 @@ async def send_image(link, image):
             if reply == f'#OK fw {end}':
                 break
             print(f'  {position} から送り直し({reply})')
+            # 送り直す前に、前に送った分が HY0020 から流れきるのを待つ。HY0020 の PC → STM32 の入れ物は 6144 バイトで、
+            # 115200bps(1 秒に約 11.5KB)で流れるので、いっぱいでも約 0.53 秒。待たずに 4KB の組(約 5.9KB)を送ると、
+            # 入れ物があふれて行が欠ける(software/ble/src/stm32_uart.c。2026-11-29)
+            await asyncio.sleep(RETRY_WAIT_S)
             await drain(link)
         else:
             sys.exit('送り直しても返事がない')

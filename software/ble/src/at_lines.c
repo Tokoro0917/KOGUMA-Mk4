@@ -8,7 +8,7 @@
  * PC から:
  *   @reset      … STM32 の NRST を 10ms L にする
  *   @flash      … STM32 をブートローダの書き込みの待ちに入れる
- *   @name <名前> … アドバタイズの名前を変えて Flash に残す
+ *   @name <名前> … アドバタイズの名前を変えて Flash に残す(1〜26 文字でなければ変えずに #ERR)
  *   PC には `#OK @…` か `#ERR …` を返す
  * この行は相手(STM32・PC)には渡さない。
  */
@@ -79,8 +79,12 @@ void at_line_from_pc(const char *line)
 			reply_to_pc("#ERR @flash\n");
 		}
 	} else if (strncmp(command, "@name ", 6) == 0) {
-		ble_link_set_name(command + 6);   /* "@name " の 6 文字のあとが名前 */
-		reply_to_pc("#OK @name\n");
+		/* "@name " の 6 文字のあとが名前。長すぎる・空のときは変えないので、#ERR を返す(2026-11-29) */
+		if (ble_link_set_name(command + 6)) {
+			reply_to_pc("#OK @name\n");
+		} else {
+			reply_to_pc("#ERR @name: 1〜26 文字\n");
+		}
 	} else {
 		LOG_WRN("PC からの知らない行: %s", command);
 		reply_to_pc("#ERR unknown @ command\n");

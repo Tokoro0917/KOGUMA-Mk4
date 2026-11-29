@@ -111,7 +111,7 @@ t,x,v,v_target,w,w_target,angle,...(MK3 と同じ CSV。列は足してよい)
 | `@quiet on`・`@quiet off` | STM32 → nRF | 電波を止める・戻す |
 | `@reset` | PC → nRF | STM32 の NRST を 10ms L にする(STM32 には届けない) |
 | `@flash` | PC → nRF | STM32 をブートローダの書き込みの待ちに入れる: UART_RX を L にしたまま NRST を 10ms L、放してから 50ms 後に UART_RX を放す(6.2) |
-| `@name <名前>` | PC → nRF | アドバタイズの名前を変えて保存 |
+| `@name <名前>` | PC → nRF | アドバタイズの名前を変えて保存(1〜26 文字。返事は `#OK @name`、長すぎるときは変えずに `#ERR @name: 1〜26 文字`。名前を変えたら、`fw.py`・`mouse.py` は `--ble <名前>` で探す) |
 
 ### 4.4 流れの制御(送る速さの調整)
 

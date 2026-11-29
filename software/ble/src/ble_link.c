@@ -331,12 +331,13 @@ void ble_link_set_quiet(bool on)
 	}
 }
 
-void ble_link_set_name(const char *name)
+/* 名前を変えて、Flash に残す。名前の長さが 1〜NAME_MAX 文字でなければ変えずに false(at_lines.c が #ERR を返す) */
+bool ble_link_set_name(const char *name)
 {
 	size_t length = strlen(name);
 
 	if (length == 0 || length > NAME_MAX) {
-		return;
+		return false;
 	}
 	strcpy(adv_name, name);
 	bt_set_name(adv_name);
@@ -347,4 +348,5 @@ void ble_link_set_name(const char *name)
 		start_advertising();
 	}
 	LOG_INF("名前を変えた: %s", adv_name);
+	return true;
 }

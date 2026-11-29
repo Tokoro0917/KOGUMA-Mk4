@@ -52,7 +52,7 @@ int ble_link_queue_fill_percent(void);
 void ble_link_set_quiet(bool quiet);
 
 /* アドバタイズの名前を変えて、Flash に残す(@name) */
-void ble_link_set_name(const char *name);
+bool ble_link_set_name(const char *name);
 
 /* ---- at_lines.c ---- */
 

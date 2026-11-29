@@ -555,6 +555,9 @@ async function connectBle() {
       serialParser.feed(text);
     });
     await tx.startNotifications();
+    /* 前の接続が行の途中で切れていると、HY0020 に書きかけの行が残っていて、次の行の頭にくっつく(@flash が @ で始まらなくなる)。
+     * 改行を 1 つ送って流しておく(2026-11-29。その行への返事の #ERR がコンソールに出ることがあるが、害はない) */
+    await rx.writeValueWithoutResponse(new TextEncoder().encode("\n"));
     bleDevice.addEventListener("gattserverdisconnected", () => { addLine("[無線が切れました]"); disconnectedUI(); });
     /* 1 回に書ける大きさは MTU で決まる(HY0020 は 247 − 3)。Chrome は MTU を教えてくれないので、
      * 180 バイトで書いてみて、失敗したら 20 バイト(いちばん小さい MTU)に落とす */
@@ -601,6 +604,8 @@ function lineWaitersCheck(line) {
 async function sendCommand() {
   const c = $("cmd").value.trim();
   if (!c || !link) return;
+  /* 書き込みのあいだは送らない(書き込みの行は何回かに分けて送るので、そのあいだに入ると、その行が壊れる。2026-11-29) */
+  if (fw.busy) { addLine("[書き込みのあいだは、コマンドを送れません。終わってから送ってください]"); return; }
   addLine("> " + c);
   try { await sendLine(c); $("cmd").value = ""; } catch (e) { addLine("[送れませんでした: " + e.message + "]"); }
 }
@@ -1985,9 +1990,16 @@ async function fwAsk(text, test, ms) {
   return p;
 }
 async function fwEnterBootloader(header) {
-  let r = await fwAsk(header, (l) => l.startsWith("#OK fw begin") || l.startsWith("#BOOT ready"), 1500);
+  /* 走るプログラムが fw begin を受けると「#REBOOT bootloader」を返してリセットし、ブートローダが「#BOOT ready」を出す
+   * (sys/cmd.c)。このときブートローダは fw begin をまだ受けていないので、下で送り直す。
+   * #REBOOT と #BOOT ready が同じかたまりで届いても取りこぼさないように、1 つの待ちのなかで #REBOOT を見たかを覚えておく(2026-11-29) */
+  let rebooted = false;
+  let r = await fwAsk(header, (l) => {
+    if (l.startsWith("#REBOOT")) { rebooted = true; return false; }
+    return l.startsWith("#OK fw begin") || l.startsWith("#BOOT ready");
+  }, 3000);
   if (r === "#OK fw begin") return;	// もうブートローダにいた(消し終わった)
-  if (r && r.startsWith("#BOOT ready")) {
+  if (r && r.startsWith("#BOOT ready") && !rebooted) {
     /* はじめの返事が #BOOT ready なら、ブートローダはもう待っていて、いま送った fw begin を受けて消している途中
      * (待っているあいだ 10 秒ごとに出す #BOOT ready が、先に届いた)。送り直すと 2 回消すので、まず #OK fw begin を待つ(2026-11-29) */
     const done = await waitLine((l) => l === "#OK fw begin" || l.startsWith("#ERR"), 10000);
@@ -2022,7 +2034,7 @@ async function fwSendImage(image) {
       for (const l of lines) await sendLine(l);
       const r = await p;
       if (r === `#OK fw ${end}`) ok = true;
-      else { fwLog(`${pos} から送り直し(${r || "返事なし"})`); await sleep(300); }	// 遅れて届く古い返事を流してから
+      else { fwLog(`${pos} から送り直し(${r || "返事なし"})`); await sleep(800); }	// 遅れて届く古い返事と、HY0020 にたまった前の分(6144 バイトで約 0.53 秒)が流れきってから(tools/fw.py の RETRY_WAIT_S)
     }
     if (!ok) throw new Error("送り直しても返事がない");
     pos = end;
