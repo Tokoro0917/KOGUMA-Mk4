@@ -242,6 +242,15 @@ static float heading_error_now_deg(float angle_deg)
   return heading_error_from_grid_deg(angle_deg);
 }
 
+/* 今のジャイロの角度の、いちばん近い迷路の向き(基準の向きから 45° ごと。縦横と斜め)からのずれ [deg](+ なら左を向いている)。
+ * 大回り・斜めのターンを始めるときに、曲がる角度をこの分だけ直して、ターンが迷路の向きでちょうど終わるようにする(ctrl/run.c) */
+float control_get_heading_error_45_deg(void)
+{
+  float turned_deg = imu_get_angle_deg() - s_heading_reference_deg;
+  float eighth_count = roundf(turned_deg / 45.0f);  /* roundf は、いちばん近い整数にする(math.h) */
+  return turned_deg - eighth_count * 45.0f;
+}
+
 /* 今の向きを、迷路の向き（90° ごと）とみなして、基準の向きをリセットする。
  * 壁で姿勢を合わせたあとに呼ぶ（ctrl/run.c）。割り込みの中（両側の壁が続いたとき）からも呼ぶ */
 void control_reset_heading_reference(void)
