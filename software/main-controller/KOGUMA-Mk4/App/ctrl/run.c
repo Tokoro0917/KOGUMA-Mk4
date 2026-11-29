@@ -87,6 +87,8 @@
 #include "sys/failsafe.h"
 #include "sys/log.h"
 
+static bool s_turn_heading_fix = true;  /* run_set_turn_heading_fix() */
+
 #ifndef TURN_HEADING_FIX_LIMIT_DEG  /* PC のシミュレーション(test/sim_maze.c)が -D で 0 にして、直さないときとくらべられるように */
 #define TURN_HEADING_FIX_LIMIT_DEG 5.0f  /* 大回り・斜めのターンで、迷路の向きとのずれを直すいちばん大きい角度 [deg](fast_turn()) */
 #endif
@@ -883,6 +885,9 @@ static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left)
    * 大きさで曲がるので、同じ傾きでも 2 倍ずれる。test/sim_maze.c で、迷路 15 個のうち 9 件が当たった → 直すと 0 件)。
    * たとえば左を向いて(+1.5°)いて左に 90° 曲がるときは、88.5° だけ曲がる。読み違いで大きく直さないように ±5° まで */
   float heading_error_deg = control_get_heading_error_45_deg();
+  if (!s_turn_heading_fix) {
+    heading_error_deg = 0.0f;  /* 直さない(set turn.fix_heading 0。ToraNeko と同じ) */
+  }
   if (heading_error_deg > TURN_HEADING_FIX_LIMIT_DEG) {
     heading_error_deg = TURN_HEADING_FIX_LIMIT_DEG;
   }
@@ -896,6 +901,14 @@ static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left)
   }
   trajectory_start_straight(post_mm, speed_mm_s, speed_mm_s, SEARCH_ACCEL_MM_S2);
   wait_until_done();
+}
+
+/* 大回り・斜めのターンを、迷路の向きでちょうど終わるように直す(true)・直さない(false)。sys/params.c の turn.fix_heading で決める。
+ * ジャイロの倍率がずれていると、迷路の向き(ジャイロで決める)もずれるので、直すと少し悪くなる(README の
+ * 「迷路を通しで走るシミュレーション」)。実機で両方を走らせてくらべるため、切り替えられるようにした(2026-11-29) */
+void run_set_turn_heading_fix(bool on)
+{
+  s_turn_heading_fix = on;
 }
 
 /* 大回り・斜めのターンで使う、ターンの値の組（1〜6 のどれか。config/turn_params.h の「■ ターンの組」）。
