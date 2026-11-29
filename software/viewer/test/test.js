@@ -1,6 +1,8 @@
-// ビューアの試験(Playwright)。使い方: OUT_DIR=/tmp python3 make_sample.py && OUT_DIR=/tmp node test.js
+// ビューアの試験(Playwright)。使い方は ../README.md の「試験」
 // ビューアの試験(Playwright): 見本のログを読ませて描けるか、にせの機体(ブートローダと同じ動き)で書き込めるか
+// 本物のファームウェアの出力(test_output --samples で作る sample_firmware.txt)があれば、それも読んで確かめる(2026-11-29)
 const { chromium } = require('playwright');
+const fs = require('fs');
 const path = require('path');
 const OUT = process.env.OUT_DIR || '/tmp';                                      // 見本のファイルと、画面の写真を置く所
 const VIEWER = 'file://' + path.resolve(__dirname, '..', 'viewer.html');
@@ -21,6 +23,54 @@ const VIEWER = 'file://' + path.resolve(__dirname, '..', 'viewer.html');
     await p.screenshot({ path: `${OUT}/v_${names[k]}.png` });
     console.log(names[k], 'グラフ', await p.$$eval('canvas', (c) => c.length), '題', await p.$eval('#view h2', (h) => h.textContent));
   }
+  const problems = [];
+  // make_sample.py の見本も、確かめの数がどれも合うか
+  const sampleCrc = await p.evaluate(() => blocks.map((b) => b.crcOk));
+  if (!sampleCrc.every((ok) => ok === true)) problems.push(`make_sample.py の見本の確かめの数: ${JSON.stringify(sampleCrc)}`);
+  // 本物のファームウェアの出力(モード7 No.1 と同じ output_all()。迷路 → 探索の判断 → 走行ログ)を読む
+  const fwSample = OUT + '/sample_firmware.txt';
+  if (fs.existsSync(fwSample)) {
+    const before = await p.evaluate(() => blocks.length);
+    await p.setInputFiles('#fOpen', fwSample);
+    await p.waitForTimeout(800);
+    const got = await p.evaluate((n) => blocks.slice(n).map((b) => {
+      // 保存する文字(b.raw)を、もう一度読んでも確かめの数が合うか(ファイルに保存して開き直したのと同じ)
+      const again = [];
+      const q = new Parser(() => {}, (x) => again.push(x));
+      q.feed(b.raw); q.flush();
+      return { type: b.type, crcOk: b.crcOk, againOk: again.length === 1 && again[0].crcOk };
+    }), before);
+    console.log('本物の出力:', JSON.stringify(got));
+    for (const t of ['MAZE', 'EXPLORE', 'LOG']) {
+      const b = got.find((x) => x.type === t);
+      if (!b) problems.push(`${t} が読めない`);
+      else if (b.crcOk !== true) problems.push(`${t} の確かめの数が合わない`);
+      else if (b.againOk !== true) problems.push(`${t} を保存して読み直すと、確かめの数が合わない`);
+    }
+    // 迷路を選ぶと、最短経路の線を描くか(DIJK_CELLS を読む)
+    await p.evaluate(() => select(blocks.filter((b) => b.type === 'MAZE').pop()));
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: `${OUT}/v_maze.png` });
+    const mazeText = await p.$eval('#view', (e) => e.textContent);
+    if (!mazeText.includes('青の線')) problems.push('迷路に最短経路の線が描かれない(「最短経路はない」と出る)');
+  } else {
+    console.log(`(${fwSample} がないので、本物の出力の確かめはしない。../README.md の「試験」)`);
+  }
+  // 行の頭に空白がある出力(調整の結果 RESULT。sys/adjust.c)も、保存して読み直したときに確かめの数が合うか
+  const resultOk = await p.evaluate(() => {
+    const body = ['Straight: target 574.0 mm', '  front 1: 3.2 mm', '    FL 3243.9'];
+    const bytes = new TextEncoder().encode(body.map((l) => l + '\n').join(''));
+    const text = '#BEGIN RESULT\r\n' + body.map((l) => l + '\r\n').join('') + `#END RESULT crc=${crc32(bytes).toString(16).padStart(8, '0')} len=${bytes.length}\r\n`;
+    const first = [];
+    new Parser(() => {}, (x) => first.push(x)).feed(text);
+    const again = [];
+    new Parser(() => {}, (x) => again.push(x)).feed(first[0].raw);
+    return first[0].crcOk === true && again[0].crcOk === true;
+  });
+  if (!resultOk) problems.push('行の頭に空白がある RESULT を保存して読み直すと、確かめの数が合わない');
+  console.log('本物の出力の確かめ:', problems.length ? problems : 'すべてよい');
+  if (problems.length) process.exitCode = 1;
+
   // 書き込み: にせの機体をつなぐ。30 行目を落とし、最初は走るプログラムのふり(返事なし)で @flash を使わせる
   await p.click('#bFw');
   await p.waitForTimeout(200);

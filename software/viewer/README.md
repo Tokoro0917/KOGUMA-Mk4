@@ -35,10 +35,19 @@
 
 ## 試験
 
-`test/` に Playwright の試験があります(見本のログ 4 種類を描けるか、にせの機体に書き込めるか。途中の行を 1 つ落とし、`@flash` を使わせる)。
+`test/` に Playwright の試験があります。
+
+- 見本のログ 4 種類(`make_sample.py` が作る)を描けるか。どれも確かめの数(crc)が合うか
+- **本物のファームウェアの出力**(モード7 No.1 と同じ迷路 → 探索の判断 → 走行ログを、`test_output --samples` が本物のコードで作る。2026-11-29)を読めるか: 確かめの数が合うか、保存して読み直しても合うか、迷路に最短経路の線を描くか
+- 行の頭に空白がある出力(調整の結果 RESULT)を、保存して読み直しても確かめの数が合うか
+- にせの機体に書き込めるか(途中の行を 1 つ落とし、`@flash` を使わせる)
+
+```bash
+cd software/main-controller/test && make test_output && ./test_output --samples /tmp/sample_firmware.txt
+```
 
 ```bash
 cd software/viewer/test && OUT_DIR=/tmp python3 make_sample.py && OUT_DIR=/tmp node test.js
 ```
 
-`エラー: []` と「書けました」が出れば成功。画面の写真が `/tmp/v_*.png` にできます。**実機ではまだ試していない。**
+`本物の出力の確かめ: すべてよい`・`エラー: []`・「書けました」が出れば成功(だめなら、終わりのコードが 1)。画面の写真が `/tmp/v_*.png` にできます。**実機ではまだ試していない。**

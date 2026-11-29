@@ -14,6 +14,8 @@ Claude が作者の PC の上で動かして、書き込み → 走らせる →
     python tools/mouse.py sensor "R 104mm"             ← 壁センサを 1 秒測って、メモを付けて保存(run 5 2。手をかざして離すと測る)
                                                          メモは tools/wall_table.py が読む形(R・L・F・FL・FR と距離)
     python tools/mouse.py run turn_test 1 turn.big90.post_mm=0.5   ← 走らせて、終わったら届くログを保存
+    (有線では、走り終わりにログが自動で来ないので、status で走り終わりを待ってから get log で取る)
+    python tools/mouse.py maze                         ← 迷路を取って保存(get maze)
     (機体が #ERR を返したら、待たずに止まる。走っているあいだに送ると #ERR busy)
     python tools/mouse.py listen --seconds 60          ← 60 秒の間、届いたものを表示・保存
     python tools/mouse.py listen --seconds 60 --save   ← 届いた行を全部、logs/日時_listen.txt にも残す
@@ -133,7 +135,9 @@ async def open_link(args):
 async def receive(link, saver, timeout_s, until):
     """timeout_s 秒の間、届いた行を表示して、かたまりを保存する。
     until が与えられていれば、その文字で始まる行が来たところで止まる。止まった行(なければ None)を返す。
-    #ERR の行が来たときも止まる(断られたのに、#END LOG などを待ち続けないため)"""
+    #ERR の行が来たときも止まる(断られたのに、#END LOG などを待ち続けないため)。
+    #BEGIN 〜 #END のかたまりの途中では止まらない(until が '#' のとき、#BEGIN MAZE で止まって、
+    迷路を保存しそこねないように。2026-11-29)。かたまりは #END の行で終わり、そこで止まれる"""
     end = time.time() + timeout_s
     while time.time() < end:
         line = await link.read_line(end - time.time())
@@ -144,6 +148,8 @@ async def receive(link, saver, timeout_s, until):
         # かたまりの中身(数千行)は表示しない。#BEGIN と #END だけ
         if saver.lines is None or line.startswith('#BEGIN'):
             print(line)
+        if saver.lines is not None:
+            continue            # かたまりの途中(#BEGIN の行もここ)。#END まで受ける
         if until is not None and line.startswith(until):
             return line
         if until is not None and line.startswith('#ERR'):
@@ -162,6 +168,61 @@ async def command_send(link, saver, text, timeout_s, until):
     if until is not None and until != '#' and reply.startswith('#ERR'):
         return False        # 断られた(返事はもう表示してある)
     return True
+
+
+def status_value(line, name):
+    """#STATUS の行の name= の値(state= なら running・idle・failsafe、log= ならログの行の数)。なければ ''"""
+    for word in line.split():
+        if word.startswith(name + '='):
+            return word[len(name) + 1:]
+    return ''
+
+
+async def ask_status(link, saver):
+    """status を送って、#STATUS の行を返す(来なければ None)"""
+    await link.send('status\n')
+    reply = await receive(link, saver, 2.0, '#STATUS')
+    if reply is not None and reply.startswith('#STATUS'):
+        return reply
+    return None
+
+
+async def command_run_wired(link, saver, words, timeout_s):
+    """有線で走らせて、走り終わったらログを取る。
+    機体は、走り終わりのログを BLE でつながっているときだけ自動で送る(sys/mode.c の send_after_run。有線では @link up が
+    来ないので送らない)。そこで有線では、0.5 秒ごとに status を送って走り終わりを待ち、get log でログを取る。
+    走り終わりは、次のどちらかで知る:
+      - 走っていた(state=running)のが、running でなくなった
+      - running でないときに、ログの行の数(log=)が走る前と変わっていた(0.5 秒より短い走りで、running を見のがしたとき。
+        走るたびにログを取り直すので、行の数が変わる)"""
+    before = await ask_status(link, saver)
+    log_count_before = ''
+    if before is not None:
+        log_count_before = status_value(before, 'log')
+    ok = await command_send(link, saver, 'run ' + words, 5.0, '#OK run')
+    if not ok:
+        return False
+    print('手をかざして離すと走り出します。走り終わるのを待ちます(0.5 秒ごとに status を見る)')
+    end = time.time() + timeout_s
+    seen_running = False
+    finished = False
+    while time.time() < end and not finished:
+        reply = await ask_status(link, saver)
+        if reply is not None:
+            state = status_value(reply, 'state')
+            log_count = status_value(reply, 'log')
+            if state == 'running':
+                seen_running = True
+            elif seen_running:
+                finished = True     # 走っていたのが、止まった(idle か failsafe)
+            elif log_count != log_count_before:
+                finished = True     # running を見のがしたが、ログが変わっていた
+        if not finished:
+            await asyncio.sleep(0.5)
+    if not finished:
+        print(f'[{timeout_s} 秒待ったが、走り終わらない]')
+        return False
+    return await command_send(link, saver, 'get log', 60.0, '#END LOG')
 
 
 async def command_fw(link, path):
@@ -302,6 +363,7 @@ async def main():
     p = sub.add_parser('log', help='ログを取って保存(get log)')
     p.add_argument('id', nargs='?')
     sub.add_parser('explore', help='探索の判断のログを取って保存(get explore)')
+    sub.add_parser('maze', help='迷路を取って保存(get maze)')
     p = sub.add_parser('sensor', help='壁センサを 1 秒測って、メモを付けて保存(run 5 2)')
     p.add_argument('memo', help='測った置き方("R 104mm" など。tools/wall_table.py が読む)')
     p.add_argument('--seconds', type=float, default=60.0, help='待つ長さ(秒)')
@@ -349,11 +411,16 @@ async def main():
         ok = await command_send(link, saver, text, 60.0, '#END LOG')
     elif args.command == 'explore':
         ok = await command_send(link, saver, 'get explore', 60.0, '#END EXPLORE')
+    elif args.command == 'maze':
+        ok = await command_send(link, saver, 'get maze', 60.0, '#END MAZE')
     elif args.command == 'sensor':
         print('機体の前に手をかざして離すと、1 秒測ります')
         ok = await command_send(link, saver, 'run 5 2', args.seconds, '#END SENSOR')
     elif args.command == 'run':
-        ok = await command_send(link, saver, 'run ' + ' '.join(args.words), args.seconds, '#END LOG')
+        if args.port:
+            ok = await command_run_wired(link, saver, ' '.join(args.words), args.seconds)
+        else:
+            ok = await command_send(link, saver, 'run ' + ' '.join(args.words), args.seconds, '#END LOG')
     elif args.command == 'listen':
         if args.save:
             saver.all_lines = []

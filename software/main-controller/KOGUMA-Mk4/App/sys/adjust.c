@@ -313,7 +313,7 @@ static void print_failsafe_reason(void)
 }
 
 /* 最後に走らせた動きの結果と、探索の待ち時間・前壁補正の量をシリアルに出す。モード7 No.1（ログ出力）でも呼ぶ。
- * ビューア（tools/viewer.html）が 1 つのデータとして受け取って保存できるように、
+ * ビューア（software/viewer/viewer.html）が 1 つのデータとして受け取って保存できるように、
  * #BEGIN RESULT と #END RESULT ではさむ。出すものがなければ何も出さない。電源を切ると消える（走行ログと同じ） */
 void adjust_print_last_result(void)
 {
