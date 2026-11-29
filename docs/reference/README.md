@@ -44,6 +44,8 @@
 | `BQ7718_TI.pdf` | TI BQ7718(2〜5 セルの過電圧の見張り、U200、SLUSAX1L)。BQ771817 は 4.275V・ヒステリシス 50mV・遅れ 1 秒・OUT は CMOS で High。ピンは表 6-1、3 セルのつなぎ方は図 9-10(V5・V4・V3 をまとめる)、RIN 1kΩ・CIN 0.01〜0.1µF・RVD 100Ω〜1kΩ・CVD 0.1µF は表 9-1。足の形(DPJ0008A)は最後の EXAMPLE BOARD LAYOUT: パッド 0.7 × 0.25mm、列の間 3.7mm、ピッチ 0.65mm、裏のパッド 2.3 × 2.3mm |
 | `NCP18_Murata.pdf` | Murata NCP18 シリーズ(0603 の NTC、TH1 は NCP18XH103F03RB = 10kΩ・B 3380K)。温度と抵抗の表: 75°C で 1.925kΩ、80°C で 1.669kΩ(基板の温度で充電を止める所 1.87kΩ ≈ 76°C の確かめ) |
 | `2N7002_onsemi.pdf` | onsemi 2N7002(N チャネル MOSFET 60V、SOT-23、Q201・Q202。部品は CJ の 2N7002)。ピンは 1 ゲート・2 ソース・3 ドレイン、しきい値 最大 2.5V |
+| `AO3401A_AOS.pdf` | AOS AO3401A(P チャネル MOSFET 30V、SOT-23、ラッチの Q204)。ピンは 1 ゲート・2 ソース・3 ドレイン、VGS は ±12V まで(15V のときは R207・R208 で半分にする)、しきい値 −0.5〜−1.3V |
+| `1N4148W_Semtech.pdf` | 1N4148W(小信号ダイオード 75V、SOD-123、ラッチの D202)。1 番がカソード |
 | `BZT52C10_CJ.pdf` | CJ BZT52C10(10V のツェナー、D3。15V が来たときだけ電源の LED を点ける)。9.4〜10.6V |
 | `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1。20V 5A) |
 | `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2 の B4B-XH-A)。3A、2.5mm |
