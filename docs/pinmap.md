@@ -23,7 +23,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 
 | ピン番号 | ピン | 機能 | ネット名 | 用途 |
 |---|---|---|---|---|
-| 2 | PC13 | GPIO_Output | LED_WALL_FR | 壁の表示 FR(D113、前の右の角。2026-11-27。PC13 は 3mA・2MHz まで) |
+| 2 | PC13 | GPIO_Output | LED_WALL_FR | 壁の表示 FR(D113、前の右の角。2026-11-27。PC13 は 3mA・2MHz まで)。**L で点く**: データシート(DS14258 のピンの表の注 3)は「PC13〜15 は電流を出すのに使ってはいけない(LED を点けるなど)」としているので、D113 のアノードを +3V3、カソードを R113(1k)を通して PC13 にする(PC13 が電流を吸う向き。2026-11-29、作者の判断。**t24 の回路図・配線は作者が直す**。ファームウェアは drv/led.c で L を点灯にしてある) |
 | 3 | PC14-OSC32_IN | GPIO_Input | SW | スイッチ |
 | 4 | PC15-OSC32_OUT | GPIO_Output | ENC_CAL | エンコーダの校正(MT6835 の CAL_EN、左右共通) |
 | 5 | PH0-OSC_IN | RCC_OSC_IN | OSC_IN | 発振子(HSE、10MHz) |
