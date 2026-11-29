@@ -364,6 +364,38 @@ static void test_speed_dependent_accel(void)
   check(fabsf(trajectory_get_speed_mm_s() - reach_mm_s) < 0.01f, "頼んだ終わりの速さで終わる");
 }
 
+/* 11. 残りが短すぎて、決めた加速度では止まりきれないとき(2026-11-29):
+ *     1000mm/s から 60mm で止まる(6000mm/s² なら 83mm 要る)。速さを 1 回で下げず、なめらかに下げる */
+static void test_short_decel(void)
+{
+  printf("[11] 止まりきれない短い直進\n");
+  trajectory_reset();
+  trajectory_start_straight(500.0f, 1000.0f, 1000.0f, 6000.0f);
+  run_until_done();
+  check(fabsf(trajectory_get_speed_mm_s() - 1000.0f) < 0.001f, "(確かめ)1000mm/s になった");
+  trajectory_start_straight(60.0f, 1000.0f, 0.0f, 6000.0f);
+  float last_speed = trajectory_get_speed_mm_s();
+  float biggest_change = 0.0f;
+  float biggest_decel = 0.0f;
+  int steps = 0;
+  while (!trajectory_is_done() && steps < MAX_STEPS) {
+    trajectory_update();
+    float change = fabsf(trajectory_get_speed_mm_s() - last_speed);
+    if (change > biggest_change) {
+      biggest_change = change;
+    }
+    if (-trajectory_get_accel_mm_s2() > biggest_decel) {
+      biggest_decel = -trajectory_get_accel_mm_s2();
+    }
+    last_speed = trajectory_get_speed_mm_s();
+    steps = steps + 1;
+  }
+  printf("  1 周期でいちばん変わった速さ %.2f mm/s、いちばん大きい減速度 %.0f mm/s²\n", biggest_change, biggest_decel);
+  check(biggest_change < 10.0f, "速さは 1 周期で 10mm/s より大きく変えない(前は 1 回で約 150mm/s 下げていた)");
+  check(biggest_decel > 8000.0f && biggest_decel < 8700.0f, "減速度は、ちょうど止まれる値(1000² ÷ (2 × 60) = 8333mm/s²)");
+  check(fabsf(trajectory_get_distance_mm() - 60.0f) < 0.001f && trajectory_get_speed_mm_s() == 0.0f, "60mm 進んで止まる");
+}
+
 int main(void)
 {
   test_trapezoid();
@@ -377,6 +409,7 @@ int main(void)
 
   test_straight_back();
   test_speed_dependent_accel();
+  test_short_decel();
 
   if (s_fail_count == 0) {
     printf("すべて成功\n");
