@@ -96,7 +96,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | `App/sys/log.c` | ログ(直前をいつも残す。run・tune・current・sensor。`docs/log.md`) |
 | `App/sys/cmd.c`・`params.c` | コマンドと、コマンドで変える値・Flash への保存 |
 | `App/sys/motor_test.c`・`encoder_cal.c` | モード4 No.14・15、モード6 No.5 |
-| `test/test_current.c`・`test_cmd.c` | 電流の制御、コマンドの PC のテスト |
+| `test/test_current.c`・`test_cmd.c`・`test_uart.c` | 電流の制御、コマンド、UART(本物の `drv/uart.c`。2026-11-29)の PC のテスト |
 | `test/sim_control.c`・`tools/sim_sweep.py`・`sim_plot.py` | 制御のシミュレーション(1 つの動き。機体のモデルで、制御の係数を確かめる。2026-11-29) |
 | `test/sim_maze.c`・`tools/sim_maze_plot.py` | 迷路を通しで走るシミュレーション(探索 → 最短走行。壁センサのモデルも入れて、実機と同じ走る手順・探索・壁の読み方を走らせる。2026-11-29) |
 
