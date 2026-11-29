@@ -2,11 +2,14 @@
 
 作るもの:
   KOGUMA-Mk4_Charger.kicad_sch  回路図(A3 1枚)
-  KOGUMA-Mk4_Charger.kicad_sym  このプロジェクト用の記号(LTC4079、HUSB238、TLV431、単方向の TVS)
+  KOGUMA-Mk4_Charger.kicad_sym  このプロジェクト用の記号(LTC4079、HUSB238、TLV431、単方向の TVS、BQ7718)
   sym-lib-table                 上の記号のライブラリを登録する
+  KOGUMA-Mk4_Charger.pretty/    このプロジェクト用の足の形(BQ7718 の WSON-8 DPJ。KiCad の標準にない)
+  fp-lib-table                  上の足の形のライブラリを登録する
 
 回路: USB-C の PD で 15V を受け(HUSB238)、LTC4079 で 3S をまとめて定電流・定電圧で充電する。
-セルごとのシャント(TLV431 + PNP + 抵抗)が、4.19V を超えようとしたセルの電流を横へ逃がす。
+セルごとのシャント(TLV431 + PNP + 抵抗)が、約 4.18V を超えようとしたセルの電流を横へ逃がす。
+守り: BQ771817 がセルごとに 4.275V を見張り、超えたら充電を止めて 5V に下げる。基板の温度は NTC で見る(約 76°C で止まる)。
 中身と部品の決め方は docs/charger.md。
 KiCad 7 の形式(version 20230121)で書く。KiCad 9 でそのまま開ける(保存すると 9 の形式になる)。
 
@@ -262,6 +265,27 @@ def make_tvs_uni():
     return text
 
 
+FP_DPJ8 = NAME + ":TI_DPJ0008A_WSON-8_4x3mm_P0.65mm_EP2.3x2.3mm"
+
+
+def make_bq7718():
+    """TI BQ7718(セルごとの過電圧の見張り、WSON-8 DPJ 4 × 3mm)。ピンはデータシート SLUSAX1L の表 6-1。
+    9 番は裏のパッド(VSS = GND へ)。BQ771817 は 4.275V・1 秒・OUT は超えると High(CMOS)"""
+    pins = [
+        ("power_in", -12.7, 5.08, 0, "VDD", "1"),
+        ("input", -12.7, 2.54, 0, "V5", "2"),
+        ("input", -12.7, 0, 0, "V4", "3"),
+        ("input", -12.7, -2.54, 0, "V3", "4"),
+        ("output", 12.7, 5.08, 180, "OUT", "8"),
+        ("input", 12.7, 2.54, 180, "V2", "5"),
+        ("input", 12.7, 0, 180, "V1", "6"),
+        ("power_in", 12.7, -2.54, 180, "VSS", "7"),
+        ("passive", 0, -10.16, 90, "EP", "9"),
+    ]
+    return box_symbol("BQ7718", "U", FP_DPJ8, "https://www.ti.com/lit/ds/symlink/bq7718.pdf",
+                      "2〜5 セルの過電圧の見張り。どれかのセルが決まった電圧を超えると、遅れのあと OUT を出す", pins, 7.62, -7.62)
+
+
 def project_library_text():
     """KOGUMA-Mk4_Charger.kicad_sym の中身"""
     text = '(kicad_symbol_lib (version 20220914) (generator kicad_symbol_editor)\n'
@@ -269,6 +293,7 @@ def project_library_text():
     text += make_husb238()
     text += make_tlv431()
     text += make_tvs_uni()
+    text += make_bq7718()
     text += ')\n'
     return text
 
@@ -391,14 +416,18 @@ def library_field(lib_id, key):
 
 
 # 縦に置く2ピンの部品(項目は右に並べる)と、横に置く2ピンの部品(項目は上と下)
-VERTICAL_TWO_PIN = ["Device:R", "Device:C", "Device:Polyfuse", "Device:Fuse"]
+VERTICAL_TWO_PIN = ["Device:R", "Device:C", "Device:Polyfuse", "Device:Fuse", "Device:Thermistor_NTC"]
 HORIZONTAL_TWO_PIN = ["Device:LED", "Device:D_Zener", NAME + ":D_TVS_Uni"]
 
 
-def field_places(lib_id, x, y):
+def field_places(lib_id, x, y, angle):
     """Reference と Value を置く位置: [(x, y, justify, 隠すか), (x, y, justify, 隠すか)]"""
     if lib_id in VERTICAL_TWO_PIN:
         return [(x + 2.54, y - 1.27, "left", False), (x + 2.54, y + 1.27, "left", False)]
+    # 横の部品(LED など)を縦に回して置いたときは、縦の部品と同じく右に並べる。
+    # 回した記号では文字の寄せも逆向きに見えるので "right" と書く(見た目は左寄せになる)
+    if lib_id in HORIZONTAL_TWO_PIN and angle in [90, 270]:
+        return [(x + 2.54, y - 1.27, "right", False), (x + 2.54, y + 1.27, "right", False)]
     if lib_id in HORIZONTAL_TWO_PIN:
         return [(x, y - 3.81, "", False), (x, y + 6.35, "", False)]
     # IC・コネクタ・電源の記号は、ライブラリで決めてある位置(回さずに置くので、y の向きだけ変える)
@@ -421,12 +450,17 @@ def effects_text(justify, hidden):
 
 def symbol_text(lib_id, reference, value, x, y, angle, footprint, lcsc, datasheet, pin_numbers):
     """記号を1つ置くときの文字列"""
-    ref_place, val_place = field_places(lib_id, x, y)
+    ref_place, val_place = field_places(lib_id, x, y, angle)
+    # 項目の文字の向き: KiCad は記号を回すと項目の文字もいっしょに回して見せるので、
+    # 縦に回した記号(90°・270°)の項目には 90 を書いて、横書きに見えるようにする
+    field_angle = 0
+    if angle in [90, 270]:
+        field_angle = 90
     text = f'  (symbol (lib_id "{lib_id}") (at {fmt(x)} {fmt(y)} {angle}) (unit 1)\n'
     text += '    (in_bom yes) (on_board yes) (dnp no)\n'
     text += f'    (uuid {new_uuid()})\n'
-    text += f'    (property "Reference" "{reference}" (at {fmt(ref_place[0])} {fmt(ref_place[1])} 0)\n      {effects_text(ref_place[2], ref_place[3])}\n    )\n'
-    text += f'    (property "Value" "{value}" (at {fmt(val_place[0])} {fmt(val_place[1])} 0)\n      {effects_text(val_place[2], val_place[3])}\n    )\n'
+    text += f'    (property "Reference" "{reference}" (at {fmt(ref_place[0])} {fmt(ref_place[1])} {field_angle})\n      {effects_text(ref_place[2], ref_place[3])}\n    )\n'
+    text += f'    (property "Value" "{value}" (at {fmt(val_place[0])} {fmt(val_place[1])} {field_angle})\n      {effects_text(val_place[2], val_place[3])}\n    )\n'
     text += f'    (property "Footprint" "{footprint}" (at {fmt(x)} {fmt(y)} 0)\n      (effects (font (size 1.27 1.27)) hide)\n    )\n'
     if datasheet == "":
         datasheet = "~"
@@ -521,7 +555,12 @@ def draw_input():
     # 電源の LED: 10V のツェナーを通すので、15V が来たときだけ点く(5V・9V・12V では点かない)
     place("R2", "Device:R", "1.5k", 124.46, 142.24, 0, {"1": "VBUS_F", "2": "PWR_Z"}, FP_R0603, "C22843")
     place("D3", "Device:D_Zener", "BZT52C10", 139.7, 157.48, 0, {"1": "PWR_Z", "2": "PWR_LED"}, "Diode_SMD:D_SOD-123", "C2103")
-    place("D2", "Device:LED", "KT-0603G", 175.26, 157.48, 180, {"1": "GND", "2": "PWR_LED"}, FP_LED0603, "C12624")
+    # 白の LED(JLC の基本部品。緑は拡張部品になる)
+    place("D2", "Device:LED", "KT-0603W", 175.26, 157.48, 180, {"1": "GND", "2": "PWR_LED"}, FP_LED0603, "C2290")
+    # テスト用のパッド(基板の上の丸いパッド。テスターを当てる)
+    place("TP1", "Connector:TestPoint", "VBUS_F", 33.02, 152.4, 0, {"1": "VBUS_F"}, "TestPoint:TestPoint_Pad_D1.0mm")
+    place("TP2", "Connector:TestPoint", "GND", 45.72, 152.4, 0, {"1": "GND"}, "TestPoint:TestPoint_Pad_D1.0mm")
+    add_text("TP1・TP2: 入力の電圧(15V)を測る", 25.4, 165.1)
     flag("VBUS", 66.04, 50.8)
     flag("VBUS_F", 116.84, 124.46)
     flag("GND", 50.8, 124.46)
@@ -529,14 +568,15 @@ def draw_input():
     add_text("U3: HUSB238。CC の Rd は中にある(5.1kΩ はいらない)。R1 = 14kΩ で 15V を頼み、なければ次に低い電圧を頼む(_002DD)", 25.4, 187.96)
     add_text("  D+・D−・GATE・SDA・SCL は使わない(つながない。D+・D− は PD でない古い充電器を見分けるためだけ)", 25.4, 190.5)
     add_text("ふだんの入力の電流は約 0.21A(15V)", 25.4, 193.04)
-    add_text("D2・D3・R2: 15V が来たときだけ点く緑の LED((15 − 10 − 2)V / 1.5kΩ = 2mA)", 25.4, 195.58)
+    add_text("D2・D3・R2: 15V が来たときだけ点く白の LED((15 − 10 − 3)V / 1.5kΩ = 1.3mA)", 25.4, 195.58)
+    add_text("R1 が付いていないと HUSB238 は 20V を頼む。組み立てたら TP1 が 15V か確かめる", 25.4, 198.12)
 
 
 def draw_charger(x0, y0):
     """電池の充電 IC(LTC4079)とまわりの部品(U100・R101〜R106・C101〜C103・D101)"""
     add_text("電池の充電(LTC4079。3S をまとめて 200mA・12.47V で充電する)", x0, y0, 1.5)
     place("U100", NAME + ":LTC4079", "LTC4079", x0 + 80.0, y0 + 20.32, 0,
-          {"1": "VBUS_F", "2": "EN", "3": "PROG", "4": "NC", "5": "GND",
+          {"1": "VBUS_F", "2": "EN", "3": "PROG", "4": "NTCBIAS", "5": "NTC",
            "10": "BAL3", "9": "FB", "8": "FBG", "7": "CHRG", "6": "TIMER", "11": "GND"},
           FP_DFN10, "C687269")
     row_y = y0 + 58.42
@@ -544,21 +584,23 @@ def draw_charger(x0, y0):
     place("R101", "Device:R", "220k", x0 + 17.78, row_y, 0, {"1": "VBUS_F", "2": "EN"}, FP_R0603, "C22961")
     place("R102", "Device:R", "22k", x0 + 30.48, row_y, 0, {"1": "EN", "2": "GND"}, FP_R0603, "C31850")
     place("R103", "Device:R", "1.5k", x0 + 43.18, row_y, 0, {"1": "PROG", "2": "GND"}, FP_R0603, "C22843")
-    place("C103", "Device:C", "56n", x0 + 55.88, row_y, 0, {"1": "TIMER", "2": "GND"}, FP_C0603, "C282072")
+    place("C103", "Device:C", "47n", x0 + 55.88, row_y, 0, {"1": "TIMER", "2": "GND"}, FP_C0603, "C1622")
     place("R104", "Device:R", "215k 0.1%", x0 + 68.58, row_y, 0, {"1": "BAL3", "2": "FB"}, FP_R0603, "C861226")
     place("R105", "Device:R", "22.1k 0.1%", x0 + 86.36, row_y, 0, {"1": "FB", "2": "FBG"}, FP_R0603, "C723484")
     place("C102", "Device:C", "1u 50V", x0 + 104.14, row_y, 0, {"1": "BAL3", "2": "GND"}, FP_C0603, "C15849")
     place("R106", "Device:R", "10k", x0 + 116.84, row_y, 0, {"1": "VBUS_F", "2": "CHRG_LED"}, FP_R0603, "C25804")
     place("D101", "Device:LED", "KT-0603R", x0 + 137.16, row_y, 180, {"1": "CHRG", "2": "CHRG_LED"}, FP_LED0603, "C2286")
     add_text("R101・R102: EN。入力が 1.19V × 242k / 22k = 13.1V を超えたときだけ充電する(5V・9V・12V では止まっている)", x0, y0 + 73.66)
-    add_text("R103: 充電の電流 = 250 × 1.19V / 1.5kΩ = 198mA。C103: 充電の時間の上限 56nF / 18.2nF = 3.1 時間。NTC は使わない(GND へ)", x0, y0 + 76.2)
+    add_text("R103: 充電の電流 = 250 × 1.19V / 1.5kΩ = 198mA。C103: 1 回の充電の時間 47nF / 18.2nF = 2.6 時間(届かなければ 5 回まで やり直す)", x0, y0 + 76.2)
     add_text("R104・R105: 満充電の電圧 = 1.170V × (1 + 215k / (22.1k + 160Ω)) = 12.47V(1 セル平均 4.16V)。160Ω は FBG の中のスイッチ", x0, y0 + 78.74)
-    add_text("D101: 充電中に点く(赤)。電流が 1/10(20mA)まで下がると消える", x0, y0 + 81.28)
+    add_text("D101: 充電中に点く(赤)。電流が 1/10(20mA)まで下がると消える。TP3: PROG の電圧から充電の電流がわかる(V × 250 / 1.5kΩ)", x0, y0 + 81.28)
+    add_text("NTCBIAS・NTC: 基板の温度を見る(R107・R108・TH1 は左下の「守り」)。約 76°C より熱いと充電を止める", x0, y0 + 83.82)
+    place("TP3", "Connector:TestPoint", "PROG", x0 + 149.86, y0 + 50.8, 0, {"1": "PROG"}, "TestPoint:TestPoint_Pad_D1.0mm")
 
 
 def draw_shunt(k, x0, y0):
     """セル k(1〜3)のシャント(U1k0・Q1k0・R1k1〜R1k6・C1k1)。
-    セルが約 4.19V を超えようとすると、PNP が電流を R1k5・R1k6 へ逃がす"""
+    セルが約 4.18V を超えようとすると、PNP が電流を R1k5・R1k6 へ逃がす"""
     plus = f"BAL{k}"
     minus = f"BAL{k - 1}"
     if k == 1:
@@ -572,19 +614,25 @@ def draw_shunt(k, x0, y0):
           {"1": s + "REF", "2": s + "K", "3": minus}, "Package_TO_SOT_SMD:SOT-23", "C189220")
     place(f"R{n}4", "Device:R", "330", x0 + 73.66, y0 + 20.32, 0, {"1": s + "B", "2": s + "K"}, FP_R0603, "C23138")
     place(f"R{n}3", "Device:R", "4.7k", x0 + 86.36, y0 + 20.32, 0, {"1": plus, "2": s + "B"}, FP_R0603, "C23162")
-    # BCX53(Nexperia、SOT89)のピンは 1 エミッタ・2 コレクタ・3 ベース(データシートの Table 3)。
-    # KiCad の Transistor_BJT:BCX53 は 1 ベース・3 エミッタ(別のメーカーの並び)なので使わない
-    place(f"Q{n}0", "Device:Q_PNP_ECB", "BCX53-16", x0 + 111.76, y0 + 20.32, 0,
-          {"1": plus, "2": s + "C", "3": s + "B"}, "Package_TO_SOT_SMD:SOT-89-3", "C47787")
+    # BCX53 の足の番号はメーカーで違う: Nexperia は 1 エミッタ・2 コレクタ・3 ベース(右から数える)、
+    # Infineon・KiCad の記号は 1 ベース・2 コレクタ・3 エミッタ(左から数える)。
+    # 足の位置は同じ(放熱板を上にして上から見ると、左がベース・右がエミッタ。Nexperia のデータシートの Table 3 の図)。
+    # KiCad の SOT-89-3 の足の形は、放熱板を上にすると 1 番が左 → 1 番 = ベースで正しい
+    place(f"Q{n}0", "Transistor_BJT:BCX53", "BCX53-16", x0 + 111.76, y0 + 20.32, 0,
+          {"1": s + "B", "2": s + "C", "3": plus}, "Package_TO_SOT_SMD:SOT-89-3", "C47787")
     place(f"R{n}5", "Device:R", "30 1W", x0 + 129.54, y0 + 20.32, 0, {"1": s + "C", "2": minus}, FP_R2512, "C309607")
     place(f"R{n}6", "Device:R", "30 1W", x0 + 142.24, y0 + 20.32, 0, {"1": s + "C", "2": minus}, FP_R2512, "C309607")
     place(f"C{n}1", "Device:C", "100n", x0 + 154.94, y0 + 20.32, 0, {"1": plus, "2": minus}, FP_C0603, "C14663")
     # ダンパ: セルの両端に 10µF と 1Ω を直列に。線のインダクタンスでシャントのループが発振しないように
     place(f"C{n}2", "Device:C", "10u 25V", x0 + 167.64, y0 + 20.32, 0, {"1": plus, "2": s + "D"}, FP_C0805, "C15850")
     place(f"R{n}7", "Device:R", "1", x0 + 180.34, y0 + 20.32, 0, {"1": s + "D", "2": minus}, FP_R0805, "C25271")
-    add_text(f"R{n}1・R{n}2: 1.24V × (1 + 47.5k / 20k) + 0.15µA × 47.5k = 4.19V を超えると U{n}0 が電流を引く", x0, y0 + 38.1)
+    # シャントが流れているときに点く赤の LED(逃がす抵抗の両端の電圧で点く。0.12A くらいから見える)
+    place(f"R{n}8", "Device:R", "1k", x0 + 193.04, y0 + 20.32, 0, {"1": s + "C", "2": s + "L"}, FP_R0603, "C21190")
+    place(f"D{n}1", "Device:LED", "KT-0603R", x0 + 205.74, y0 + 20.32, 90, {"1": minus, "2": s + "L"}, FP_LED0603, "C2286")
+    add_text(f"R{n}1・R{n}2: (1.24V − 3mV) × (1 + 47.5k / 20k) + 0.15µA × 47.5k = 約 4.18V(25°C で 4.14〜4.24V)を超えると U{n}0 が電流を引く", x0, y0 + 38.1)
     add_text(f"U{n}0 → R{n}4 → Q{n}0 のベース: PNP が ON になり、R{n}5・R{n}6(並べて 15Ω)へ最大 約 0.25A 逃がす。R{n}3: ふだんは PNP を OFF に", x0, y0 + 40.64)
     add_text(f"C{n}2・R{n}7: ダンパ(10µF + 1Ω)。電池の線のインダクタンスがあってもシャントのループが発振しないように", x0, y0 + 43.18)
+    add_text(f"R{n}8・D{n}1: シャントが流れていると点く(0.2A で約 1mA)。USB を挿していないのに点いたら、すぐ電池を外す", x0, y0 + 45.72)
 
 
 def draw_battery_connector(x, y):
@@ -592,22 +640,63 @@ def draw_battery_connector(x, y):
     add_text("電池のバランス端子(JST-XH 4ピン)", x - 15.24, y - 12.7, 1.5)
     add_text("充電の電流も 1 番と 4 番を通る", x - 15.24, y - 9.4)
     place("J2", "Connector_Generic:Conn_01x04", "B4B-XH-A", x, y, 0,
-          {"1": "GND", "2": "BAL1", "3": "BAL2", "4": "BAT_P"},
+          {"1": "GND", "2": "BAT_B1", "3": "BAT_B2", "4": "BAT_P"},
           "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical", "C144395", long_pins=["1"])
-    # F2: 電池の + のすぐ後ろのヒューズ。基板の上で BAL3 と GND がショートしても、電池の大きな電流を止める
-    place("F2", "Device:Fuse", "0466.500NRHF", x + 22.86, y + 30.48, 0, {"1": "BAT_P", "2": "BAL3"},
-          "Fuse:Fuse_1206_3216Metric", "C151133")
-    add_text("F2: 0.5A のヒューズ(電池の + のすぐ後ろ)", x - 15.24, y + 38.1)
+    # F2〜F4: 電池の線のすぐ後ろのヒューズ(2A、速断)。基板の上でどの 2 本がショートしても、電池の大きな電流を止める。
+    # 1 番(GND)にはいらない(どのショートも 2〜4 番のどれかを通る)
+    place("F2", "Device:Fuse", "0466002", x + 10.16, y + 38.1, 0, {"1": "BAT_P", "2": "BAL3"},
+          "Fuse:Fuse_1206_3216Metric", "C3105")
+    place("F3", "Device:Fuse", "0466002", x + 20.32, y + 38.1, 0, {"1": "BAT_B2", "2": "BAL2"},
+          "Fuse:Fuse_1206_3216Metric", "C3105")
+    place("F4", "Device:Fuse", "0466002", x + 30.48, y + 38.1, 0, {"1": "BAT_B1", "2": "BAL1"},
+          "Fuse:Fuse_1206_3216Metric", "C3105")
+    add_text("F2〜F4: 2A の速断ヒューズ(Littelfuse 0466002.NRHF、0.03Ω)", x - 15.24, y + 48.26)
     add_text("1: GND = 電池の −(黒)", x - 15.24, y + 12.7)
-    add_text("2: BAL1 = セル1 の +", x - 15.24, y + 15.24)
-    add_text("3: BAL2 = セル2 の +", x - 15.24, y + 17.78)
+    add_text("2: BAT_B1 = セル1 の +。F4 を通って BAL1", x - 15.24, y + 15.24)
+    add_text("3: BAT_B2 = セル2 の +。F3 を通って BAL2", x - 15.24, y + 17.78)
     add_text("4: BAT_P = 電池の +(12.6V)。F2 を通って BAL3", x - 15.24, y + 20.32)
+
+
+def draw_protection(x0, y0):
+    """守り: セルごとの過電圧の見張り(U200・R201〜R205・C201〜C204・Q201・Q202)と、
+    基板の温度(R107・R108・TH1。LTC4079 の NTC へ)"""
+    add_text("守り(過電圧の見張りと、基板の温度)", x0, y0, 1.5)
+    # BQ771817: 3 セルのつなぎ方はデータシートの図 9-10(V5・V4・V3 をまとめてセル 3 の + へ)
+    place("U200", NAME + ":BQ7718", "BQ771817DPJR", x0 + 30.48, y0 + 17.78, 0,
+          {"1": "OVP_VDD", "2": "OVP_V3", "3": "OVP_V3", "4": "OVP_V3",
+           "8": "OVP", "7": "GND", "6": "OVP_V1", "5": "OVP_V2", "9": "GND"},
+          FP_DPJ8, "C555147")
+    # OUT が High(過電圧)になると: Q201 が EN を GND へ(LTC4079 を止める)、Q202 が VSET を GND へ(HUSB238 が 5V を頼み直す)
+    place("Q201", "Transistor_FET:2N7002", "2N7002", x0 + 66.04, y0 + 20.32, 0,
+          {"1": "OVP", "2": "GND", "3": "EN"}, "Package_TO_SOT_SMD:SOT-23", "C8545")
+    place("Q202", "Transistor_FET:2N7002", "2N7002", x0 + 96.52, y0 + 20.32, 0,
+          {"1": "OVP", "2": "GND", "3": "VSET"}, "Package_TO_SOT_SMD:SOT-23", "C8545")
+    place("R205", "Device:R", "100k", x0 + 114.3, y0 + 20.32, 0, {"1": "OVP", "2": "GND"}, FP_R0603, "C25803")
+    # 見張りの入力の RC(データシートの表 9-1: RIN = 1kΩ(この値で合わせてある)、CIN = 0.01〜0.1µF、RVD = 100Ω〜1kΩ、CVD = 0.1µF)
+    row_y = y0 + 45.72
+    place("R201", "Device:R", "1k", x0 + 5.08, row_y, 0, {"1": "BAL3", "2": "OVP_VDD"}, FP_R0603, "C21190")
+    place("C201", "Device:C", "100n", x0 + 17.78, row_y, 0, {"1": "OVP_VDD", "2": "GND"}, FP_C0603, "C14663")
+    place("R202", "Device:R", "1k", x0 + 30.48, row_y, 0, {"1": "BAL3", "2": "OVP_V3"}, FP_R0603, "C21190")
+    place("R203", "Device:R", "1k", x0 + 43.18, row_y, 0, {"1": "BAL2", "2": "OVP_V2"}, FP_R0603, "C21190")
+    place("R204", "Device:R", "1k", x0 + 55.88, row_y, 0, {"1": "BAL1", "2": "OVP_V1"}, FP_R0603, "C21190")
+    place("C202", "Device:C", "100n", x0 + 68.58, row_y, 0, {"1": "OVP_V3", "2": "OVP_V2"}, FP_C0603, "C14663")
+    place("C203", "Device:C", "100n", x0 + 81.28, row_y, 0, {"1": "OVP_V2", "2": "OVP_V1"}, FP_C0603, "C14663")
+    place("C204", "Device:C", "100n", x0 + 93.98, row_y, 0, {"1": "OVP_V1", "2": "GND"}, FP_C0603, "C14663")
+    # 基板の温度: NTCBIAS → R107(10k)→ NTC → R108(3.9k)→ TH1(10k の NTC)→ GND
+    place("R107", "Device:R", "10k", x0 + 109.22, row_y, 0, {"1": "NTCBIAS", "2": "NTC"}, FP_R0603, "C25804")
+    place("R108", "Device:R", "3.9k", x0 + 121.92, row_y, 0, {"1": "NTC", "2": "NTC_T"}, FP_R0603, "C23018")
+    place("TH1", "Device:Thermistor_NTC", "NCP18XH103F03RB", x0 + 134.62, row_y, 0, {"1": "NTC_T", "2": "GND"},
+          FP_R0603, "C13564")
+    add_text("U200: BQ771817。どれかのセルが 4.275V(±10mV)を 1 秒超えると OUT が High。4.225V より下がると戻る", x0, y0 + 63.5)
+    add_text("  → Q201 が EN を下げて LTC4079 を止め、Q202 が VSET を 0Ω にして HUSB238 が 5V を頼み直す(白の LED が消える)", x0, y0 + 66.04)
+    add_text("  LTC4079 の IN と BAT がショートして壊れても、5V になれば電池へは流れない。シャントが壊れたときの最後の守り", x0, y0 + 68.58)
+    add_text("R107・R108・TH1: TH1 の抵抗が 10k × 0.577 − 3.9k = 1.87kΩ(約 76°C)まで下がると LTC4079 が充電を止める(約 3°C より冷たいときも)", x0, y0 + 71.12)
 
 
 def draw_mounting_holes():
     """取り付けの穴(M3 × 4)"""
     for i in range(4):
-        place(f"H{i + 1}", "Mechanical:MountingHole", "M3", 40.64 + i * 12.7, 215.9, 0, {},
+        place(f"H{i + 1}", "Mechanical:MountingHole", "M3", 190.5 + i * 12.7, 271.78, 0, {},
               "MountingHole:MountingHole_3.2mm_M3")
 
 
@@ -618,7 +707,8 @@ def sheet_text():
     draw_shunt(1, 187.96, 116.84)
     draw_shunt(2, 187.96, 165.1)
     draw_shunt(3, 187.96, 213.36)
-    draw_battery_connector(375.92, 55.88)
+    draw_battery_connector(363.22, 55.88)
+    draw_protection(25.4, 205.74)
     draw_mounting_holes()
 
     text = '(kicad_sch (version 20230121) (generator eeschema)\n\n'
@@ -627,7 +717,7 @@ def sheet_text():
     text += '  (title_block\n'
     text += '    (title "KOGUMA-Mk4 充電器(3S、PD 15V、LTC4079 + セルごとのシャント)")\n'
     text += '    (date "2026-11-29")\n'
-    text += '    (rev "2.1")\n'
+    text += '    (rev "2.2")\n'
     text += '    (comment 1 "docs/charger.md")\n'
     text += '    (comment 2 "gen_charger_sch.py で作った")\n'
     text += '  )\n\n'
@@ -640,6 +730,41 @@ def sheet_text():
     return text
 
 
+def dpj8_footprint_text():
+    """BQ7718 の足の形(TI の DPJ0008A、WSON-8、本体 4 × 3mm、ピンの間 0.65mm)。
+    寸法はデータシート SLUSAX1L の「EXAMPLE BOARD LAYOUT」: パッド 0.7 × 0.25mm、左右の列の中心の間 3.7mm、
+    裏のパッド 2.3 × 2.3mm。はんだのペーストは裏のパッドを 4 つに分ける(「EXAMPLE STENCIL DESIGN」: 1.02mm 角、中心 ±0.61mm)"""
+    name = FP_DPJ8.split(":")[1]
+    text = f'(footprint "{name}" (version 20221018) (generator pcbnew)\n'
+    text += '  (layer "F.Cu")\n'
+    text += '  (descr "TI DPJ0008A WSON-8 4x3mm P0.65mm EP2.3x2.3mm (SLUSAX1L)")\n'
+    text += '  (attr smd)\n'
+    text += '  (fp_text reference "REF**" (at 0 -2.5) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))\n'
+    text += f'  (fp_text value "{name}" (at 0 2.5) (layer "F.Fab") (effects (font (size 0.8 0.8) (thickness 0.12))))\n'
+    # 本体の外形(組み立て図)と、部品の場所(courtyard)
+    text += '  (fp_rect (start -2 -1.5) (end 2 1.5) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))\n'
+    text += '  (fp_rect (start -2.45 -1.75) (end 2.45 1.75) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))\n'
+    # シルク: 上と下の縁の線と、1 番の印(左上の外の点)
+    text += '  (fp_line (start -1.2 -1.62) (end 1.2 -1.62) (stroke (width 0.12) (type default)) (layer "F.SilkS"))\n'
+    text += '  (fp_line (start -1.2 1.62) (end 1.2 1.62) (stroke (width 0.12) (type default)) (layer "F.SilkS"))\n'
+    text += '  (fp_circle (center -2.2 -1.55) (end -2.1 -1.55) (stroke (width 0.2) (type default)) (fill solid) (layer "F.SilkS"))\n'
+    # 1〜4 番は左の列(上から)、5〜8 番は右の列(下から)
+    rows_y = [-0.975, -0.325, 0.325, 0.975]
+    for i in range(4):
+        text += (f'  (pad "{i + 1}" smd roundrect (at -1.85 {rows_y[i]}) (size 0.7 0.25) '
+                 '(layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.2))\n')
+    for i in range(4):
+        text += (f'  (pad "{i + 5}" smd roundrect (at 1.85 {rows_y[3 - i]}) (size 0.7 0.25) '
+                 '(layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.2))\n')
+    # 裏のパッド(ペーストは下の 4 つの四角で塗る)
+    text += '  (pad "9" smd rect (at 0 0) (size 2.3 2.3) (layers "F.Cu" "F.Mask"))\n'
+    for px in [-0.61, 0.61]:
+        for py in [-0.61, 0.61]:
+            text += f'  (pad "" smd rect (at {px} {py}) (size 1.02 1.02) (layers "F.Paste"))\n'
+    text += ')\n'
+    return name, text
+
+
 def main():
     sch = sheet_text()
     with open(os.path.join(HERE, NAME + ".kicad_sch"), "w", encoding="utf-8") as f:
@@ -650,7 +775,17 @@ def main():
         f.write('(sym_lib_table\n  (version 7)\n'
                 f'  (lib (name "{NAME}")(type "KiCad")(uri "${{KIPRJMOD}}/{NAME}.kicad_sym")(options "")(descr "充電器の記号"))\n'
                 ')\n')
-    print("書いた:", NAME + ".kicad_sch", NAME + ".kicad_sym", "sym-lib-table")
+    # このプロジェクト用の足の形
+    folder = os.path.join(HERE, NAME + ".pretty")
+    os.makedirs(folder, exist_ok=True)
+    fp_name, fp_text = dpj8_footprint_text()
+    with open(os.path.join(folder, fp_name + ".kicad_mod"), "w", encoding="utf-8") as f:
+        f.write(fp_text)
+    with open(os.path.join(HERE, "fp-lib-table"), "w", encoding="utf-8") as f:
+        f.write('(fp_lib_table\n  (version 7)\n'
+                f'  (lib (name "{NAME}")(type "KiCad")(uri "${{KIPRJMOD}}/{NAME}.pretty")(options "")(descr "充電器の足の形"))\n'
+                ')\n')
+    print("書いた:", NAME + ".kicad_sch", NAME + ".kicad_sym", "sym-lib-table", NAME + ".pretty", "fp-lib-table")
 
 
 if __name__ == "__main__":

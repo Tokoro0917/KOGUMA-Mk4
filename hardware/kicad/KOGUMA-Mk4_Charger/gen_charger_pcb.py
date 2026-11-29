@@ -28,8 +28,8 @@ PRO = os.path.join(HERE, NAME + ".kicad_pro")
 FOOTPRINTS = "/usr/share/kicad/footprints"
 
 # 基板の大きさ(mm)。左上の角を (ORIGIN_X, ORIGIN_Y) に置く
-BOARD_W = 73.0
-BOARD_H = 32.0
+BOARD_W = 82.0
+BOARD_H = 36.0
 ORIGIN_X = 100.0
 ORIGIN_Y = 100.0
 
@@ -43,8 +43,9 @@ SHUNT_Y = [5.5, 15.0, 24.5]
 def placements():
     """部品の位置: {部品: (x, y, 回転°)}。x・y は基板の左上からの mm、回転は反時計回り"""
     spots = {}
-    # USB-C の入力(左の縁の真ん中)。J1 の口は左を向く(270°)。口の面が基板の縁(x = 0)にそろう
-    spots["J1"] = (3.65, 16.0, 270)
+    # USB-C の入力(左の縁の真ん中)。J1 の口は左を向く(270°)。口の面を基板の縁から 0.4mm 外へ出す
+    # (外形の誤差で基板が前に出ても、プラグが奥まで入るように)
+    spots["J1"] = (3.25, 16.0, 270)
     spots["U3"] = (12.5, 16.0, 0)
     spots["C1"] = (12.5, 12.0, 0)
     spots["R1"] = (16.3, 15.0, 0)
@@ -53,22 +54,36 @@ def placements():
     spots["R2"] = (12.5, 24.0, 0)
     spots["D3"] = (12.5, 26.6, 0)
     spots["D2"] = (12.5, 29.3, 180)
-    # LTC4079 の左(1〜5 番: IN・EN・PROG)のまわりに C101・R101・R102・R103、右(6〜10 番: TIMER・FB・BAT)に R104・R105・C103・R106。
-    # C102(BAL3 のコンデンサ)は IC の上(右に置くと BAL3 の線が FB・FBG の線と交差する)
+    # テスト用のパッド: TP1 = VBUS_F、TP2 = GND、TP3 = PROG(充電の電流 = V(PROG) × 250 / 1.5kΩ)
+    spots["TP1"] = (16.8, 21.0, 0)
+    spots["TP2"] = (16.8, 23.6, 0)
+    spots["TP3"] = (16.8, 18.4, 0)
+    # LTC4079 の左(1〜5 番: IN・EN・PROG)のまわりに C101・R101・R102・R103、右(6〜10 番: TIMER・FB・BAT)に R104・R105。
+    # C102(BAL3 のコンデンサ)は IC の上(右に置くと BAL3 の線が FB・FBG の線と交差する)。
+    # C103(TIMER)は 6 番の真下、R106・D101(充電中の LED)はその右下(IC の下に裏の線を通さないように)
     cx = CHARGER_X
     cy = CHARGER_Y
     spots["U100"] = (cx, cy, 0)
-    spots["C101"] = (cx - 4.2, cy - 3.6, 0)
+    spots["C101"] = (cx - 4.4, cy - 3.6, 0)
     spots["R101"] = (cx - 4.2, cy - 1.8, 0)
-    spots["R102"] = (cx - 4.2, cy, 0)
-    spots["R103"] = (cx - 4.2, cy + 1.8, 0)
+    # R102・R103 は 180° 回して、信号(EN・PROG)の足を IC の側に、GND の足を外側にする
+    spots["R102"] = (cx - 4.2, cy, 180)
+    spots["R103"] = (cx - 4.2, cy + 1.8, 180)
     spots["R104"] = (cx + 4.2, cy - 3.6, 0)
     spots["R105"] = (cx + 4.2, cy - 1.8, 0)
     spots["C102"] = (cx + 0.8, cy - 3.6, 0)
-    spots["C103"] = (cx + 4.2, cy + 1.8, 0)
-    spots["R106"] = (cx + 4.2, cy + 3.6, 0)
-    spots["D101"] = (cx, cy + 6.0, 180)
-    # シャント(セル 1〜3 を上から)。左から 分圧 → TLV431 → ベースの抵抗 → PNP → 逃がす抵抗 2 本 → コンデンサ
+    spots["C103"] = (cx + 1.9, cy + 3.6, 90)
+    spots["R106"] = (cx + 4.6, cy + 4.4, 270)
+    spots["D101"] = (cx + 2.2, cy + 6.9, 0)
+    # 基板の温度: R107 は LTC4079 の 4・5 番(NTCBIAS・NTC)のそば。TH1 はシャントの 1 行目と 2 行目の間(熱くなる所)、R108 はその左
+    spots["R107"] = (cx - 4.2, cy + 3.6, 0)
+    spots["TH1"] = (SHUNT_X0 + 11.0, (SHUNT_Y[0] + SHUNT_Y[1]) / 2, 0)
+    spots["R108"] = (SHUNT_X0 + 7.6, (SHUNT_Y[0] + SHUNT_Y[1]) / 2, 0)
+    # 過電圧の見張りの先の FET(Q201 は EN、Q202 は VSET を下げる)は、充電 IC の左上の空いている所
+    spots["Q202"] = (18.6, 5.6, 0)
+    spots["Q201"] = (22.6, 5.6, 0)
+    spots["R205"] = (20.6, 8.3, 0)
+    # シャント(セル 1〜3 を上から)。左から 分圧 → TLV431 → ベースの抵抗 → PNP → 逃がす抵抗 2 本 → コンデンサ → ダンパ
     for k in [1, 2, 3]:
         n = f"1{k}"
         x0 = SHUNT_X0
@@ -76,30 +91,60 @@ def placements():
         spots[f"R{n}1"] = (x0, y - 0.9, 0)
         spots[f"R{n}2"] = (x0, y + 0.9, 0)
         spots[f"U{n}0"] = (x0 + 4.2, y, 0)
-        spots[f"R{n}4"] = (x0 + 8.2, y - 0.9, 0)
+        # R1k4 は 180° 回す(TLV431 の 2 番とまっすぐつながる)
+        spots[f"R{n}4"] = (x0 + 8.2, y - 0.9, 180)
         spots[f"R{n}3"] = (x0 + 8.2, y + 0.9, 0)
         spots[f"Q{n}0"] = (x0 + 14.0, y, 0)
         spots[f"R{n}5"] = (x0 + 22.0, y - 2.0, 0)
         spots[f"R{n}6"] = (x0 + 22.0, y + 2.0, 0)
         spots[f"C{n}1"] = (x0 + 27.5, y, 90)
-    # 電池のバランス端子(右の縁)。1 番(GND、−)が上
-    spots["J2"] = (69.0, 11.25, 270)
+        spots[f"C{n}2"] = (x0 + 29.6, y - 1.6, 90)
+        spots[f"R{n}7"] = (x0 + 29.6, y + 1.9, 90)
+        # シャントが流れていると点く LED と、その抵抗(右の端)
+        spots[f"R{n}8"] = (x0 + 32.0, y - 1.6, 90)
+        spots[f"D{n}1"] = (x0 + 32.0, y + 1.6, 90)
+    # 電池のバランス端子(右の縁)。1 番(GND、−)が上。ヒューズ F4・F3・F2 は 2・3・4 番の左に並べる
+    spots["J2"] = (78.0, 11.25, 270)
+    spots["F4"] = (71.4, 13.75, 180)
+    spots["F3"] = (71.4, 16.25, 180)
+    spots["F2"] = (71.4, 18.75, 180)
+    # 過電圧の見張り(U200)は J2 の下(BAL1〜BAL3 がヒューズのすぐあとで取れる)。
+    # 180° 回して OUT(8 番)を左下へ。左に V1・V2 の RC、右に VDD・V3 の RC、上に V3〜V2 のコンデンサ
+    ux = 73.5
+    uy = 24.5
+    spots["U200"] = (ux, uy, 180)
+    spots["C202"] = (ux - 0.9, uy - 2.6, 180)
+    spots["R202"] = (ux + 4.5, uy - 1.9, 0)
+    spots["R201"] = (ux + 4.5, uy - 0.3, 0)
+    spots["C201"] = (ux + 4.5, uy + 1.3, 0)
+    spots["R203"] = (ux - 4.5, uy - 1.9, 180)
+    spots["C203"] = (ux - 4.5, uy - 0.3, 0)
+    spots["R204"] = (ux - 4.5, uy + 1.3, 180)
+    spots["C204"] = (ux - 4.5, uy + 2.9, 0)
     # 取り付けの穴(M3)
     spots["H1"] = (4.0, 4.0, 0)
-    spots["H2"] = (69.0, 4.0, 0)
-    spots["H3"] = (4.0, 28.0, 0)
-    spots["H4"] = (69.0, 28.0, 0)
+    spots["H2"] = (78.0, 4.0, 0)
+    spots["H3"] = (4.0, 32.0, 0)
+    spots["H4"] = (78.0, 32.0, 0)
     return spots
 
 
 # シルクの文字(基板の上に書く。KiCad の線の字は日本語が出ないので英語で書く)
 SILK_TEXTS = [
-    ("KOGUMA-Mk4", 25.5, 26.6, 0.8),
-    ("3S CHARGER", 25.5, 28.4, 0.8),
-    ("USB-C PD 15V", 5.0, 9.2, 0.8),
-    ("15V", 16.4, 29.3, 0.8),
-    ("1:-", 69.0, 8.0, 0.8),
-    ("4:+", 69.0, 23.4, 0.8),
+    ("KOGUMA-Mk4 3S CHARGER", 50.0, 31.0, 1.0),
+    ("3S LiPo 4.2V ONLY", 50.0, 33.2, 1.0),
+    ("USB-C PD 15V", 5.5, 9.2, 1.0),
+    ("15V", 16.6, 29.3, 1.0),
+    ("CHG", 27.2, 22.6, 1.0),
+    ("VIN", 19.0, 21.0, 1.0),
+    ("GND", 19.1, 23.6, 1.0),
+    ("PROG", 19.6, 18.4, 1.0),
+    ("SHUNT", 66.0, 31.0, 1.0),
+    # J2 のピンの印(XH の本体の上、パッドの左): 1 番 = 電池の −、2・3 番 = バランス、4 番 = 電池の +
+    ("-", 75.9, 11.25, 1.0),
+    ("B1", 75.9, 13.75, 1.0),
+    ("B2", 75.9, 16.25, 1.0),
+    ("+", 75.9, 18.75, 1.0),
 ]
 
 
@@ -224,6 +269,16 @@ def add_silk_texts(board):
         board.Add(item)
 
 
+def remove_silk_outside_board(fp):
+    """足の形のシルクの線のうち、基板の縁(x = 0)より外にかかるものを消す(USB-C は縁から外へ出すため)"""
+    for item in list(fp.GraphicalItems()):
+        if item.GetLayer() != pcbnew.F_SilkS:
+            continue
+        box = item.GetBoundingBox()
+        if pcbnew.ToMM(box.GetX()) < ORIGIN_X + 0.2:
+            fp.Remove(item)
+
+
 def place(parts, nets):
     """部品を置いた基板を作って保存する"""
     board = pcbnew.BOARD()
@@ -244,7 +299,11 @@ def place(parts, nets):
     spots = placements()
     for ref, value, footprint_id, symbol_uuid in parts:
         lib, fp_name = footprint_id.split(":")
-        fp = pcbnew.FootprintLoad(os.path.join(FOOTPRINTS, lib + ".pretty"), fp_name)
+        # このプロジェクト用の足の形(BQ7718)はプロジェクトの中の .pretty から読む
+        folder = os.path.join(FOOTPRINTS, lib + ".pretty")
+        if lib == NAME:
+            folder = os.path.join(HERE, lib + ".pretty")
+        fp = pcbnew.FootprintLoad(folder, fp_name)
         if fp is None:
             raise RuntimeError(f"{ref} の足の形 {footprint_id} が見つからない")
         fp.SetFPID(pcbnew.LIB_ID(lib, fp_name))
@@ -262,7 +321,7 @@ def place(parts, nets):
                 pad.SetNet(net_items[pad_net[key]])
         # 部品の番号(シルク)は小さく(JLC の最小 0.8mm)。取り付けの穴の番号は出さない
         fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
-        fp.Reference().SetTextThickness(mm(0.12))
+        fp.Reference().SetTextThickness(mm(0.15))
         if ref.startswith("H"):
             fp.Reference().SetVisible(False)
         # 0603 の小さな部品は詰めて並べているので、番号はシルクではなく組み立て図の層(F.Fab)に書く
@@ -271,6 +330,8 @@ def place(parts, nets):
         if ref in REFERENCE_SPOTS:
             rx, ry = REFERENCE_SPOTS[ref]
             fp.Reference().SetPosition(point(rx, ry))
+        if ref == "J1":
+            remove_silk_outside_board(fp)
 
     add_outline(board)
     add_silk_texts(board)
@@ -285,7 +346,28 @@ def run_drc():
         pcbnew.WriteDRCReport(board, report, pcbnew.EDA_UNITS_MILLIMETRES, True)
         with open(report, encoding="utf-8") as f:
             text = f.read()
-    print(text)
+    # 報告を「[種類]」ごとの塊に分け、エラーは中身まで、注意(warning)は数だけ表示する
+    blocks = []
+    for line in text.splitlines():
+        if line.startswith("["):
+            blocks.append([line])
+        elif line.startswith("**"):
+            if line.startswith("** Found"):
+                print(line)
+        elif blocks:
+            blocks[-1].append(line)
+    warnings = {}
+    errors = 0
+    for block in blocks:
+        kind = block[0].split("]")[0] + "]"
+        if "Severity: error" in "\n".join(block):
+            errors = errors + 1
+            print("\n".join(block))
+        else:
+            warnings[kind] = warnings.get(kind, 0) + 1
+    print(f"DRC: エラー {errors} 件")
+    for kind in sorted(warnings):
+        print(f"  注意 {kind}: {warnings[kind]} 件")
 
 
 def main():

@@ -31,18 +31,40 @@ def expected_nets():
     nets["PWR_LED"] = {"D3-2", "D2-2"}
     # 充電 IC(LTC4079)
     nets["VBUS_F"] |= {"U100-1", "C101-1", "R101-1", "R106-1"}
-    nets["GND"] |= {"U100-5", "U100-11", "C101-2", "R102-2", "R103-2", "C103-2", "C102-2", "J2-1"}
+    nets["GND"] |= {"U100-11", "C101-2", "R102-2", "R103-2", "C103-2", "C102-2", "J2-1"}
     nets["EN"] = {"U100-2", "R101-2", "R102-1"}
-    nets["PROG"] = {"U100-3", "R103-1"}
+    nets["PROG"] = {"U100-3", "R103-1", "TP3-1"}
+    nets["VBUS_F"] |= {"TP1-1"}
+    nets["GND"] |= {"TP2-1"}
     nets["TIMER"] = {"U100-6", "C103-1"}
     nets["CHRG"] = {"U100-7", "D101-1"}
     nets["FBG"] = {"U100-8", "R105-2"}
     nets["FB"] = {"U100-9", "R104-2", "R105-1"}
     nets["CHRG_LED"] = {"R106-2", "D101-2"}
-    nets["BAL1"] = {"J2-2"}
-    nets["BAL2"] = {"J2-3"}
+    # 電池の線(J2 → ヒューズ F2〜F4 → BAL)
+    nets["BAT_B1"] = {"J2-2", "F4-1"}
+    nets["BAT_B2"] = {"J2-3", "F3-1"}
     nets["BAT_P"] = {"J2-4", "F2-1"}
+    nets["BAL1"] = {"F4-2"}
+    nets["BAL2"] = {"F3-2"}
     nets["BAL3"] = {"F2-2", "U100-10", "R104-1", "C102-1"}
+    # 基板の温度(LTC4079 の NTC)
+    nets["NTCBIAS"] = {"U100-4", "R107-1"}
+    nets["NTC"] = {"U100-5", "R107-2", "R108-1"}
+    nets["NTC_T"] = {"R108-2", "TH1-1"}
+    nets["GND"] |= {"TH1-2"}
+    # 過電圧の見張り(BQ771817)。V5・V4・V3 はまとめてセル 3 の +(データシートの図 9-10)
+    nets["OVP_VDD"] = {"U200-1", "R201-2", "C201-1"}
+    nets["OVP_V3"] = {"U200-2", "U200-3", "U200-4", "R202-2", "C202-1"}
+    nets["OVP_V2"] = {"U200-5", "R203-2", "C202-2", "C203-1"}
+    nets["OVP_V1"] = {"U200-6", "R204-2", "C203-2", "C204-1"}
+    nets["GND"] |= {"U200-7", "U200-9", "C201-2", "C204-2", "Q201-2", "Q202-2", "R205-2"}
+    nets["BAL3"] |= {"R201-1", "R202-1"}
+    nets["BAL2"] |= {"R203-1"}
+    nets["BAL1"] |= {"R204-1"}
+    nets["OVP"] = {"U200-8", "Q201-1", "Q202-1", "R205-1"}
+    nets["EN"] |= {"Q201-3"}
+    nets["VSET"] |= {"Q202-3"}
     # セルごとのシャント
     for k in [1, 2, 3]:
         n = f"1{k}"
@@ -50,20 +72,23 @@ def expected_nets():
         minus = f"BAL{k - 1}"
         if k == 1:
             minus = "GND"
-        # Q は Nexperia の SOT89: 1 エミッタ・2 コレクタ・3 ベース
-        nets[plus] |= {f"R{n}1-1", f"R{n}3-1", f"Q{n}0-1", f"C{n}1-1", f"C{n}2-1"}
+        # Q の足の番号は KiCad の記号・足の形の番号(1 ベース・2 コレクタ・3 エミッタ)。gen_charger_sch.py の説明を見る
+        nets[plus] |= {f"R{n}1-1", f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1", f"C{n}2-1"}
         nets[minus] |= {f"R{n}2-2", f"U{n}0-3", f"R{n}5-2", f"R{n}6-2", f"C{n}1-2", f"R{n}7-2"}
         nets[f"S{k}_D"] = {f"C{n}2-2", f"R{n}7-1"}
         nets[f"S{k}_REF"] = {f"R{n}1-2", f"R{n}2-1", f"U{n}0-1"}
         nets[f"S{k}_K"] = {f"U{n}0-2", f"R{n}4-2"}
-        nets[f"S{k}_B"] = {f"R{n}4-1", f"R{n}3-2", f"Q{n}0-3"}
-        nets[f"S{k}_C"] = {f"Q{n}0-2", f"R{n}5-1", f"R{n}6-1"}
+        nets[f"S{k}_B"] = {f"R{n}4-1", f"R{n}3-2", f"Q{n}0-1"}
+        nets[f"S{k}_C"] = {f"Q{n}0-2", f"R{n}5-1", f"R{n}6-1", f"R{n}8-1"}
+        # シャントが流れていると点く LED(LED の 1 番がカソード)
+        nets[f"S{k}_L"] = {f"R{n}8-2", f"D{n}1-2"}
+        nets[minus] |= {f"D{n}1-1"}
     return nets
 
 
-# つながないピン: USB-C の D+・D−・SBU、HUSB238 の D+・D−・GATE・SDA・SCL、LTC4079 の NTCBIAS
+# つながないピン: USB-C の D+・D−・SBU、HUSB238 の D+・D−・GATE・SDA・SCL
 NOT_CONNECTED = {"J1-A6", "J1-B6", "J1-A7", "J1-B7", "J1-A8", "J1-B8",
-                 "U3-2", "U3-3", "U3-10", "U3-6", "U3-7", "U100-4"}
+                 "U3-2", "U3-3", "U3-10", "U3-6", "U3-7"}
 
 
 def read_netlist():
