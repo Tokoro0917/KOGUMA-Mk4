@@ -13,6 +13,8 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 - コマンドで動かす道具: [tools/mouse.py](tools/mouse.py)(状態・コマンド・走らせてログを取る・書き込み・ログのまとめ。Claude が作者の PC の上で動かせるように作った)。試すときは、にせの機体 [tools/fake_mouse.py](tools/fake_mouse.py) を相手にする
 - コードの書き方: リポジトリの一番上の [CLAUDE.md](../../CLAUDE.md)(ToraNeko と同じ)
 
+
+- PC の用意(ビルド・書き込み・ログを見る道具の入れ方): [SETUP_PC.md](SETUP_PC.md)。基板が届いた日の立ち上げ: [BRINGUP.md](BRINGUP.md)
 ## モード一覧(今のファームウェアで選べるもの)
 
 `KOGUMA-Mk4/App/sys/mode.c` に入っているモードと No.(2026-11-28)。**ToraNeko.Mk3 のモード一覧と同じ並び**で、寸法・速さをクラシック(16 × 16、180mm)に直し、MK4 で足したもの(太字)を入れた。
