@@ -18,7 +18,6 @@
 static uint32_t image_length = 0;    /* fw begin で受けた長さ(0 = まだ始めていない) */
 static uint32_t image_crc = 0;       /* fw begin で受けた CRC32 */
 static uint32_t written_until = 0;   /* 先頭から途切れずに書けた所(次に来るはずの位置) */
-static uint32_t acked_until = 0;     /* 「#OK fw <位置>」をどこまで返したか */
 static uint32_t gap_reported = 0xFFFFFFFFU;   /* 「#ERR fw gap」をどの位置で返したか(同じ位置では 1 回だけ返す) */
 static int finished = 0;             /* fw end で書き終わった(走るプログラムへ移る) */
 
@@ -115,7 +114,6 @@ static void command_begin(const char *args)
 	image_length = length;
 	image_crc = crc;
 	written_until = 0;
-	acked_until = 0;
 	gap_reported = 0xFFFFFFFFU;
 	boot_uart_send("#OK fw begin\n");
 }
@@ -158,10 +156,14 @@ static void command_data(const char *args)
 	if (end > written_until) {
 		written_until = end;
 	}
-	/* 4KB の区切りを越えたら、または最後まで書いたら、ここまで書けたと返す */
-	if (written_until / ACK_EVERY_BYTES > acked_until / ACK_EVERY_BYTES || (written_until == image_length && acked_until != image_length)) {
-		acked_until = written_until;
-		reply_with_number("#OK fw ", written_until);
+	/* この行が 4KB の区切りを越える行か、最後の行なら、「この行の終わりまで書けた」と返す(PC の fw.py と同じ数え方)。
+	 * 前は「まだ返していない区切りを越えたら」返していたので、返事が 1 つ途中で消えると、PC が同じ 4KB を送り直しても
+	 * (もう書いてあるので)返事をせず、書き込みが止まっていた(2026-11-29 に直した)。
+	 * 送り直された行でも、そこまで途切れずに書けていれば(end <= written_until)、もう一度返す */
+	int ack_line = end / ACK_EVERY_BYTES > offset / ACK_EVERY_BYTES || end == image_length;
+
+	if (ack_line && end <= written_until) {
+		reply_with_number("#OK fw ", end);
 	}
 }
 
@@ -207,6 +209,9 @@ void boot_lines_handle(char *line)
 		command_data(line + 3);
 	} else if (strcmp(line, "status") == 0) {
 		boot_uart_send("#BOOT ready\n");
+	} else if (line[0] == '@') {
+		/* nRF52832 からの行(@link up など。docs/ble.md の 4.3)。返事はしない(#ERR を返すと、
+		 * fw.py が fw begin の返事とまちがえることがある) */
 	} else if (length > 0U) {
 		boot_uart_send("#ERR boot: fw begin・fw・fw end・status だけ\n");
 	}

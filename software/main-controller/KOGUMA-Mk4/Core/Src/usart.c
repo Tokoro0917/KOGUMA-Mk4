@@ -37,8 +37,16 @@ void MX_USART1_UART_Init(void)
   if (HAL_UART_Init(&huart1) != HAL_OK) {
     Error_Handler();
   }
-  /* FIFO は使わない(1 文字ずつ割り込みで受ける。drv/uart.c の書き方が素直になる) */
-  if (HAL_UARTEx_DisableFifoMode(&huart1) != HAL_OK) {
+  /* FIFO(8 文字)を使う(2026-11-29。CubeMX の Fifo Mode = Enable)。受けるのは今までどおり 1 文字ずつの割り込みだが、
+   * USART1 の割り込みは優先度 5 で、20kHz・4kHz の処理が続くと遅れる(最悪 約 140µs。1 文字は 87µs)。
+   * FIFO にためておけば、そのあいだに来た文字を取りこぼさない */
+  if (HAL_UARTEx_SetTxFifoThreshold(&huart1, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK) {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetRxFifoThreshold(&huart1, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK) {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_EnableFifoMode(&huart1) != HAL_OK) {
     Error_Handler();
   }
 }

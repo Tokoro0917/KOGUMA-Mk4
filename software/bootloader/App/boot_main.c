@@ -94,6 +94,7 @@ static void wait_for_firmware(void)
 
 	led_init();
 	wait_uart_rx_released();
+	HAL_Delay(5);   /* nRF52832 が UART を受けられるようになるまで少し待つ(@flash のあと、すぐ送ると #BOOT ready の頭が欠ける) */
 	boot_uart_init();
 	boot_uart_send("#BOOT ready\n");
 
@@ -138,9 +139,10 @@ int main(void)
 
 	int request = boot_requested();
 	int held_low = uart_rx_held_low();
-	int valid = boot_flash_app_is_valid();
 
-	if (request || held_low || !valid) {
+	/* 走るプログラムが正しいかは、頼まれていないときだけ調べる(先頭が壊れて ECC の誤りになっていても、
+	 * 書き込みを頼まれたときは読まずに待つ) */
+	if (request || held_low || !boot_flash_app_is_valid()) {
 		wait_for_firmware();
 		boot_uart_deinit();
 		HAL_GPIO_WritePin(GPIOC, GPIO_PIN_11, GPIO_PIN_RESET);   /* LED を消す */

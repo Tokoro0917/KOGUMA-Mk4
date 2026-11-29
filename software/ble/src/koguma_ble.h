@@ -30,8 +30,8 @@ void stm32_uart_send_own_line(const char *line);
 /* STM32 の NRST を 10ms L にする(@reset) */
 void stm32_reset(void);
 
-/* STM32 をブートローダの書き込みの待ちに入れる(@flash。docs/ble.md の 6.2) */
-void stm32_enter_bootloader(void);
+/* STM32 をブートローダの書き込みの待ちに入れる(@flash。docs/ble.md の 6.2)。できなければ -1 */
+int stm32_enter_bootloader(void);
 
 /* ---- ble_link.c ---- */
 
@@ -40,6 +40,7 @@ int ble_link_start(void);
 
 /* PC とつながっているか */
 bool ble_link_is_connected(void);
+bool ble_link_is_link_up(void);
 
 /* STM32 から届いた 1 行(改行を含む)を、PC へ送る待ちの列に入れる。つながっていなければ捨てる */
 void ble_link_queue_to_pc(const uint8_t *line, size_t length);

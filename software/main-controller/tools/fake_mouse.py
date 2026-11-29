@@ -80,7 +80,10 @@ class FakeMouse:
             self.crc = int(words[3], 16)
             self.image = bytearray(self.length)
             self.written_until = 0
+            self.gap_reported = -1         # ブートローダと同じく、fw begin で初めにもどす
             return ['#OK fw begin']
+        if line.startswith('@'):
+            return []                      # nRF52832 からの行には返事をしない(ブートローダと同じ)
         if line == 'fw end':
             if zlib.crc32(bytes(self.image)) != self.crc:
                 return ['#ERR fw crc']
@@ -95,12 +98,15 @@ class FakeMouse:
                     return []
                 self.gap_reported = self.written_until
                 return [f'#ERR fw gap {self.written_until}']
-            before = self.written_until
             self.image[position:position + len(data)] = data
-            if position + len(data) > self.written_until:
-                self.written_until = position + len(data)
-            if self.written_until // 4096 > before // 4096 or (self.written_until == self.length and before != self.length):
-                return [f'#OK fw {self.written_until}']
+            end = position + len(data)
+            if end > self.written_until:
+                self.written_until = end
+            # 4KB の区切りを越える行か最後の行で、そこまで途切れずに書けていれば返す(ブートローダの boot_lines.c と同じ。
+            # 送り直された行にも返す。2026-11-29)
+            ack_line = end // 4096 > position // 4096 or end == self.length
+            if ack_line and end <= self.written_until:
+                return [f'#OK fw {end}']
             return []
         if line == 'status':
             return ['#BOOT ready']

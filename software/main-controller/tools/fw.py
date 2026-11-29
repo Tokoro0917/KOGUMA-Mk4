@@ -138,6 +138,7 @@ async def enter_bootloader(link, header):
     if reply is None or not reply.startswith('#BOOT ready'):
         sys.exit('ブートローダが返事をしない')
     print('ブートローダに入りました。消しています…')
+    await drain(link)   # たまっている古い #BOOT ready を読み捨てる(読み残すと、fw begin を 2 回送ることになる)
     await link.send(header)
     reply = await wait_for(link, '#OK fw begin', 10.0)
     if reply != '#OK fw begin':
