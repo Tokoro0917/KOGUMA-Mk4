@@ -21,7 +21,9 @@
 #include "drv/boot.h"
 #include "drv/buzzer.h"
 #include "drv/current.h"
+#include "drv/encoder.h"
 #include "drv/flash_memory.h"
+#include "drv/imu.h"
 #include "drv/uart.h"
 #include "ctrl/control.h"
 #include "ctrl/current_ctrl.h"
@@ -34,6 +36,7 @@
 #include "sys/mode.h"
 #include "sys/output.h"
 #include "sys/params.h"
+#include "sys/scheduler.h"
 
 static int s_fail_count = 0;
 
@@ -105,6 +108,27 @@ void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
   }
 }
 float current_get_battery_v(void) { return 11.82f; }
+/* stats のための仮の値 */
+void scheduler_take_stats(scheduler_stats_t *stats)
+{
+  stats->tick_count = 4000;
+  stats->busy_max_us = 61;
+  stats->period_min_us = 249;
+  stats->period_max_us = 251;
+  stats->fast_count = 20000;
+  stats->fast_busy_max_us = 7;
+}
+int32_t encoder_get_left_total(void) { return -1234; }
+int32_t encoder_get_right_total(void) { return 5678; }
+uint32_t encoder_get_left_error_count(void) { return 0; }
+uint32_t encoder_get_right_error_count(void) { return 2; }
+uint32_t imu_get_error_count(void) { return 0; }
+float imu_get_angle_deg(void) { return 1.5f; }
+float current_get_left_mA(void) { return 12.0f; }
+float current_get_right_mA(void) { return -3.0f; }
+uint32_t uart_get_rx_error_count(void) { return 0; }
+uint32_t uart_get_rx_dropped_count(void) { return 0; }
+uint32_t uart_get_dropped_count(void) { return 0; }
 bool maze_map_is_visited(int x, int y) { (void)x; (void)y; return false; }
 static bool s_failsafe_stopped = false;
 bool failsafe_is_stopped(void) { return s_failsafe_stopped; }
@@ -188,6 +212,10 @@ static void test_status(void)
   check(reply_has("#ERR line too long"), "長すぎる行は、切って使わずに断る");
   send("status\n");
   check(reply_has("#STATUS"), "そのあとの行はふつうに読む");
+  send("stats\n");
+  check(reply_has("#STATS n20k=20000 n4k=4000 busy20k_us=7 busy4k_us=61 period4k_us=249..251")
+        && reply_has("encL=-1234 encR=5678 encErrL=0 encErrR=2 imuErr=0 gyro_deg=1.50")
+        && reply_has("iL_mA=12 iR_mA=-3 batt=11.82 rxErr=0 rxDrop=0 txDrop=0"), "stats に、処理の回数・時間、エンコーダ、IMU、電流、電池、UART を 1 行で返す");
 }
 
 static void test_set(void)

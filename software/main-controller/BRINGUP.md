@@ -1,0 +1,163 @@
+# 基板が届いた日の立ち上げの手順(2026-11-29)
+
+KOGUMA MK4 のメイン基板(t24)が届いたら、上から順に進めます。**1 つうまくいかなかったら、先へ進まないでください。**
+その手順の「だめなとき」を見るか、出てきた文字をそのまま Claude に見せてください。
+
+- コマンドは、どれも `software/main-controller` のフォルダで打ちます(Windows のターミナル・PowerShell)
+- `COM5` は、STLINK の仮想 COM ポートの番号に読み替えます(デバイスマネージャーの「ポート (COM と LPT)」の「STMicroelectronics STLink Virtual COM Port」)
+- シリアルの画面は、ビューア(`../viewer/viewer.html` を Chrome で開いて「有線で接続」)か、`python tools/mouse.py --port COM5 listen --seconds 30` で見ます。どちらも 115200bps です
+- 出てきたもの(シリアルの文字・ログ)は `logs/` に残します(ビューアの保存、`mouse.py` は自動で保存)。値を決めるときに使います
+
+## 0. 用意するもの
+
+| もの | 使う所 |
+|---|---|
+| 電流の上限を決められる電源装置(12V・1A 以上) | 2 章〜 7 章。初めは電池を使わない(ショートしていても壊れないように) |
+| テスター | 1・2 章 |
+| STLINK-V3MODS と、ToraNeko と同じケーブル(J7) | 3 章の書き込み、シリアル(仮想 COM ポート) |
+| TP1 につなぐ線 | PC から機体へコマンドを送るとき(`docs/ble.md` の 6.4。J7 だけでは機体の受ける線(UART_RX)がつながらない) |
+| Raspberry Pi Pico(debugprobe を入れたもの) | 9 章の HY0020 の書き込み(`docs/ble.md` の 6.6) |
+| タイヤを浮かせる台 | 6〜8 章 |
+| PC: STM32CubeProgrammer、Python(`pip install pyserial bleak`)、ビルドの道具(`KOGUMA-Mk4/` で `cmake --preset Release && cmake --build --preset Release` が通ること) | 3・4 章 |
+
+モーター・ファンは、7 章まではつながなくてかまいません(つないであってもよいが、回るのは 7 章から)。
+
+## 1. 電源を入れる前(テスター)
+
+1. テスターを抵抗のレンジにし、**VBAT と PGND の間**を測る。**0Ω 近く(数 Ω 以下)ならショート**なので、電源を入れない
+2. 同じく **3.3V と GND の間**を測る(3.3V はどこのパッドでもよい。例: J7 の 1 番と 5 番)。0Ω 近くならショート
+3. 手ではんだ付けした LXDC55(3.3V の DC-DC)の足が、となりとつながっていないかをルーペで見る
+
+**成功のしるし**: どちらも数 kΩ 以上(コンデンサが充電されて、だんだん大きくなるのもよい)。
+
+## 2. 初めて電源を入れる(電源装置)
+
+1. 電源装置を **12.0V、電流の上限 100mA** にする
+2. 電源装置の + を電池の + のパッド、− を電池の − のパッドにつなぐ。電源スイッチ(SW1)を入れる
+3. 電源装置の電流を見る。テスターで 3.3V(J7 の 1 番と 5 番の間)を測る
+
+**成功のしるし**
+- 電流は数十 mA まで(Flash がまだ空なので、MCU は何もしていない)
+- 3.3V は 3.2〜3.4V
+- 電源の LED(D2)が点く
+
+**だめなとき**
+- 電流が 100mA に張り付いて、電圧が下がる → すぐ切る。ショートか、部品の向きの間違い(電源装置の上限のおかげで、まだ壊れていないはず)
+- 3.3V が出ない → LXDC55 のはんだ、電源スイッチの MOSFET のまわりを見る
+
+## 3. ブートローダを書く(STLINK、最初の 1 回だけ)
+
+1. ブートローダを作る: `software/bootloader` で `cmake --preset Release && cmake --build --preset Release`
+2. STLINK を J7 につなぎ、機体の電源を入れる(電源装置のまま。上限は 100mA でよい)
+3. STM32CubeProgrammer を開く → 右上で **ST-LINK** を選び **Connect** → 左の **Erasing & programming**(下向きの矢印の絵)
+4. **File path** に `software/bootloader/build/Release/KOGUMA-Mk4-bootloader.hex` を選び、**Start Programming**
+5. 「File download complete」が出たら **Disconnect**。機体の電源を入れ直す
+6. シリアルの画面を開く(COM5、115200)
+
+**成功のしるし**
+- 状態の LED 0(D114、前の LED の左)が速く点滅する(走るプログラムがまだないので、ブートローダが書き込みを待っている)
+- シリアルに `#BOOT ready` が出る(10 秒ごとに出る)
+
+**だめなとき**
+- Connect できない → 線を確かめる(J7 は 1 3.3V、2 UART_TX、3 NRST、4 SWCLK、5 GND、6 SWDIO)。それでもだめなら、**TP4 を 3.3V につないだまま電源を入れて** Connect する(BOOT0 を H にして、Flash のプログラムを動かさない。`docs/pinmap.md`)
+- `#BOOT ready` が出ない → COM の番号、115200 になっているか。ブートローダの送る線は PB6 → J7 の 2 番
+
+## 4. 走るプログラムを書く(PC から UART で)
+
+1. 走るプログラムを作る: `KOGUMA-Mk4/` で `cmake --preset Release && cmake --build --preset Release`
+2. TP1 に線をつなぐ(PC から機体へ送る線)
+3. `python tools/fw.py KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin --port COM5`
+
+**成功のしるし**: 「ブートローダに入りました」→ 0〜100% → 「書けました」→ `#STATUS state=idle …` の行。
+
+**だめなとき**
+- 「返事がない。有線では @flash が使えないので…」→ 機体の電源を入れ直してから、10 秒以内にもう一度(ブートローダが待っているあいだに送る)
+- 「送り直しても返事がない」→ TP1 の線(PC → 機体)を確かめる。`#BOOT ready` が見えていれば、機体 → PC の線はよい
+- STLINK で直接書いてもよい: CubeProgrammer で `KOGUMA-Mk4/build/Release/KOGUMA-Mk4.hex` を書く(番地は 0x08010000 から。**「Full chip erase」は押さない**。押すとブートローダも消えるので、3 章をやり直す)
+
+## 5. 起動の表示を見る
+
+電源を入れ直すと、シリアルに次の行が出ます。1 行ずつ確かめます。
+
+| 行 | よい値 | だめなとき |
+|---|---|---|
+| `KOGUMA-Mk4 boot (SYSCLK 240000000 Hz)` | 240000000 | 違う数なら、時計(HSE 10MHz の水晶 Y1)が動いていない。`Core/Src/main.c` の SystemClock_Config |
+| `Watchdog reset happened before this boot` | **出ないこと** | 出たら、20kHz・4kHz の処理が止まってリセットされた。6 章の `stats` を見る |
+| `IMU OK (LSM6DSR)` | OK | `IMU NG: WHO_AM_I=0x..` なら、IMU のはんだ・SPI1 の線 |
+| `Current zero L … R … (2048 = 1.65V)` | どちらも 1950〜2150 くらい | 大きく外れたら、INA241A3 のまわり(REF が電源の半分か) |
+| `Battery 12.00 V` | 電源装置の電圧と ±0.2V | 違えば、分圧の抵抗(47k・10k)か `drv/current.c` の倍率 |
+| `#STATUS state=idle batt=…` | 出ること | — |
+
+あわせて: 7 個の LED が「ロード中」の合図をし、ブザーが鳴る(`MODES.md`)。
+
+## 6. 20kHz・4kHz の処理が回っているか(`stats`)
+
+1. `python tools/mouse.py --port COM5 send stats` を 2 回、1 秒くらいあけて打つ(数は「前に stats を送ってから」の分)
+2. 2 回目の行を見る
+
+```
+#STATS n20k=20123 n4k=4024 busy20k_us=6 busy4k_us=70 period4k_us=249..251 encL=… encR=… encErrL=0 encErrR=0 imuErr=0 gyro_deg=0.03 iL_mA=… iR_mA=… batt=12.00 rxErr=0 rxDrop=0 txDrop=0
+```
+
+| 項目 | よい値 |
+|---|---|
+| `n20k`・`n4k` | あけた秒数 × 20000・× 4000(1 秒なら 20000・4000 くらい) |
+| `busy20k_us` | 25 より小さい(20kHz の処理は 50µs ごと) |
+| `busy4k_us` | 200 より小さい(4kHz の処理は 250µs ごと) |
+| `period4k_us` | 249〜251 くらい |
+| `encErrL`・`encErrR`・`imuErr` | 0(増えない) |
+| `rxErr`・`rxDrop`・`txDrop` | 0 |
+
+**だめなとき**: `n20k` が 0 → TIM1・ADC2 が動いていない(`Core/Src/tim.c`・`adc.c`)。`n4k` だけ 0 → TIM6 の割り込み(`sys/scheduler.c`)。結果の行を Claude に見せてください。
+
+## 7. 向きを合わせる(手で動かす。タイヤは浮かせる)
+
+どれも、まちがっていたら `#define` の 1 と −1 を入れ替えて、4 章で書き直します。
+
+1. **エンコーダ**: `stats` を打つ → 左右のタイヤを**前に進む向き**に手で 1 回転ずつ回す → もう一度 `stats`
+   - よい: `encL`・`encR` がどちらも**増える**(1 回転で約 65536)。`encErrL`・`encErrR` は 0 のまま
+   - 減ったら: `App/drv/encoder.c` の `ENCODER_LEFT_SIGN`・`ENCODER_RIGHT_SIGN`
+   - あわせて、モードを選ぶ(左タイヤでモード、右タイヤで No.)ときに、LED の数が回した向きに増えるか
+2. **ジャイロ**: 機体を机の上に置いて `stats` → 上から見て**左回り(反時計回り)に 90°** 回す → `stats`
+   - よい: `gyro_deg` が約 **+90** 増える。置いたまま 10 秒で 1° も動かない
+   - −90 なら: `App/drv/imu.c` の `GYRO_Z_SIGN`
+3. **壁センサ**: モード5 No.1(センサ値の表示。決定するとすぐ始まる)。シリアルに `FL = … // L = … // R = … //FR = …` が出続ける
+   - 何もないところでは小さい値。手や白い紙を、それぞれのセンサの前 5cm くらいに近づけると、その値だけが大きくなる
+   - **左の壁を見るセンサ(L)は機体の右側にあって左前を見る**(左右で交差している。`docs/vehicle.md`)。紙を当てる向きに注意
+   - 決めたらスイッチで止める
+
+## 8. モーターを回す(タイヤは浮かせる)
+
+1. 電源装置の電流の上限を **1A** にする。モーターをつなぐ
+2. **モーターの同定**: モード4 No.15(タイヤを浮かせて、スイッチで決定 → 手をかざして離す)
+   - シリアルに `MOTOR_ID,voltage_V,i_L_mA,i_R_mA,v_L_mm_s,v_R_mm_s` の表が出る(0.5〜2.0V を段ごとに)
+   - よい: 電圧が + のとき、**どちらのタイヤも前に進む向きに回り**、`v_L`・`v_R` が + になる。電圧に比べて速さがだいたい比例する
+   - 後ろに回ったら: `App/config/robot_params.h` の `MOTOR_LEFT_SIGN`・`MOTOR_RIGHT_SIGN`
+   - この表を `logs/` に残す → Claude が巻線の抵抗 R と Ke を計算し、`robot_params.h` とシミュレーションのモデルを実測の値にする
+3. **電流のステップの応答**: モード4 No.14 → 終わったら `python tools/mouse.py --port COM5 log`(kind=current のログ)
+   - よい: 目標の 500mA に 1ms くらいで追いつき、行きすぎ・ゆれが小さい
+   - ログを Claude に見せる → `CURRENT_KP`・`CURRENT_KI`(`ctrl/current_ctrl.c`)を決める
+4. **エンコーダの校正**: モード6 No.5(タイヤを浮かせる。300rpm で 15 秒回す)
+   - よい: `ENCODER_CAL result L OK R OK` → 7 秒後に `ENCODER_CAL done. Turn the power off and on` が出たら、電源を入れ直す
+   - `FAILED` なら、もう一度。続くなら磁石とエンコーダのすき間を確かめる
+
+## 9. 無線(HY0020)
+
+1. `docs/ble.md` の **6.6** のとおりに、Pico で HY0020 に書く(最初の 1 回だけ。BLE のプログラムは `software/ble/`)
+2. 機体の電源を入れ直す → 状態の LED 0(D114)が**ゆっくり点滅**(1 秒に 1 回。PC を待っている)
+3. ビューアで「無線で接続」→ `KOGUMA-MK4` を選ぶ → D114 が**点きっぱなし**になる
+4. ビューアのコマンドの欄で `status` → `#STATUS … link=1` が返る
+5. 無線で書き込めるかも試す: `python tools/fw.py KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin --ble`
+
+## 10. 電池で、床の上で
+
+1. 電池(3S)につなぎ替える。`status` の `batt=` が 11.1V より高いこと(低いと「電池が少ない」の合図)
+2. **直進**: モード6 No.1(スタート区画に、お尻を後ろの壁に付けて置く。574mm を 200mm/s)→ 終わったら `python tools/mouse.py --port COM5 log`
+   - よい: まっすぐ走って止まる。ログの `v` が `v_target` に付いていく
+   - 走った距離が 574mm とずれていれば、タイヤの直径(`TIRE_DIAMETER_MM`)を直す。長い直進(モード6 No.6、2734mm)で合わせると精しい
+3. **その場 180°**: モード2 No.3 → ログ。角度が 180° で止まるか
+4. **壁までの距離の表を作る**: モード5 No.2(`App/ctrl/wall_dist.c` の先頭の「表の作り方」)→ `tools/wall_table.py` → 表を書き換える
+   - 表を変えたら、`test/` で `./sim_maze` を走らせて、壁のしきい値(`ctrl/wall_ctrl.c`)を決め直す(README の「迷路を通しで走るシミュレーション」)
+5. **探索**: 小さい迷路(4 × 4 くらい)をゴールにして、モード0 No.1。ログと探索の判断(`get explore`)を Claude に見せる
+
+ここまで来たら、あとはモードごとの調整です(README の「実装の進め方」の表の「実機で確かめること」)。

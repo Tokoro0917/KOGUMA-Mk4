@@ -5,6 +5,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 - [../../docs/software.md](../../docs/software.md): ソフトの設計(ToraNeko との違い、時刻の作り方、制御、保存、ログ、テスト、作る順)
 - [CUBEMX_SETUP.md](CUBEMX_SETUP.md): CubeMX(`.ioc`)の設定値(ステップ0)
 - [MODES.md](MODES.md): 機体の操作、LED・ブザーの表し方、モードの割り当て
+- [BRINGUP.md](BRINGUP.md): **基板が届いた日の立ち上げの手順**(電源 → 書き込み → 起動の表示 → `stats` → 向き → モーター → 無線 → 床の上。上から順に)
 - ピン: [../../docs/pinmap.md](../../docs/pinmap.md)
 - RAM・キャッシュ・DMA の決まり: [../../docs/firmware_memory.md](../../docs/firmware_memory.md)
 - 無線(BLE)とブートローダ: [../../docs/ble.md](../../docs/ble.md)。ブートローダは [../bootloader/](../bootloader/README.md)、HY0020 は [../ble/](../ble/README.md)、無線で書き込む道具は [tools/fw.py](tools/fw.py)
