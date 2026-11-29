@@ -11,6 +11,8 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 - 無線(BLE)とブートローダ: [../../docs/ble.md](../../docs/ble.md)。ブートローダは [../bootloader/](../bootloader/README.md)、HY0020 は [../ble/](../ble/README.md)、無線で書き込む道具は [tools/fw.py](tools/fw.py)
 - ビューア(ログを見る・コマンドを送る・書き込む。Chrome・Edge で開く): [../viewer/](../viewer/README.md)
 - コマンドで動かす道具: [tools/mouse.py](tools/mouse.py)(状態・コマンド・走らせてログを取る・書き込み・ログのまとめ。Claude が作者の PC の上で動かせるように作った)。試すときは、にせの機体 [tools/fake_mouse.py](tools/fake_mouse.py) を相手にする
+- 実機の出力を残すフォルダ: [logs/](logs/README.md)(ビューア・`mouse.py` が保存する。`git logs` で GitHub に送る: [tools/push_logs.sh](tools/push_logs.sh))
+- 壁までの距離の表を作る道具: [tools/wall_table.py](tools/wall_table.py)(`mouse.py sensor` で保存したセンサ値の記録から、表と、横の壁の補正の強さを出す。BRINGUP.md の 10 章)
 - コードの書き方: リポジトリの一番上の [CLAUDE.md](../../CLAUDE.md)(ToraNeko と同じ)
 
 
@@ -192,7 +194,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 
   - かたよりには効き、倍率のずれには逆に効く(ずれたジャイロの向きを、壁に合わせたあとの基準にしてしまう)。倍率は BRINGUP.md の 7 章で合わせるので、今のまま入れておく
   - 「180mm のあいだの、ずれの変化とジャイロの角度の変化」で決める条件も試した(ゆれはそのまま)。ぶつかった数はほとんど変わらなかったので、使わない
-  - 条件の数(200 と 1500/秒)は ToraNeko の「1mm 寄ると約 440」の古い見積もりで決めたもの(ToraNeko の 2026-11-03 の表では約 67)。MK4 の仮の表では約 33 なので、ずっとゆるい。実機で表を測ったら決め直す(BRINGUP.md の 10 章)
+  - 条件の数(200 と 1500/秒)は ToraNeko の「1mm 寄ると約 440」の古い見積もりで決めたもの(ToraNeko の 2026-11-03 の表では約 67)。MK4 の仮の表では約 37.5 なので、ずっとゆるい。実機で表を測ったら決め直す(BRINGUP.md の 10 章。`tools/wall_table.py` が新しい値を出す)
   - リセットした回数を `./sim_maze` が走行ごとに出す(`control_get_heading_auto_reset_count()`)
   - 実機であり・なしをくらべられるように、`set ctrl.heading_reset 0` で切れるようにした(初めは 1。作者の了解: 2026-11-29)。シミュレーションでは `--no-heading-reset`
 

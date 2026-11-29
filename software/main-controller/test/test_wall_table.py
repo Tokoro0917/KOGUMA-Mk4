@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""
+test_wall_table.py — tools/wall_table.py のテスト(test/ の make で走る。2026-11-29)
+
+1. 今の仮の表(App/ctrl/wall_dist.c)の点で測ったことにした記録を作り、同じ表が出るか
+2. そのとき、横の壁の補正の強さが今の値のまま(1.000 倍)になるか
+3. 値を全部 2 倍にした記録では、傾きも 2 倍なので、強さが 0.5 倍になるか(ファイルは * で渡す。道具の中で広げる)
+4. メモの形が違う記録は使わないか
+5. tools/mouse.py の sensor が保存したファイル(1 行目にメモ)を、そのまま読めるか
+"""
+import io
+import os
+import re
+import sys
+import tempfile
+import zlib
+import contextlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
+import wall_table  # noqa: E402
+import mouse  # noqa: E402
+
+WALL_DIST_C = os.path.join(HERE, '..', 'KOGUMA-Mk4', 'App', 'ctrl', 'wall_dist.c')
+
+s_failed = 0
+
+
+def check(ok, text):
+    """ok が真なら「成功」、偽なら「失敗」と出す"""
+    global s_failed
+    if ok:
+        print(f"成功: {text}")
+    else:
+        print(f"失敗: {text}")
+        s_failed = s_failed + 1
+
+
+def read_current_tables():
+    """wall_dist.c の表を読み、{センサの名前: (距離の並び, 値の並び)} を返す"""
+    text = open(WALL_DIST_C, encoding='utf-8').read()
+    tables = {}
+    for name, table in wall_table.TABLE_NAMES.items():
+        distance_text = re.search(r'static const float ' + table + r'_MM\[[A-Z_]+\] = \{([^}]*)\}', text).group(1)
+        value_text = re.search(r'static const int32_t ' + table + r'_VALUE\[[A-Z_]+\] = \{([^}]*)\}', text).group(1)
+        distances = [float(v) for v in distance_text.split(',')]
+        values = [int(v) for v in value_text.split(',')]
+        tables[name] = (distances, values)
+    return tables
+
+
+def write_records(folder, tables, value_scale):
+    """表の点ごとに、センサ値の記録のファイルを 1 つずつ作る(値は value_scale 倍)。ファイルの名前の並びを返す"""
+    paths = []
+    for name, (distances, values) in tables.items():
+        for distance, value in zip(distances, values):
+            path = os.path.join(folder, f'{name}_{distance:g}.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(f'# memo: {name} {distance:g}mm\n')
+                f.write('#BEGIN SENSOR n=1000\n')
+                f.write('sensor,average,min,max,mm\n')
+                f.write(f'{name},{value * value_scale:.1f},0,0,0\n')
+                f.write('#END SENSOR crc=00000000 len=0\n')
+            paths.append(path)
+    return paths
+
+
+def run_tool(paths):
+    """wall_table.py を走らせ、出たもの(文字)を返す"""
+    out = io.StringIO()
+    old_argv = sys.argv
+    sys.argv = ['wall_table.py'] + paths
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        wall_table.main()
+    sys.argv = old_argv
+    return out.getvalue()
+
+
+def main():
+    tables = read_current_tables()
+    with tempfile.TemporaryDirectory() as folder:
+        paths = write_records(folder, tables, 1.0)
+        # メモの形が違う記録(区画のまん中で測ったもの)も混ぜる
+        center_path = os.path.join(folder, 'center.txt')
+        with open(center_path, 'w', encoding='utf-8') as f:
+            f.write('# memo: 区画のまん中\n#BEGIN SENSOR n=1000\nsensor,average,min,max,mm\nL,9999.0,0,0,0\n#END SENSOR\n')
+        output = run_tool(paths + [center_path])
+
+        left_distances, left_values = tables['L']
+        left_line = 'static const int32_t LEFT_VALUE[LEFT_POINT_COUNT] = {' + ', '.join(str(v) for v in left_values) + '};'
+        check(left_line in output, '今の表の点で測った記録から、同じ左の表が出る')
+        check('9999' not in output, 'メモの形が違う記録は使わない')
+        check('#define WALL_KP 0.05f' in output and '1.000 倍' in output, '今の表なら、WALL_KP は今の値 0.05 のまま(1.000 倍)')
+        check('#define HEADING_RESET_WALL_RATE_MAX 1500.0f' in output, '整数になる値も C の float の形(1500.0f)で出す')
+        check('37.50' in output, f'今の表の傾きは {wall_table.REFERENCE_SLOPE_PER_MM}(道具の中の値と合う)')
+        left_center = round(wall_table.value_at(left_distances, left_values, wall_table.CENTER_MM))
+        check(f'#define WALL_HOME_CENTER_LEFT  {left_center}' in output, f'区画のまん中の左の値 {left_center} を出す')
+
+    with tempfile.TemporaryDirectory() as folder:
+        paths = write_records(folder, tables, 2.0)
+        output = run_tool([os.path.join(folder, '*.txt')])
+        check('0.500 倍' in output and '#define WALL_KP 0.025f' in output, '値が 2 倍の表なら、WALL_KP は半分(0.025)')
+
+    # mouse.py の sensor と同じく、メモを付けて保存したファイルを読む
+    with tempfile.TemporaryDirectory() as folder:
+        mouse.LOGS_DIR = folder
+        paths = []
+        for distance, value in [(80, 1600), (92, 1270)]:
+            saver = mouse.BlockSaver(f'L {distance}mm')
+            body = ['sensor,average,min,max,mm', f'L,{value}.0,{value - 5},{value + 5},{distance}.0']
+            text = ''.join(line + '\n' for line in body).encode()
+            end_line = f'#END SENSOR crc={zlib.crc32(text):08x} len={len(text)}'
+            with contextlib.redirect_stdout(io.StringIO()):
+                for line in ['#BEGIN SENSOR n=1000'] + body + [end_line]:
+                    saver.add(line)
+            paths = paths + saver.saved
+            check(not saver.bad, f'mouse.py が保存した L {distance}mm の記録は、確かめの数が合う')
+        first_line = open(paths[0], encoding='utf-8').readline().strip()
+        check(first_line == '# memo: L 80mm', 'mouse.py の sensor は、1 行目にメモを書く')
+        check(paths[0].endswith('_sensor_L-80mm.txt'), 'ファイルの名前にメモが入る(空白は -)')
+        output = run_tool(paths)
+        check('static const int32_t LEFT_VALUE[LEFT_POINT_COUNT] = {1600, 1270};' in output,
+              'mouse.py が保存したファイルから、左の表が作れる')
+
+    if s_failed > 0:
+        print(f"{s_failed} 個 失敗")
+        return 1
+    print("すべて成功")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

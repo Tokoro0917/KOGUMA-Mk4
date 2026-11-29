@@ -18,6 +18,7 @@
 #             迷路と壁センサのモデルの中で走らせる。./sim_maze --csv /tmp/run で跡の CSV、絵は ../tools/sim_maze_plot.py)
 #   test_wall_ctrl  壁の終わりの見分け（App/ctrl/wall_ctrl.c）、壁の終わり・柱の端（App/ctrl/side_edge.c）。壁センサは仮。
 #                   ./test_wall_ctrl --replay ファイル… で、実機の走行ログから端を見つける
+#   test_wall_table.py  壁までの距離の表を作る道具(../tools/wall_table.py)と、mouse.py の sensor の保存(Python)
 
 APP_DIR = ../KOGUMA-Mk4/App
 
@@ -82,6 +83,7 @@ test: test_maze test_mode test_output test_flash test_trajectory test_wall_dist 
 	./test_output
 	./test_flash
 	./test_maze
+	python3 -B test_wall_table.py
 
 # dijkstra.c は test_maze.c の中で #include している（テストで中の関数を使うため）
 test_maze: test_maze.c $(MAZE_SOURCES) $(APP_DIR)/maze/dijkstra.c $(APP_HEADERS)
