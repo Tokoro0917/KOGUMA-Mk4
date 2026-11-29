@@ -84,7 +84,6 @@ def placements():
     spots["TH1"] = (SHUNT_X0 + 16.3, (SHUNT_Y[1] + SHUNT_Y[2]) / 2, 0)
     spots["R108"] = (SHUNT_X0 + 12.9, (SHUNT_Y[1] + SHUNT_Y[2]) / 2, 0)
     # 過電圧の見張りの先の FET(Q201 は EN、Q202 は VSET を下げる)は、充電 IC の左上の空いている所
-    spots["Q202"] = (18.6, 5.6, 0)
     spots["Q201"] = (22.6, 5.6, 0)
     # 入力のスイッチ(Q205: VBUS_F → LTC4079 の IN。見張りが働くと切る)と、そのゲートの Q206・R209・R210 は Q201 の右
     spots["Q205"] = (26.6, 5.6, 0)
@@ -132,15 +131,18 @@ def placements():
     spots["R301"] = (69.6, 13.75, 180)
     spots["R302"] = (69.6, 16.25, 180)
     spots["R303"] = (69.6, 18.75, 180)
+    # R304(FB 用の 0Ω)は R303 の下
+    spots["R304"] = (69.6, 20.6, 180)
     # 過電圧の見張り(U200)は J2 の下(BAL1〜BAL3 がヒューズのすぐあとで取れる)。
     # 180° 回して OUT(8 番)を左下へ。左に V1・V2 の RC、右に VDD・V3 の RC、上に V3〜V2 のコンデンサ
     ux = 75.5
     uy = 24.5
     spots["U200"] = (ux, uy, 180)
     spots["C202"] = (ux - 0.9, uy - 2.6, 180)
-    spots["R202"] = (ux + 4.5, uy - 1.9, 0)
-    spots["R201"] = (ux + 4.5, uy - 0.3, 0)
-    spots["C201"] = (ux + 4.5, uy + 1.3, 0)
+    # R202・R201 は 180° 回して、BAT_P の足を右(J2 の 4 番の真下)に向ける(表だけでまっすぐ下ろせる)。R201 は 1206
+    spots["R202"] = (ux + 4.5, uy - 1.9, 180)
+    spots["R201"] = (ux + 4.8, uy + 0.1, 180)
+    spots["C201"] = (ux + 4.5, uy + 2.4, 0)
     spots["R203"] = (ux - 5.3, uy - 1.9, 180)
     spots["C203"] = (ux - 5.3, uy - 0.3, 0)
     spots["R204"] = (ux - 5.3, uy + 1.3, 180)
@@ -156,7 +158,7 @@ def placements():
 # シルクの文字(基板の上に書く。KiCad の線の字は日本語が出ないので英語で書く)
 SILK_TEXTS = [
     ("KOGUMA-Mk4 3S CHARGER", 50.0, 31.0, 1.0),
-    ("3S LiPo 4.2V ONLY", 50.0, 33.2, 1.0),
+    ("3S LiPo ONLY / CELLS 3.0-4.2V", 50.0, 33.2, 1.0),
     ("USB-C PD 15V", 6.6, 9.2, 1.0),
     ("15V", 16.6, 29.3, 1.0),
     ("CHG", 24.2, 20.9, 1.0),
@@ -165,6 +167,8 @@ SILK_TEXTS = [
     ("PROG", 11.2, 21.2, 1.0),
     ("OVP", 31.6, 34.3, 1.0),
     ("SHUNT", 66.0, 31.0, 1.0),
+    # JLC が注文の番号を刷る場所(注文の画面で「Specify a location」を選ぶ)
+    ("JLCJLCJLCJLC", 71.0, 2.4, 0.8),
     # J2 の 1 番の印(XH の本体の上の外。本体の下に書くと、付けたあと見えない)
     ("1:-", 80.0, 7.2, 1.0),
     # シャントの赤の LED がどのセルか
@@ -184,6 +188,10 @@ for _k in [1, 2, 3]:
 
 # GND のベタにじかにつなぐパッド(熱を逃がしたいもの。USB-C の GND は細くてスポークが 1 本しか付かないので、じかに)。ほかのパッドはサーマル(スポーク 2〜4 本)でつなぐ。
 # 0603 などの小さい部品を大きなベタにじかにつなぐと、リフローで片側だけ遅く溶けて部品が立つことがあるため
+# まわりの銅(GND のベタなど)から広く離すパッド: {(部品, ピン): 離す mm}。
+# J2 の 2〜4 番はヒューズの前の電池の線。穴の部品で手ではんだ付けするので、GND のベタとのブリッジで電池をショートしないように
+WIDE_CLEARANCE_PADS = {("J2", "2"): 0.6, ("J2", "3"): 0.6, ("J2", "4"): 0.6}
+
 FULL_CONNECTION_PADS = [("U100", "11"), ("U3", "11"), ("U200", "9"), ("R115", "2"), ("R116", "2"),
                         ("J1", "A1"), ("J1", "A12"), ("J1", "B1"), ("J1", "B12")]
 
@@ -282,6 +290,7 @@ def write_project():
                 {"netclass": "Power", "pattern": "/BAL*"},
                 {"netclass": "Power", "pattern": "/S?_C"},
                 {"netclass": "Power", "pattern": "/BAT_*"},
+                {"netclass": "Power", "pattern": "/IN_SW"},
             ],
         },
         "schematic": {"meta": {"version": 1}},
@@ -340,6 +349,29 @@ def remove_silk_outside_board(fp):
             fp.Remove(item)
 
 
+def change_ep_paste(fp):
+    """LTC4079 の裏のパッドのはんだのペーストの窓を、真ん中の 1 列のビア(x = 0)から外した、左右の縦長 2 本にする。
+    (KiCad の足の形の窓は 4 枚で、ビアの穴の上にかかり、はんだがビアに吸われて裏のパッドのはんだが足りなくなる)
+    窓は 0.5 × 2.1mm を x = ±0.5mm に(裏のパッド 1.65 × 2.38mm の約 53%)"""
+    # 今のペーストだけのパッド(番号なし)を消す
+    for pad in list(fp.Pads()):
+        if pad.GetNumber() == "" and pad.IsOnLayer(pcbnew.F_Paste) and not pad.IsOnLayer(pcbnew.F_Cu):
+            fp.Remove(pad)
+    for dx in [-0.5, 0.5]:
+        pad = pcbnew.PAD(fp)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+        pad.SetSize(pcbnew.VECTOR2I(mm(0.5), mm(2.1)))
+        layers = pcbnew.LSET()
+        layers.AddLayer(pcbnew.F_Paste)
+        pad.SetLayerSet(layers)
+        pad.SetNumber("")
+        # 足の形の中の位置(SetPos0)と、基板の上の位置(SetPosition)の両方を書く(U100 は回していない)
+        pad.SetPos0(pcbnew.VECTOR2I(mm(dx), 0))
+        pad.SetPosition(pcbnew.VECTOR2I(fp.GetPosition().x + mm(dx), fp.GetPosition().y))
+        fp.Add(pad)
+
+
 def place(parts, nets):
     """部品を置いた基板を作って保存する"""
     board = pcbnew.BOARD()
@@ -385,6 +417,8 @@ def place(parts, nets):
                 pad.SetNet(net_items[pad_net[key]])
             if key in FULL_CONNECTION_PADS:
                 pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+            if key in WIDE_CLEARANCE_PADS:
+                pad.SetLocalClearance(mm(WIDE_CLEARANCE_PADS[key]))
             # 0603・0805 の小さな部品は、熱のためのベタ(S?_C・BAL1・BAL2。じかにつなぐ設定)の中でもサーマルにする
             if "0603" in fp_name or "0805" in fp_name:
                 pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL)
@@ -394,14 +428,16 @@ def place(parts, nets):
         # 取り付けの穴・テスト用のパッドの番号は出さない(テスト用のパッドは「VIN」などの字がある)
         if ref.startswith("H") or ref.startswith("TP"):
             fp.Reference().SetVisible(False)
-        # 0603 などの小さな部品と、ヒューズ・D202 は詰めて並べているので、番号はシルクではなく組み立て図の層(F.Fab)に書く
-        if "0603" in fp_name or "0805" in fp_name or ref.startswith("F") or ref == "D202":
+        # 0603 などの小さな部品と、ヒューズ・D202・R201 は詰めて並べているので、番号はシルクではなく組み立て図の層(F.Fab)に書く
+        if "0603" in fp_name or "0805" in fp_name or ref.startswith("F") or ref in ["D202", "R201"]:
             fp.Reference().SetLayer(pcbnew.F_Fab)
         if ref in REFERENCE_SPOTS:
             rx, ry = REFERENCE_SPOTS[ref]
             fp.Reference().SetPosition(point(rx, ry))
         if ref == "J1":
             remove_silk_outside_board(fp)
+        if ref == "U100":
+            change_ep_paste(fp)
 
     add_outline(board)
     add_silk_texts(board)

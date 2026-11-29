@@ -57,7 +57,9 @@ def expected_nets():
     nets["BAL3"] |= {"R303-1"}
     nets["SNS1"] = {"R301-2"}
     nets["SNS2"] = {"R302-2"}
-    nets["SNS3"] = {"R303-2", "R104-1"}
+    nets["SNS3"] = {"R303-2"}
+    nets["BAL3"] |= {"R304-1"}
+    nets["SNS_FB"] = {"R304-2", "R104-1"}
     # 基板の温度(LTC4079 の NTC)
     nets["NTCBIAS"] = {"U100-4", "R107-1"}
     nets["NTC"] = {"U100-5", "R107-2", "R108-1"}

@@ -54,7 +54,9 @@ BLOCKED = -1           # どのネットも通れない升目(穴・縁・つな
 EP_VIAS = {
     # LTC4079: 熱を裏の GND へ逃がす(約 1W)。2 列 × 3 個
     # 裏のパッドの中に 2 列 × 3 個、IC の上と下(ピンの列の外)に 2 個ずつ
-    "U100": [(-0.5, -0.9), (0.5, -0.9), (-0.5, 0.0), (0.5, 0.0), (-0.5, 0.9), (0.5, 0.9),
+    # 裏のパッドの真ん中に 1 列 × 3 個(はんだのペーストの窓は左右の縦長 2 本にして、ビアから外す。gen_charger_pcb.py)、
+    # IC の上と下(ピンの列の外)に 2 個ずつ
+    "U100": [(0.0, -0.9), (0.0, 0.0), (0.0, 0.9),
              (-0.5, -2.3), (0.5, -2.3), (-0.5, 2.3), (0.5, 2.3)],
 }
 # HUSB238・BQ7718 の裏のパッドにはビアを打たない(熱はほとんどない。はんだがビアに吸われないように)。
@@ -63,6 +65,9 @@ EP_VIAS = {
 # 裏の GND のベタのすぐそば(0.2mm)はなるべく通さない(裏は 6 倍の重さ。表だけに限ると J2 のまわりで交差が解けない)
 TOP_PREFERRED_NETS = ["/BAT_P", "/BAT_B1", "/BAT_B2"]
 COST_BACK_TOP_PREFERRED = 6.0
+
+# 最初に引くネット(LTC4079 のピンのまわり)
+FIRST_NETS = ["/FB", "/FBG", "/TIMER", "/PROG", "/EN", "/NTCBIAS", "/NTC", "/CHRG"]
 
 # 裏のパッド(EP)の番号
 EP_PAD = {"U100": "11", "U3": "11", "U200": "9"}
@@ -166,7 +171,12 @@ class Board:
             i0, i1, j0, j1 = self.cells_in_box(box)
             self.owner[:, i0:i1, j0:j1] = BLOCKED
             return
-        i0, i1, j0, j1 = self.cells_in_box(pad.GetBoundingBox())
+        box = pad.GetBoundingBox()
+        # まわりから広く離すパッド(J2 の電池の線): 離す分だけ大きなパッドとして書く(ほかのネットが近寄れない)
+        extra = to_mm(pad.GetLocalClearance()) - CLEARANCE
+        if extra > 0:
+            box.Inflate(mm(extra))
+        i0, i1, j0, j1 = self.cells_in_box(box)
         on_copper = False
         for layer_index, layer in enumerate(LAYERS):
             if pad.IsOnLayer(layer):
@@ -665,7 +675,7 @@ def stitch_ground(grid, only=None):
 
 
 def add_ground_grid(grid):
-    """空いている所に 3mm ごとに GND のビアを打つ(表の GND のベタが島になって消えないように、熱も裏へ広げる)。
+    """空いている所に 2mm ごとに GND のビアを打つ(表の GND のベタが島になって消えないように、熱も裏へ広げる)。
     ほかのネットの銅から 1mm 以上離れた所だけ"""
     gnd = grid.net_items["GND"].GetNetCode()
     via_ok = grid.via_ok_map(gnd)
@@ -679,10 +689,11 @@ def add_ground_grid(grid):
         if item.GetClass() == "PCB_VIA":
             vias.append((to_mm(item.GetPosition().x) - placer.ORIGIN_X, to_mm(item.GetPosition().y) - placer.ORIGIN_Y))
     count = 0
-    y = 3.0
-    while y < placer.BOARD_H - 2.0:
-        x = 3.0
-        while x < placer.BOARD_W - 2.0:
+    # 2mm ごとに見る(3mm だと、線に囲まれた小さな空き地にビアが入らず、表の GND のベタが島になって消えることがある)
+    y = 2.0
+    while y < placer.BOARD_H - 1.5:
+        x = 2.0
+        while x < placer.BOARD_W - 1.5:
             i, j = grid.cell(x, y)
             near_via = False
             for vx, vy in vias:
@@ -696,8 +707,8 @@ def add_ground_grid(grid):
                 add_via(grid, i, j, "GND")
                 via_ok = grid.via_ok_map(gnd)
                 count = count + 1
-            x = x + 3.0
-        y = y + 3.0
+            x = x + 2.0
+        y = y + 2.0
     print(f"GND の空き地のビア {count} 個")
 
 
@@ -808,7 +819,14 @@ def main():
         return (max(xs) - min(xs)) + (max(ys) - min(ys))
 
     # はじめはパッドの広がりの小さい順に引く。つなげないネットがあれば、それを先頭にして最初から引き直す(6 回まで)
-    order = sorted(nets, key=spread)
+    # LTC4079 のまわりの短い線は、ピンの間が狭いので最初に引く。ほかはパッドの広がりの小さい順
+    order = []
+    for name in FIRST_NETS:
+        if name in nets:
+            order.append(name)
+    for name in sorted(nets, key=spread):
+        if name not in order:
+            order.append(name)
     ground_first = []
     # 回ごとの結果: (点数, 順番, 先につなぐ GND のパッド)。点数 = つなげなかったネット × 10 + つなげなかった GND のパッド。
     # 同じ順番なら毎回同じ配線になるので、最後にいちばん点数の小さい回の順番で引き直す

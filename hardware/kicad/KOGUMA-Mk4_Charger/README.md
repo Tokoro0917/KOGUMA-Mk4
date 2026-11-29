@@ -6,7 +6,7 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 
 | ファイル | 中身 |
 |---|---|
-| `KOGUMA-Mk4_Charger.kicad_sch` | 回路図(A2 1 枚)。左上に入力(USB-C、ポリスイッチ、HUSB238、TVS、15V の LED)、左下に守り(過電圧の見張り BQ771817、ラッチ、基板の温度)、真ん中の上に LTC4079、その下にシャント 3 つ、右上に J2・ヒューズ・0Ω(R301〜R303)。シャントとラッチはブロックの中を線でつなぎ、ブロックの間はラベル(ネットの名前)でつなぐ |
+| `KOGUMA-Mk4_Charger.kicad_sch` | 回路図(A2 1 枚)。左上に入力(USB-C、ポリスイッチ、HUSB238、TVS、15V の LED)、左下に守り(過電圧の見張り BQ771817、ラッチ、基板の温度)、真ん中の上に LTC4079、その下にシャント 3 つ、右上に J2・ヒューズ・0Ω(R301〜R304)。シャントとラッチはブロックの中を線でつなぎ、ブロックの間はラベル(ネットの名前)でつなぐ |
 | `KOGUMA-Mk4_Charger.kicad_pcb` | 基板(84 × 36mm、2 層、1.6mm)。配線済み(表に信号、裏はほぼ全面 GND のベタ)。KiCad 7 の DRC でエラー 0・つながっていないもの 0 |
 | `KOGUMA-Mk4_Charger.kicad_pro` | プロジェクト。ネットクラス Power(0.5mm: GND、/VBUS、/VBUS_F、/BAL*、/BAT_*、/S?_C)と Default(0.25mm) |
 | `KOGUMA-Mk4_Charger.kicad_sym` | このプロジェクト用の記号: LTC4079(データシート Rev.A の PIN FUNCTIONS)、HUSB238(データシート Rev.2.5 の表 1)、TLV431(Diodes の SOT23: 1 REF・2 K・3 A)、D_TVS_Uni(単方向の TVS)、BQ7718(データシート SLUSAX1L の表 6-1) |
@@ -27,10 +27,9 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 ## 部品の番号
 
 - 入力は 1 けた: J1(USB-C)、U3(HUSB238)、D1(TVS)、C1、R1(VSET)、F1、R2・D3・D2(15V の LED)、TP1〜TP3(テスト用のパッド)
-- 充電の部品は百の位が 1。十の位が 0 なら充電 IC のまわり(U100・R101〜R108・C101〜C103・D101・TH1)、1〜3 ならそのセルのシャント(セル 1 なら U110・Q110・R111〜R118・C111・C112・D111)
-- 充電 IC のまわりには R107〜R109(NTC と TP3 の抵抗)・TH1 もある
+- 充電の部品は百の位が 1。十の位が 0 なら充電 IC のまわり(U100・R101〜R109・C101〜C103・D101・TH1)、1〜3 ならそのセルのシャント(セル 1 なら U110・Q110・R111〜R118・C111・C112・D111)
 - 百の位が 2 は過電圧の見張り・ラッチ・入力のスイッチ(U200・Q201・Q203〜Q206・R201〜R210・C201〜C206・D201・D202。Q202 はなくした)
-- J2(電池のバランス端子)、F2〜F4(電池の線のヒューズ)、R301〜R303(BAL と SNS を分ける 0Ω)、H1〜H4(取り付けの穴)
+- J2(電池のバランス端子)、F2〜F4(電池の線のヒューズ)、R301〜R304(BAL と SNS を分ける 0Ω。R304 は FB 用)、H1〜H4(取り付けの穴)
 
 ## ネットの名前
 
@@ -41,7 +40,7 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 | `GND` | USB の GND = 電池の −(J2 の 1 番) |
 | `BAT_B1`・`BAT_B2`・`BAT_P` | J2 の 2・3・4 番(ヒューズ F4・F3・F2 の前) |
 | `CC1`・`CC2`・`VSET` | HUSB238 のまわり(D+・D− はつながない) |
-| `SNS1`〜`SNS3` | ヒューズの出口から 0Ω(R301〜R303)で分けた、電圧を測る線(シャントの分圧・TLV431 のアノード・FB)。電流は流れない |
+| `SNS1`〜`SNS3`・`SNS_FB` | ヒューズの出口から 0Ω(R301〜R304)で分けた、電圧を測る線(シャントの分圧・TLV431 のアノード。SNS_FB は FB の分圧の上)。電流はほとんど流れない |
 | `BAL1`〜`BAL3` | ヒューズのあと。BAL3 が電池の +(LTC4079 の BAT)。セル *k* は BAL(*k*−1)(セル 1 は GND)〜 BAL*k* |
 | `EN`・`PROG`・`FB`・`FBG`・`TIMER`・`CHRG`・`CHRG_LED` | LTC4079 のまわり |
 | `NTCBIAS`・`NTC`・`NTC_T` | 基板の温度(R107・R108・TH1) |
@@ -58,9 +57,12 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 python3 hardware/kicad/KOGUMA-Mk4_Charger/gen_charger_sch.py          # 回路図と記号
 python3 hardware/kicad/KOGUMA-Mk4_Charger/check_charger_net.py        # つながりの確かめ(「一致」と出れば OK)
 /usr/bin/python3.12 hardware/kicad/KOGUMA-Mk4_Charger/gen_charger_pcb.py   # 基板(部品を置く)と .kicad_pro
-/usr/bin/python3.12 hardware/kicad/KOGUMA-Mk4_Charger/route_charger_pcb.py # 配線・GND のベタ・DRC(約 30 秒)
+/usr/bin/python3.12 hardware/kicad/KOGUMA-Mk4_Charger/route_charger_pcb.py # 配線・GND のベタ・DRC(5〜15 分)
+kicad-cli sch export pdf -o hardware/kicad/KOGUMA-Mk4_Charger/KOGUMA-Mk4_Charger_schematic.pdf hardware/kicad/KOGUMA-Mk4_Charger/KOGUMA-Mk4_Charger.kicad_sch   # 回路図の PDF
 ```
+
+- `board_charger.png`(配線の図)は、`kicad-cli pcb export pdf` で F.Cu・B.Cu を PDF にし、`pdftoppm` で PNG にして上下に並べたもの(作るスクリプトはない)
 
 - `kicad-cli` と `pcbnew`(KiCad 7 以上)、配線には numpy と scipy(`python3-numpy`・`python3-scipy`)が要る
 - **作者が KiCad で回路図・基板に手を入れたら、これらのスクリプトは走らせない**(ファイルを最初から作り直すので、手で直したところが消える)。そのあとは KiCad で直接直す
-- `check_charger_net.py` は、KiCad で回路図を直したあとでも使える(表と違う所を表示する)
+- `check_charger_net.py` は、KiCad で回路図を直したあとでも使える(表と違う所を表示する)。ただし KiCad 9 で保存したファイルは KiCad 7 の kicad-cli では読めないので、作者の PC の KiCad 9 の kicad-cli で走らせる

@@ -40,11 +40,11 @@
 | `TLV431_Diodes.pdf` | Diodes TLV431(1.24V のシャントの基準、U110 など、DS32088)。SOT23 のピンは 1 REF・2 CATHODE・3 ANODE。B は 1.234〜1.246V(25°C)、IREF 0.15µA(最大 0.5µA)、最小の電流 80µA |
 | `BCX53_Nexperia.pdf` | Nexperia BCX53(PNP 80V 1A、SOT-89、Q110 など)。Nexperia の足の番号は 1 エミッタ・2 コレクタ・3 ベース(Table 3)。KiCad の記号・足の形は 1 ベース・3 エミッタ(Infineon の番号)だが、足の位置は同じ(放熱板を上にして上から見ると左がベース・右がエミッタ)。hFE は -16 で 100〜250 |
 | `SMD1210-050-24V_TECHFUSE.pdf` | TECHFUSE SMD1210-050-24V(ポリスイッチ、F1)。24V、保持 0.5A・遮断 1.0A(25°C)、抵抗 0.18〜0.9Ω |
-| `0466_Littelfuse.pdf` | Littelfuse 0466 シリーズ(1206 の速断ヒューズ。F2〜F4 は 0466002.NRHF = 2A、冷えた抵抗 0.030Ω、63V) |
+| `0466_Littelfuse.pdf` | Littelfuse 0466 シリーズ(1206 の速断ヒューズ。F2 は 0466.500NRHF = 0.5A・冷えた抵抗 0.248Ω、F3・F4 は 0466002.NRHF = 2A・0.030Ω。63V) |
 | `BQ7718_TI.pdf` | TI BQ7718(2〜5 セルの過電圧の見張り、U200、SLUSAX1L)。BQ771817 は 4.275V・ヒステリシス 50mV・遅れ 1 秒・OUT は CMOS で High。ピンは表 6-1、3 セルのつなぎ方は図 9-10(V5・V4・V3 をまとめる)、RIN 1kΩ・CIN 0.01〜0.1µF・RVD 100Ω〜1kΩ・CVD 0.1µF は表 9-1。足の形(DPJ0008A)は最後の EXAMPLE BOARD LAYOUT: パッド 0.7 × 0.25mm、列の間 3.7mm、ピッチ 0.65mm、裏のパッド 2.3 × 2.3mm |
 | `NCP18_Murata.pdf` | Murata NCP18 シリーズ(0603 の NTC、TH1 は NCP18XH103F03RB = 10kΩ・B 3380K)。温度と抵抗の表: 75°C で 1.925kΩ、80°C で 1.669kΩ(基板の温度で充電を止める所 1.87kΩ ≈ 76°C の確かめ) |
-| `2N7002_onsemi.pdf` | onsemi 2N7002(N チャネル MOSFET 60V、SOT-23、Q201・Q202。部品は CJ の 2N7002)。ピンは 1 ゲート・2 ソース・3 ドレイン、しきい値 最大 2.5V |
-| `AO3401A_AOS.pdf` | AOS AO3401A(P チャネル MOSFET 30V、SOT-23、ラッチの Q204)。ピンは 1 ゲート・2 ソース・3 ドレイン、VGS は ±12V まで(15V のときは R207・R208 で半分にする)、しきい値 −0.5〜−1.3V |
+| `2N7002_onsemi.pdf` | onsemi 2N7002(N チャネル MOSFET 60V、SOT-23、Q201・Q203・Q206。部品は CJ の 2N7002)。ピンは 1 ゲート・2 ソース・3 ドレイン、しきい値 最大 2.5V |
+| `AO3401A_AOS.pdf` | AOS AO3401A(P チャネル MOSFET 30V、SOT-23、ラッチの Q204 と入力のスイッチの Q205)。ピンは 1 ゲート・2 ソース・3 ドレイン、VGS は ±12V まで(15V のときは R207・R208、R209・R210 で半分にする)、しきい値 −0.5〜−1.3V |
 | `1N4148W_Semtech.pdf` | 1N4148W(小信号ダイオード 75V、SOD-123、ラッチの D202)。1 番がカソード |
 | `BZT52C10_CJ.pdf` | CJ BZT52C10(10V のツェナー、D3。15V が来たときだけ電源の LED を点ける)。9.4〜10.6V |
 | `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1。20V 5A) |

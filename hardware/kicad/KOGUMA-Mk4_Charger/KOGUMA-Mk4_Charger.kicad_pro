@@ -102,6 +102,10 @@
       {
         "netclass": "Power",
         "pattern": "/BAT_*"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/IN_SW"
       }
     ]
   },
