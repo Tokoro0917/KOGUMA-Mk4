@@ -33,7 +33,8 @@ def expected_nets():
     nets["VBUS_F"] |= {"U100-1", "C101-1", "R101-1", "R106-1"}
     nets["GND"] |= {"U100-11", "C101-2", "R102-2", "R103-2", "C103-2", "C102-2", "J2-1"}
     nets["EN"] = {"U100-2", "R101-2", "R102-1"}
-    nets["PROG"] = {"U100-3", "R103-1", "TP3-1"}
+    nets["PROG"] = {"U100-3", "R103-1", "R109-1"}
+    nets["PROG_TP"] = {"R109-2", "TP3-1"}
     nets["VBUS_F"] |= {"TP1-1"}
     nets["GND"] |= {"TP2-1"}
     nets["TIMER"] = {"U100-6", "C103-1"}
@@ -47,7 +48,14 @@ def expected_nets():
     nets["BAT_P"] = {"J2-4", "F2-1"}
     nets["BAL1"] = {"F4-2"}
     nets["BAL2"] = {"F3-2"}
-    nets["BAL3"] = {"F2-2", "U100-10", "R104-1", "C102-1"}
+    nets["BAL3"] = {"F2-2", "U100-10", "C102-1"}
+    # 電圧を測る線(ヒューズの出口から 0Ω の R301〜R303 で分ける)
+    nets["BAL1"] |= {"R301-1"}
+    nets["BAL2"] |= {"R302-1"}
+    nets["BAL3"] |= {"R303-1"}
+    nets["SNS1"] = {"R301-2"}
+    nets["SNS2"] = {"R302-2"}
+    nets["SNS3"] = {"R303-2", "R104-1"}
     # 基板の温度(LTC4079 の NTC)
     nets["NTCBIAS"] = {"U100-4", "R107-1"}
     nets["NTC"] = {"U100-5", "R107-2", "R108-1"}
@@ -59,10 +67,19 @@ def expected_nets():
     nets["OVP_V2"] = {"U200-5", "R203-2", "C202-2", "C203-1"}
     nets["OVP_V1"] = {"U200-6", "R204-2", "C203-2", "C204-1"}
     nets["GND"] |= {"U200-7", "U200-9", "C201-2", "C204-2", "Q201-2", "Q202-2", "R205-2"}
-    nets["BAL3"] |= {"R201-1", "R202-1"}
-    nets["BAL2"] |= {"R203-1"}
-    nets["BAL1"] |= {"R204-1"}
-    nets["OVP"] = {"U200-8", "Q201-1", "Q202-1", "R205-1"}
+    # 見張りの入力はヒューズの前(BAT_*)から
+    nets["BAT_P"] |= {"R201-1", "R202-1"}
+    nets["BAT_B2"] |= {"R203-1"}
+    nets["BAT_B1"] |= {"R204-1"}
+    # ラッチ: OVP → D202 → OVP_L。Q203(N)と Q204(P)で保持
+    nets["OVP"] = {"U200-8", "D202-2"}
+    nets["OVP_L"] = {"D202-1", "Q201-1", "Q202-1", "Q203-1", "Q204-3", "C205-1", "R205-1", "R206-1"}
+    nets["OVP_PG"] = {"Q204-1", "R208-2", "R207-1"}
+    nets["OVP_N"] = {"R207-2", "Q203-3"}
+    nets["VBUS_F"] |= {"Q204-2", "R208-1"}
+    nets["GND"] |= {"Q203-2", "C205-2"}
+    nets["OVP_LED"] = {"R206-2", "D201-2"}
+    nets["GND"] |= {"D201-1"}
     nets["EN"] |= {"Q201-3"}
     nets["VSET"] |= {"Q202-3"}
     # セルごとのシャント
@@ -73,8 +90,15 @@ def expected_nets():
         if k == 1:
             minus = "GND"
         # Q の足の番号は KiCad の記号・足の形の番号(1 ベース・2 コレクタ・3 エミッタ)。gen_charger_sch.py の説明を見る
-        nets[plus] |= {f"R{n}1-1", f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1", f"C{n}2-1"}
-        nets[minus] |= {f"R{n}2-2", f"U{n}0-3", f"R{n}5-2", f"R{n}6-2", f"C{n}1-2", f"R{n}7-2"}
+        sense_plus = f"SNS{k}"
+        sense_minus = f"SNS{k - 1}"
+        if k == 1:
+            sense_minus = "GND"
+        nets[plus] |= {f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1", f"C{n}2-1"}
+        nets[minus] |= {f"R{n}5-2", f"R{n}6-2", f"C{n}1-2", f"R{n}7-2"}
+        # 分圧の両端と TLV431 のアノードは、測る線(SNS)へ
+        nets[sense_plus] |= {f"R{n}1-1"}
+        nets[sense_minus] |= {f"R{n}2-2", f"U{n}0-3"}
         nets[f"S{k}_D"] = {f"C{n}2-2", f"R{n}7-1"}
         nets[f"S{k}_REF"] = {f"R{n}1-2", f"R{n}2-1", f"U{n}0-1"}
         nets[f"S{k}_K"] = {f"U{n}0-2", f"R{n}4-2"}
@@ -91,6 +115,29 @@ NOT_CONNECTED = {"J1-A6", "J1-B6", "J1-A7", "J1-B7", "J1-A8", "J1-B8",
                  "U3-2", "U3-3", "U3-10", "U3-6", "U3-7"}
 
 
+def net_blocks(text):
+    """ネットリストの中の (net ...) を 1 つずつ取り出す: [(ネットの名前, 中身の文字列)]。
+    かっこの数を数えて終わりを探す(最後のネットは改行なしで閉じかっこが続くので、正規表現だけでは取りこぼす)"""
+    blocks = []
+    start = text.find("(net (code ")
+    while start >= 0:
+        depth = 0
+        i = start
+        while True:
+            if text[i] == "(":
+                depth = depth + 1
+            elif text[i] == ")":
+                depth = depth - 1
+                if depth == 0:
+                    break
+            i = i + 1
+        block = text[start:i + 1]
+        name = re.search(r'\(name "([^"]*)"\)', block).group(1)
+        blocks.append((name, block))
+        start = text.find("(net (code ", i)
+    return blocks
+
+
 def read_netlist():
     """kicad-cli でネットリストを書き出して読む: {ネットの名前: {"部品-ピン", ...}}"""
     with tempfile.TemporaryDirectory() as folder:
@@ -99,10 +146,10 @@ def read_netlist():
         with open(out, encoding="utf-8") as f:
             text = f.read()
     nets = {}
-    for net in re.finditer(r'\(net \(code "\d+"\) \(name "([^"]*)"\)(.*?)\)\n\s*(?=\(net |\)\))', text, re.S):
-        name = net.group(1).lstrip("/")
+    for full_name, block in net_blocks(text):
+        name = full_name.lstrip("/")
         nodes = set()
-        for node in re.finditer(r'\(node \(ref "([^"]+)"\) \(pin "([^"]+)"\)', net.group(2)):
+        for node in re.finditer(r'\(node \(ref "([^"]+)"\) \(pin "([^"]+)"\)', block):
             nodes.add(node.group(1) + "-" + node.group(2))
         nets[name] = nodes
     return nets

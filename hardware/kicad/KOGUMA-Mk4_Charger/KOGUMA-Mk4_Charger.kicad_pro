@@ -98,6 +98,10 @@
       {
         "netclass": "Power",
         "pattern": "/S?_C"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/BAT_*"
       }
     ]
   },

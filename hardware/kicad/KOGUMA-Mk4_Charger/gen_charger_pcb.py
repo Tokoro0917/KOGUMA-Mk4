@@ -28,7 +28,7 @@ PRO = os.path.join(HERE, NAME + ".kicad_pro")
 FOOTPRINTS = "/usr/share/kicad/footprints"
 
 # 基板の大きさ(mm)。左上の角を (ORIGIN_X, ORIGIN_Y) に置く
-BOARD_W = 82.0
+BOARD_W = 84.0
 BOARD_H = 36.0
 ORIGIN_X = 100.0
 ORIGIN_Y = 100.0
@@ -57,7 +57,9 @@ def placements():
     # テスト用のパッド: TP1 = VBUS_F、TP2 = GND、TP3 = PROG(充電の電流 = V(PROG) × 250 / 1.5kΩ)
     spots["TP1"] = (16.8, 21.0, 0)
     spots["TP2"] = (16.8, 23.6, 0)
-    spots["TP3"] = (16.8, 18.4, 0)
+    # TP3 は R109(10kΩ)を通して PROG を測る。R109 と TP3 は USB-C と HUSB238 の下
+    spots["TP3"] = (11.2, 19.6, 0)
+    spots["R109"] = (13.8, 19.6, 180)
     # LTC4079 の左(1〜5 番: IN・EN・PROG)のまわりに C101・R101・R102・R103、右(6〜10 番: TIMER・FB・BAT)に R104・R105。
     # C102(BAL3 のコンデンサ)は IC の上(右に置くと BAL3 の線が FB・FBG の線と交差する)。
     # C103(TIMER)は 6 番の真下、R106・D101(充電中の LED)はその右下(IC の下に裏の線を通さないように)
@@ -77,12 +79,22 @@ def placements():
     spots["D101"] = (cx + 2.2, cy + 6.9, 0)
     # 基板の温度: R107 は LTC4079 の 4・5 番(NTCBIAS・NTC)のそば。TH1 はシャントの 1 行目と 2 行目の間(熱くなる所)、R108 はその左
     spots["R107"] = (cx - 4.2, cy + 3.6, 0)
-    spots["TH1"] = (SHUNT_X0 + 11.0, (SHUNT_Y[0] + SHUNT_Y[1]) / 2, 0)
-    spots["R108"] = (SHUNT_X0 + 7.6, (SHUNT_Y[0] + SHUNT_Y[1]) / 2, 0)
+    # TH1 はシャントの 2 行目と 3 行目の間(PNP のタブと 2512 の近く。熱いセルがどれでも届きやすい真ん中)
+    spots["TH1"] = (SHUNT_X0 + 16.3, (SHUNT_Y[1] + SHUNT_Y[2]) / 2, 0)
+    spots["R108"] = (SHUNT_X0 + 12.9, (SHUNT_Y[1] + SHUNT_Y[2]) / 2, 0)
     # 過電圧の見張りの先の FET(Q201 は EN、Q202 は VSET を下げる)は、充電 IC の左上の空いている所
     spots["Q202"] = (18.6, 5.6, 0)
     spots["Q201"] = (22.6, 5.6, 0)
-    spots["R205"] = (20.6, 8.3, 0)
+    # ラッチ(止まったままにする回路)は充電 IC の下。OVP の赤の LED(D201)は下の縁の近く
+    spots["Q204"] = (23.2, 26.0, 0)
+    spots["Q203"] = (27.6, 26.0, 0)
+    spots["R208"] = (22.0, 29.4, 0)
+    spots["R207"] = (25.0, 29.4, 0)
+    spots["C205"] = (28.0, 29.4, 0)
+    spots["R205"] = (31.0, 29.4, 0)
+    spots["D202"] = (24.0, 32.4, 0)
+    spots["R206"] = (28.2, 32.4, 0)
+    spots["D201"] = (31.6, 32.4, 0)
     # シャント(セル 1〜3 を上から)。左から 分圧 → TLV431 → ベースの抵抗 → PNP → 逃がす抵抗 2 本 → コンデンサ → ダンパ
     for k in [1, 2, 3]:
         n = f"1{k}"
@@ -104,13 +116,17 @@ def placements():
         spots[f"R{n}8"] = (x0 + 32.0, y - 1.6, 90)
         spots[f"D{n}1"] = (x0 + 32.0, y + 1.6, 90)
     # 電池のバランス端子(右の縁)。1 番(GND、−)が上。ヒューズ F4・F3・F2 は 2・3・4 番の左に並べる
-    spots["J2"] = (78.0, 11.25, 270)
-    spots["F4"] = (71.4, 13.75, 180)
-    spots["F3"] = (71.4, 16.25, 180)
-    spots["F2"] = (71.4, 18.75, 180)
+    spots["J2"] = (80.0, 11.25, 270)
+    spots["F4"] = (73.4, 13.75, 180)
+    spots["F3"] = (73.4, 16.25, 180)
+    spots["F2"] = (73.4, 18.75, 180)
+    # 0Ω(BAL と SNS を分ける所)はヒューズの出口(左のパッド)のすぐ左。180° 回して BAL の側をヒューズに向ける
+    spots["R301"] = (69.6, 13.75, 180)
+    spots["R302"] = (69.6, 16.25, 180)
+    spots["R303"] = (69.6, 18.75, 180)
     # 過電圧の見張り(U200)は J2 の下(BAL1〜BAL3 がヒューズのすぐあとで取れる)。
     # 180° 回して OUT(8 番)を左下へ。左に V1・V2 の RC、右に VDD・V3 の RC、上に V3〜V2 のコンデンサ
-    ux = 73.5
+    ux = 75.5
     uy = 24.5
     spots["U200"] = (ux, uy, 180)
     spots["C202"] = (ux - 0.9, uy - 2.6, 180)
@@ -123,9 +139,9 @@ def placements():
     spots["C204"] = (ux - 4.5, uy + 2.9, 0)
     # 取り付けの穴(M3)
     spots["H1"] = (4.0, 4.0, 0)
-    spots["H2"] = (78.0, 4.0, 0)
+    spots["H2"] = (80.0, 4.0, 0)
     spots["H3"] = (4.0, 32.0, 0)
-    spots["H4"] = (78.0, 32.0, 0)
+    spots["H4"] = (80.0, 32.0, 0)
     return spots
 
 
@@ -133,18 +149,20 @@ def placements():
 SILK_TEXTS = [
     ("KOGUMA-Mk4 3S CHARGER", 50.0, 31.0, 1.0),
     ("3S LiPo 4.2V ONLY", 50.0, 33.2, 1.0),
-    ("USB-C PD 15V", 5.5, 9.2, 1.0),
+    ("USB-C PD 15V", 6.6, 9.2, 1.0),
     ("15V", 16.6, 29.3, 1.0),
     ("CHG", 27.2, 22.6, 1.0),
     ("VIN", 19.0, 21.0, 1.0),
     ("GND", 19.1, 23.6, 1.0),
-    ("PROG", 19.6, 18.4, 1.0),
+    ("PROG", 11.2, 21.2, 1.0),
+    ("OVP", 31.6, 34.3, 1.0),
     ("SHUNT", 66.0, 31.0, 1.0),
-    # J2 のピンの印(XH の本体の上、パッドの左): 1 番 = 電池の −、2・3 番 = バランス、4 番 = 電池の +
-    ("-", 75.9, 11.25, 1.0),
-    ("B1", 75.9, 13.75, 1.0),
-    ("B2", 75.9, 16.25, 1.0),
-    ("+", 75.9, 18.75, 1.0),
+    # J2 の 1 番の印(XH の本体の上の外。本体の下に書くと、付けたあと見えない)
+    ("1:-", 80.0, 7.2, 1.0),
+    # シャントの赤の LED がどのセルか
+    ("C1", SHUNT_X0 + 32.0, SHUNT_Y[0] + 4.4, 1.0),
+    ("C2", SHUNT_X0 + 32.0, SHUNT_Y[1] + 4.4, 1.0),
+    ("C3", SHUNT_X0 + 32.0, SHUNT_Y[2] + 4.4, 1.0),
 ]
 
 
@@ -154,6 +172,12 @@ for _k in [1, 2, 3]:
     # 逃がす抵抗(2512)の番号は、上下の行と重ならないように部品の真ん中(パッドのない所)に
     REFERENCE_SPOTS[f"R1{_k}5"] = (SHUNT_X0 + 22.0, SHUNT_Y[_k - 1] - 2.0)
     REFERENCE_SPOTS[f"R1{_k}6"] = (SHUNT_X0 + 22.0, SHUNT_Y[_k - 1] + 2.0)
+
+
+# GND のベタにじかにつなぐパッド(熱を逃がしたいもの。USB-C の GND は細くてスポークが 1 本しか付かないので、じかに)。ほかのパッドはサーマル(スポーク 2〜4 本)でつなぐ。
+# 0603 などの小さい部品を大きなベタにじかにつなぐと、リフローで片側だけ遅く溶けて部品が立つことがあるため
+FULL_CONNECTION_PADS = [("U100", "11"), ("U3", "11"), ("U200", "9"), ("R115", "2"), ("R116", "2"),
+                        ("J1", "A1"), ("J1", "A12"), ("J1", "B1"), ("J1", "B12")]
 
 
 def mm(value):
@@ -166,9 +190,32 @@ def point(x, y):
     return pcbnew.VECTOR2I(mm(ORIGIN_X + x), mm(ORIGIN_Y + y))
 
 
+def net_blocks(text):
+    """ネットリストの中の (net ...) を 1 つずつ取り出す: [(ネットの名前, 中身の文字列)]。
+    かっこの数を数えて終わりを探す(最後のネットは改行なしで閉じかっこが続くので、正規表現だけでは取りこぼす)"""
+    blocks = []
+    start = text.find("(net (code ")
+    while start >= 0:
+        depth = 0
+        i = start
+        while True:
+            if text[i] == "(":
+                depth = depth + 1
+            elif text[i] == ")":
+                depth = depth - 1
+                if depth == 0:
+                    break
+            i = i + 1
+        block = text[start:i + 1]
+        name = re.search(r'\(name "([^"]*)"\)', block).group(1)
+        blocks.append((name, block))
+        start = text.find("(net (code ", i)
+    return blocks
+
+
 def read_netlist():
     """kicad-cli で回路図からネットリストを書き出して読む。
-    返すもの: 部品の一覧 [(参照, 値, 足の形, 記号の uuid)]、ネット {ネットの名前: [(参照, ピン)]}"""
+    返すもの: 部品の一覧 [(参照, 値, 足の形, 記号の uuid, LCSC の番号)]、ネット {ネットの名前: [(参照, ピン)]}"""
     with tempfile.TemporaryDirectory() as folder:
         out = os.path.join(folder, "charger.net")
         subprocess.run(["kicad-cli", "sch", "export", "netlist", "-o", out, SCH], check=True, capture_output=True)
@@ -176,11 +223,16 @@ def read_netlist():
             text = f.read()
     parts = []
     for comp in re.finditer(r'\(comp \(ref "([^"]+)"\)\s*\(value "([^"]*)"\)\s*\(footprint "([^"]*)"\)(.*?)\(tstamps "([0-9a-f-]{36})"\)', text, re.S):
-        parts.append((comp.group(1), comp.group(2), comp.group(3), comp.group(5)))
+        # LCSC の番号(記号の「LCSC」の欄)。なければ空
+        lcsc = ""
+        field = re.search(r'\(field \(name "LCSC"\) "([^"]*)"\)', comp.group(4))
+        if field:
+            lcsc = field.group(1)
+        parts.append((comp.group(1), comp.group(2), comp.group(3), comp.group(5), lcsc))
     nets = {}
-    for net in re.finditer(r'\(net \(code "\d+"\) \(name "([^"]*)"\)(.*?)\)\n\s*(?=\(net |\)\))', text, re.S):
-        nodes = re.findall(r'\(node \(ref "([^"]+)"\) \(pin "([^"]+)"\)', net.group(2))
-        nets[net.group(1)] = nodes
+    for name, block in net_blocks(text):
+        nodes = re.findall(r'\(node \(ref "([^"]+)"\) \(pin "([^"]+)"\)', block)
+        nets[name] = nodes
     return parts, nets
 
 
@@ -221,6 +273,7 @@ def write_project():
                 {"netclass": "Power", "pattern": "/VBUS_F"},
                 {"netclass": "Power", "pattern": "/BAL*"},
                 {"netclass": "Power", "pattern": "/S?_C"},
+                {"netclass": "Power", "pattern": "/BAT_*"},
             ],
         },
         "schematic": {"meta": {"version": 1}},
@@ -297,7 +350,7 @@ def place(parts, nets):
             pad_net[(ref, pin)] = net_name
 
     spots = placements()
-    for ref, value, footprint_id, symbol_uuid in parts:
+    for ref, value, footprint_id, symbol_uuid, lcsc in parts:
         lib, fp_name = footprint_id.split(":")
         # このプロジェクト用の足の形(BQ7718)はプロジェクトの中の .pretty から読む
         folder = os.path.join(FOOTPRINTS, lib + ".pretty")
@@ -309,6 +362,9 @@ def place(parts, nets):
         fp.SetFPID(pcbnew.LIB_ID(lib, fp_name))
         fp.SetReference(ref)
         fp.SetValue(value)
+        # LCSC の番号を足の形にも入れる(JLC の BOM と、KiCad の「回路図から基板を更新」で差が出ないように)
+        if lcsc:
+            fp.SetProperty("LCSC", lcsc)
         # 回路図の記号とつなぐ(KiCad の「回路図から基板を更新」で同じ部品とわかるように)
         fp.SetPath(pcbnew.KIID_PATH("/" + symbol_uuid))
         board.Add(fp)
@@ -319,13 +375,15 @@ def place(parts, nets):
             key = (ref, pad.GetNumber())
             if key in pad_net:
                 pad.SetNet(net_items[pad_net[key]])
+            if key in FULL_CONNECTION_PADS:
+                pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
         # 部品の番号(シルク)は小さく(JLC の最小 0.8mm)。取り付けの穴の番号は出さない
         fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
         fp.Reference().SetTextThickness(mm(0.15))
         if ref.startswith("H"):
             fp.Reference().SetVisible(False)
         # 0603 の小さな部品は詰めて並べているので、番号はシルクではなく組み立て図の層(F.Fab)に書く
-        if "0603" in fp_name:
+        if "0603" in fp_name or "0805" in fp_name:
             fp.Reference().SetLayer(pcbnew.F_Fab)
         if ref in REFERENCE_SPOTS:
             rx, ry = REFERENCE_SPOTS[ref]

@@ -6,9 +6,9 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 
 | ファイル | 中身 |
 |---|---|
-| `KOGUMA-Mk4_Charger.kicad_sch` | 回路図(A3 1 枚)。左上に入力(USB-C、ポリスイッチ、HUSB238、TVS、15V の LED)、左下に守り(過電圧の見張り BQ771817、基板の温度)、真ん中に LTC4079 とシャント 3 つ、右上に J2 とヒューズ。線は引かず、ピンごとのラベル(ネットの名前)でつないである |
-| `KOGUMA-Mk4_Charger.kicad_pcb` | 基板(82 × 36mm、2 層、1.6mm)。配線済み(表に信号、裏はほぼ全面 GND のベタ)。KiCad 7 の DRC でエラー 0・つながっていないもの 0 |
-| `KOGUMA-Mk4_Charger.kicad_pro` | プロジェクト。ネットクラス Power(0.5mm: GND、/VBUS、/VBUS_F、/BAL*、/S?_C)と Default(0.25mm) |
+| `KOGUMA-Mk4_Charger.kicad_sch` | 回路図(A2 1 枚)。左上に入力(USB-C、ポリスイッチ、HUSB238、TVS、15V の LED)、左下に守り(過電圧の見張り BQ771817、ラッチ、基板の温度)、真ん中の上に LTC4079、その下にシャント 3 つ、右上に J2・ヒューズ・0Ω(R301〜R303)。シャントとラッチはブロックの中を線でつなぎ、ブロックの間はラベル(ネットの名前)でつなぐ |
+| `KOGUMA-Mk4_Charger.kicad_pcb` | 基板(84 × 36mm、2 層、1.6mm)。配線済み(表に信号、裏はほぼ全面 GND のベタ)。KiCad 7 の DRC でエラー 0・つながっていないもの 0 |
+| `KOGUMA-Mk4_Charger.kicad_pro` | プロジェクト。ネットクラス Power(0.5mm: GND、/VBUS、/VBUS_F、/BAL*、/BAT_*、/S?_C)と Default(0.25mm) |
 | `KOGUMA-Mk4_Charger.kicad_sym` | このプロジェクト用の記号: LTC4079(データシート Rev.A の PIN FUNCTIONS)、HUSB238(データシート Rev.2.5 の表 1)、TLV431(Diodes の SOT23: 1 REF・2 K・3 A)、D_TVS_Uni(単方向の TVS)、BQ7718(データシート SLUSAX1L の表 6-1) |
 | `sym-lib-table` | 上の記号をプロジェクトのライブラリとして登録する |
 | `KOGUMA-Mk4_Charger.pretty/` | このプロジェクト用の足の形: BQ7718 の WSON-8(TI の DPJ0008A、4 × 3mm、データシートの Land Pattern から。KiCad の標準にない) |
@@ -28,23 +28,27 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 
 - 入力は 1 けた: J1(USB-C)、U3(HUSB238)、D1(TVS)、C1、R1(VSET)、F1、R2・D3・D2(15V の LED)、TP1〜TP3(テスト用のパッド)
 - 充電の部品は百の位が 1。十の位が 0 なら充電 IC のまわり(U100・R101〜R108・C101〜C103・D101・TH1)、1〜3 ならそのセルのシャント(セル 1 なら U110・Q110・R111〜R118・C111・C112・D111)
-- 百の位が 2 は過電圧の見張り(U200・Q201・Q202・R201〜R205・C201〜C204)
-- J2(電池のバランス端子)、F2〜F4(電池の線のヒューズ)、H1〜H4(取り付けの穴)
+- 充電 IC のまわりには R107〜R109(NTC と TP3 の抵抗)・TH1 もある
+- 百の位が 2 は過電圧の見張りとラッチ(U200・Q201〜Q204・R201〜R208・C201〜C205・D201・D202)
+- J2(電池のバランス端子)、F2〜F4(電池の線のヒューズ)、R301〜R303(BAL と SNS を分ける 0Ω)、H1〜H4(取り付けの穴)
 
 ## ネットの名前
 
 | ネット | 中身 |
 |---|---|
-| `VBUS` | USB-C の VBUS(HUSB238 の VIN、TVS、F1 の前) |
-| `VBUS_F` | F1 のあと。LTC4079 の IN、15V の LED、充電中の LED |
+| `VBUS` | USB-C の VBUS(F1 の前) |
+| `VBUS_F` | F1 のあと。HUSB238 の VIN、TVS、LTC4079 の IN、15V の LED、充電中の LED、ラッチの電源 |
 | `GND` | USB の GND = 電池の −(J2 の 1 番) |
 | `BAT_B1`・`BAT_B2`・`BAT_P` | J2 の 2・3・4 番(ヒューズ F4・F3・F2 の前) |
 | `CC1`・`CC2`・`VSET` | HUSB238 のまわり(D+・D− はつながない) |
+| `SNS1`〜`SNS3` | ヒューズの出口から 0Ω(R301〜R303)で分けた、電圧を測る線(シャントの分圧・TLV431 のアノード・FB)。電流は流れない |
 | `BAL1`〜`BAL3` | ヒューズのあと。BAL3 が電池の +(LTC4079 の BAT)。セル *k* は BAL(*k*−1)(セル 1 は GND)〜 BAL*k* |
 | `EN`・`PROG`・`FB`・`FBG`・`TIMER`・`CHRG`・`CHRG_LED` | LTC4079 のまわり |
 | `NTCBIAS`・`NTC`・`NTC_T` | 基板の温度(R107・R108・TH1) |
 | `S1_REF`・`S1_K`・`S1_B`・`S1_C`・`S1_D`・`S1_L` など | セル 1〜3 のシャントの中(REF = TLV431 の REF、K = TLV431 のカソード、B = PNP のベース、C = PNP のコレクタ、D = ダンパ、L = LED) |
 | `OVP_VDD`・`OVP_V1`〜`OVP_V3`・`OVP` | 過電圧の見張り(BQ771817 の電源・セルの入力・OUT) |
+| `OVP_L`・`OVP_PG`・`OVP_N`・`OVP_LED` | ラッチ(OVP_L が High で止まったまま。Q201・Q202 のゲートへ) |
+| `PROG_TP` | TP3(R109 の先) |
 | `PWR_Z`・`PWR_LED` | 15V の LED(R2・D3・D2) |
 
 ## 作り直し方(リポジトリの一番上で)

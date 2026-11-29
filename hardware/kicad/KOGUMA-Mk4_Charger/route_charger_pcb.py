@@ -53,18 +53,18 @@ BLOCKED = -1           # どのネットも通れない升目(穴・縁・つな
 # 裏のパッド(EP)に打つビア: {部品: [(x, y), ...]}(部品の中心からの mm)
 EP_VIAS = {
     # LTC4079: 熱を裏の GND へ逃がす(約 1W)。2 列 × 3 個
-    "U100": [(-0.5, -0.9), (0.5, -0.9), (-0.5, 0.0), (0.5, 0.0), (-0.5, 0.9), (0.5, 0.9)],
-    # HUSB238: 熱はほとんどない。GND のつながりのため 2 個
-    "U3": [(0.0, -0.6), (0.0, 0.6)],
-    # BQ7718: GND のつながりのため 2 個
-    "U200": [(0.0, -0.6), (0.0, 0.6)],
+    # 裏のパッドの中に 2 列 × 3 個、IC の上と下(ピンの列の外)に 2 個ずつ
+    "U100": [(-0.5, -0.9), (0.5, -0.9), (-0.5, 0.0), (0.5, 0.0), (-0.5, 0.9), (0.5, 0.9),
+             (-0.5, -2.3), (0.5, -2.3), (-0.5, 2.3), (0.5, 2.3)],
 }
+# HUSB238・BQ7718 の裏のパッドにはビアを打たない(熱はほとんどない。はんだがビアに吸われないように)。
+# 表の GND のベタでつなぐ
 # 裏のパッド(EP)の番号
 EP_PAD = {"U100": "11", "U3": "11", "U200": "9"}
 # ビアを置かない所(IC の本体の下): {部品: 中心からの半分の大きさ(mm)}
 VIA_KEEPOUT = {"U100": 1.8, "U3": 1.8, "U200": 1.6}
 # 裏の線を通さない所(LTC4079 の下。裏の GND のベタを切らないように): {部品: 中心からの半分の大きさ(mm)}
-BACK_KEEPOUT = {"U100": 2.8}
+BACK_KEEPOUT = {"U100": 3.5}
 
 
 def mm(value):
@@ -558,7 +558,7 @@ def anchor_cells(grid):
             anchor[max(0, i - r):i + r + 1, max(0, j - r):j + r + 1] = True
     for fp in grid.board.GetFootprints():
         ref = fp.GetReference()
-        if ref not in EP_PAD:
+        if ref not in EP_VIAS:
             continue
         for pad in fp.Pads():
             if pad.GetNumber() == EP_PAD[ref]:
@@ -652,6 +652,39 @@ def stitch_ground(grid, only=None):
     return failed
 
 
+def add_ground_grid(grid):
+    """空いている所に 3mm ごとに GND のビアを打つ(表の GND のベタが島になって消えないように、熱も裏へ広げる)。
+    ほかのネットの銅から 1mm 以上離れた所だけ"""
+    gnd = grid.net_items["GND"].GetNetCode()
+    via_ok = grid.via_ok_map(gnd)
+    far = numpy.ones((grid.nx, grid.ny), dtype=bool)
+    for layer_index in [0, 1]:
+        other = (grid.owner[layer_index] != FREE) & (grid.owner[layer_index] != gnd)
+        far &= ndimage.distance_transform_edt(~other) >= 1.0 / GRID
+    # 今あるビアから 1mm 以上離す(穴どうしが近すぎないように)
+    vias = []
+    for item in grid.board.GetTracks():
+        if item.GetClass() == "PCB_VIA":
+            vias.append((to_mm(item.GetPosition().x) - placer.ORIGIN_X, to_mm(item.GetPosition().y) - placer.ORIGIN_Y))
+    count = 0
+    y = 3.0
+    while y < placer.BOARD_H - 2.0:
+        x = 3.0
+        while x < placer.BOARD_W - 2.0:
+            i, j = grid.cell(x, y)
+            near_via = False
+            for vx, vy in vias:
+                if math.hypot(vx - x, vy - y) < 1.0:
+                    near_via = True
+            if via_ok[i, j] and far[i, j] and not near_via:
+                add_via(grid, i, j, "GND")
+                via_ok = grid.via_ok_map(gnd)
+                count = count + 1
+            x = x + 3.0
+        y = y + 3.0
+    print(f"GND の空き地のビア {count} 個")
+
+
 # ---------------------------------------------------------------------------
 # ベタ
 # ---------------------------------------------------------------------------
@@ -679,9 +712,10 @@ def add_zone(board, layer, net_name, rect, priority, connection):
 def add_zones(board):
     """GND のベタ(表と裏の全面)と、シャントの熱を広げるベタ(表)を置く(塗るのは最後)"""
     whole = (0, 0, placer.BOARD_W, placer.BOARD_H)
-    # GND: 穴のパッド(USB-C のシェル・XH)だけサーマルリリーフ、SMD のパッドはじかにつなぐ(熱を逃がす)
+    # GND: パッドはサーマルリリーフでつなぐ。熱を逃がしたいパッド(IC の裏のパッド・セル 1 の 2512)は
+    # gen_charger_pcb.py の FULL_CONNECTION_PADS でじかにつなぐ
     for layer in LAYERS:
-        add_zone(board, layer, "GND", whole, 0, pcbnew.ZONE_CONNECTION_THT_THERMAL)
+        add_zone(board, layer, "GND", whole, 0, pcbnew.ZONE_CONNECTION_THERMAL)
     # シャント: PNP のコレクタ(S1_C など)のベタ = PNP の放熱板と、逃がす抵抗の左のパッドのまわり。
     # そのセルの −(BAL1・BAL2)のベタ = 逃がす抵抗の右のパッドとコンデンサのまわり。どちらも GND より優先
     x0 = placer.SHUNT_X0
@@ -721,7 +755,7 @@ def collect_nets(board):
 def route_all(board, nets, order, ground_first):
     """前の線を消し、IC の裏のパッドのビアを打ち、ground_first の GND のパッドをつないでから、
     order の順にネットを引き、残りの GND のパッドをつなぐ。
-    返すもの: (つなげなかったネット、つなげなかった GND のパッド)"""
+    返すもの: (つなげなかったネット、つなげなかった GND のパッド、升目)"""
     remove_old_copper(board)
     grid = Board(board)
     grid.mark_pads()
@@ -733,7 +767,7 @@ def route_all(board, nets, order, ground_first):
         if route_net(grid, name, nets[name]) > 0:
             failed.append(name)
     failed_ground = failed_ground + stitch_ground(grid)
-    return failed, failed_ground
+    return failed, failed_ground, grid
 
 
 def main():
@@ -749,7 +783,7 @@ def main():
     order = sorted(nets, key=spread)
     ground_first = []
     for attempt in range(8):
-        failed, failed_ground = route_all(board, nets, order, ground_first)
+        failed, failed_ground, grid = route_all(board, nets, order, ground_first)
         print(f"{attempt + 1} 回目: つなげなかったネット {failed}、GND のパッド {failed_ground}")
         if not failed and not failed_ground:
             break
@@ -766,6 +800,7 @@ def main():
     vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
     print(f"線 {len(tracks)} 本、ビア {len(vias)} 個")
 
+    add_ground_grid(grid)
     add_zones(board)
     filler = pcbnew.ZONE_FILLER(board)
     filler.Fill(board.Zones())
