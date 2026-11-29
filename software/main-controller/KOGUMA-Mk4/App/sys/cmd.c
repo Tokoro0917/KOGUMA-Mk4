@@ -33,6 +33,8 @@
 
 #include "drv/boot.h"
 #include "drv/current.h"
+#include "drv/encoder.h"
+#include "drv/imu.h"
 #include "drv/uart.h"
 #include "maze/maze_map.h"
 #include "sys/failsafe.h"
@@ -41,6 +43,7 @@
 #include "sys/mode.h"
 #include "sys/output.h"
 #include "sys/params.h"
+#include "sys/scheduler.h"
 
 #define LINE_MAX 300   /* 1 行の長さの上限 [文字](これより長い行は #ERR にする) */
 #define WORD_MAX 12    /* 1 行の言葉の数の上限 */
@@ -137,6 +140,36 @@ void cmd_print_status(void)
   printf("#STATUS state=%s batt=%.2f maze=%dx%d explored=%d log=%d fs=%s mode=%d.%d link=%d\r\n",
          state, current_get_battery_v(), MAZE_SIZE, MAZE_SIZE, explored, log_get_count(),
          failsafe_get_reason_name(failsafe_get_reason()), mode_get_mode(), mode_get_number(), link);
+}
+
+/* stats: 立ち上げのときに見るものを 1 行で出す(BRINGUP.md)。
+ * 20kHz・4kHz の処理の回数と時間(前に stats を送ってからの分。1 秒あけて送れば、20000 と 4000 くらいになる)、
+ * エンコーダの数と読み取りのエラーの数、IMU のエラーの数とジャイロの角度、電流、電池、UART のエラー・捨てた文字の数 */
+static void command_stats(void)
+{
+  scheduler_stats_t stats;
+  scheduler_take_stats(&stats);
+  /* PC のテストでも %lu・%ld で出せるように、unsigned long・long の変数に入れる */
+  unsigned long fast_count = stats.fast_count;
+  unsigned long tick_count = stats.tick_count;
+  unsigned long fast_busy_us = stats.fast_busy_max_us;
+  unsigned long tick_busy_us = stats.busy_max_us;
+  unsigned long period_min_us = stats.period_min_us;
+  unsigned long period_max_us = stats.period_max_us;
+  long encoder_left = encoder_get_left_total();
+  long encoder_right = encoder_get_right_total();
+  unsigned long encoder_left_errors = encoder_get_left_error_count();
+  unsigned long encoder_right_errors = encoder_get_right_error_count();
+  unsigned long imu_errors = imu_get_error_count();
+  unsigned long uart_rx_errors = uart_get_rx_error_count();
+  unsigned long uart_rx_dropped = uart_get_rx_dropped_count();
+  unsigned long uart_tx_dropped = uart_get_dropped_count();
+  printf("#STATS n20k=%lu n4k=%lu busy20k_us=%lu busy4k_us=%lu period4k_us=%lu..%lu", fast_count, tick_count,
+         fast_busy_us, tick_busy_us, period_min_us, period_max_us);
+  printf(" encL=%ld encR=%ld encErrL=%lu encErrR=%lu imuErr=%lu gyro_deg=%.2f", encoder_left, encoder_right,
+         encoder_left_errors, encoder_right_errors, imu_errors, imu_get_angle_deg());
+  printf(" iL_mA=%.0f iR_mA=%.0f batt=%.2f rxErr=%lu rxDrop=%lu txDrop=%lu\r\n", current_get_left_mA(),
+         current_get_right_mA(), current_get_battery_v(), uart_rx_errors, uart_rx_dropped, uart_tx_dropped);
 }
 
 /* set <名前> <値> */
@@ -336,19 +369,21 @@ static void handle_line(char line[])
   if (count == 0) {
     return;
   }
-  bool always_ok = strcmp(words[0], "status") == 0 || strcmp(words[0], "stop") == 0;
+  bool always_ok = strcmp(words[0], "status") == 0 || strcmp(words[0], "stop") == 0 || strcmp(words[0], "stats") == 0;
   if (strcmp(words[0], "clear") == 0 && failsafe_is_stopped()) {
     always_ok = true;  /* フェイルセーフで止まって、スイッチを待っているとき(sys/ui.c の ui_wait_failsafe_reset())の clear */
   }
   if (is_busy() && !always_ok) {
     /* 走っているあいだ(PC の run で頼まれて、手をかざすのを待っているあいだも)は、stop と status だけ受ける
-     * (docs/ble.md の 3 章)。ログを出す・Flash に書く・値を変える、は走っているモードとぶつかるため。
+     * (docs/ble.md の 3 章。stats も見るだけなので受ける)。ログを出す・Flash に書く・値を変える、は走っているモードとぶつかるため。
      * フェイルセーフで止まっているときは clear も受ける */
     printf("#ERR busy\r\n");
     return;
   }
   if (strcmp(words[0], "status") == 0) {
     cmd_print_status();
+  } else if (strcmp(words[0], "stats") == 0) {
+    command_stats();
   } else if (strcmp(words[0], "get") == 0) {
     command_get(words, count);
   } else if (strcmp(words[0], "set") == 0) {
