@@ -12,6 +12,7 @@
 #   test_control  制御のフェイルセーフの見つけ方と、吸引中の摩擦の分の電流、斜めの補正、向きを戻す、目標の向き(App/ctrl/control.c。センサ・モーターは仮)
 #   test_current  電流の制御(App/ctrl/current_ctrl.c)。モーターは PC の上の式(MK4 で足した)
 #   test_cmd  コマンドと、コマンドで変える値・保存(App/sys/cmd.c、params.c。MK4 で足した)
+#   test_uart  本物の App/drv/uart.c(送信待ち、#END の確かめの数、XON・XOFF、stop)。HAL は stub/usart.h の代わり
 #   sim_control  制御のシミュレーション(control.c・current_ctrl.c・trajectory.c・odometry.c を、PC の上の機体のモデルで走らせる。
 #                ./sim_control --csv /tmp/sim でグラフ用の CSV。係数のくらべは ../tools/sim_sweep.py、グラフは ../tools/sim_plot.py)
 #   sim_maze  迷路を通しで走るシミュレーション(探索 → 最短走行を、run.c・explore.c・shortest.c・wall_ctrl.c も入れて、
@@ -70,12 +71,13 @@ FLASH_SOURCES = \
 	$(APP_DIR)/sys/flash.c \
 	$(APP_DIR)/maze/maze_map.c
 
-test: test_maze test_mode test_output test_flash test_trajectory test_wall_dist test_turn test_control test_wall_ctrl test_current test_cmd sim_control sim_maze
+test: test_maze test_mode test_output test_flash test_trajectory test_wall_dist test_turn test_control test_wall_ctrl test_current test_cmd test_uart sim_control sim_maze
 	./test_mode
 	./sim_control
 	./sim_maze
 	./test_current
 	./test_cmd
+	./test_uart
 	./test_trajectory
 	./test_wall_dist
 	./test_turn
@@ -120,6 +122,10 @@ test_current: test_current.c $(APP_DIR)/ctrl/current_ctrl.c $(APP_HEADERS)
 test_cmd: test_cmd.c $(APP_DIR)/sys/cmd.c $(APP_DIR)/sys/params.c $(APP_HEADERS)
 	$(CC) $(CFLAGS) -o $@ test_cmd.c $(APP_DIR)/sys/cmd.c $(APP_DIR)/sys/params.c -lm
 
+# 本物の drv/uart.c を、HAL の代わり(stub/usart.h)で動かす。-Istub を先に置き、uart.c の "usart.h" をこちらにする
+test_uart: test_uart.c $(APP_DIR)/drv/uart.c stub/usart.h $(APP_HEADERS)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -g -Istub -I$(APP_DIR) -o $@ test_uart.c $(APP_DIR)/drv/uart.c
+
 sim_control: sim_control.c $(APP_DIR)/ctrl/control.c $(APP_DIR)/ctrl/current_ctrl.c $(APP_DIR)/ctrl/trajectory.c $(APP_DIR)/ctrl/odometry.c $(APP_HEADERS)
 	$(CC) $(CFLAGS) -o $@ sim_control.c $(APP_DIR)/ctrl/control.c $(APP_DIR)/ctrl/current_ctrl.c $(APP_DIR)/ctrl/trajectory.c $(APP_DIR)/ctrl/odometry.c -lm
 
@@ -128,6 +134,6 @@ sim_maze: sim_maze.c $(SIM_MAZE_SOURCES) $(APP_HEADERS)
 		-Wl,--wrap=run_fast_turn -Wl,--wrap=run_fast_straight -Wl,--wrap=run_fast_diag_straight
 
 clean:
-	rm -f sim_control sim_maze test_maze test_mode test_output test_flash test_trajectory test_wall_dist test_turn test_control test_wall_ctrl test_current test_cmd
+	rm -f test_uart sim_control sim_maze test_maze test_mode test_output test_flash test_trajectory test_wall_dist test_turn test_control test_wall_ctrl test_current test_cmd
 
 .PHONY: test clean
