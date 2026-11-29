@@ -111,6 +111,8 @@ void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
 float current_get_battery_v(void) { return 11.82f; }
 static bool s_turn_heading_fix = false;
 void run_set_turn_heading_fix(bool on) { s_turn_heading_fix = on; }
+static bool s_heading_auto_reset = false;
+void run_set_heading_auto_reset(bool on) { s_heading_auto_reset = on; }
 static float s_gyro_scale = 0.0f;
 void imu_set_gyro_scale(float scale) { s_gyro_scale = scale; }
 /* stats のための仮の値 */
@@ -245,6 +247,9 @@ static void test_set(void)
   check(s_turn_heading_fix && s_gyro_scale == 1.0f, "初めは turn.fix_heading 1(直す)、imu.gyro_scale 1.0");
   send("set turn.fix_heading 0\n");
   check(!s_turn_heading_fix, "turn.fix_heading 0 で、ターンの向きを直さない(ctrl/run.c に渡る)");
+  check(s_heading_auto_reset, "初めは ctrl.heading_reset 1(両側の壁で基準の向きをリセットする)");
+  send("set ctrl.heading_reset 0\n");
+  check(!s_heading_auto_reset, "ctrl.heading_reset 0 で、リセットしない(ctrl/run.c に渡る)");
   send("set imu.gyro_scale 1.012\n");
   check(fabsf(s_gyro_scale - 1.012f) < 1e-6f, "imu.gyro_scale がジャイロに渡る");
   send("set imu.gyro_scale 1.2\n");

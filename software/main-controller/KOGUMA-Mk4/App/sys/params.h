@@ -35,6 +35,7 @@ typedef enum {
   PARAM_TURN_V90_POST_MM, /* V90° の後距離に足す分 [mm] */
   PARAM_TURN_FIX_HEADING,  /* 大回り・斜めのターンを、迷路の向きでちょうど終わるように直す(1)・直さない(0)。ctrl/run.c の fast_turn() */
   PARAM_IMU_GYRO_SCALE,    /* ジャイロの倍率を直す値(読んだ角速度にかける。1.0 で直さない。BRINGUP.md の 7 章で測る) */
+  PARAM_CTRL_HEADING_RESET,  /* 探索と最短走行で、両側の壁が続いたら基準の向きをリセットする(1)・しない(0)。ctrl/control.c */
   PARAM_COUNT                 /* 値の数(いちばん最後に置く) */
 } param_id_t;
 

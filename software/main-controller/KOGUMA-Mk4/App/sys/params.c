@@ -70,6 +70,7 @@ static const param_entry_t s_params[PARAM_COUNT] = {
   {"turn.v90.post_mm", 0.0f, -30.0f, 30.0f, "added to the v90 post straight [mm]"},
   {"turn.fix_heading", 1.0f, 0.0f, 1.0f, "1 = big/diagonal turns end exactly on the maze direction (fixes the start heading error)"},
   {"imu.gyro_scale", 1.0f, 0.95f, 1.05f, "gyro scale correction (multiplied to the angular rate. BRINGUP.md chapter 7)"},
+  {"ctrl.heading_reset", 1.0f, 0.0f, 1.0f, "1 = reset the heading reference while running between two walls (explore and fast run)"},
 };
 
 static float s_values[PARAM_COUNT];   /* 今の値 */
@@ -182,6 +183,7 @@ void params_apply(void)
   run_fast_set_turn_extra(RUN_FAST_TURN_V90, s_values[PARAM_TURN_V90_PRE_MM], s_values[PARAM_TURN_V90_POST_MM]);
   run_set_turn_heading_fix(s_values[PARAM_TURN_FIX_HEADING] > 0.5f);
   imu_set_gyro_scale(s_values[PARAM_IMU_GYRO_SCALE]);
+  run_set_heading_auto_reset(s_values[PARAM_CTRL_HEADING_RESET] > 0.5f);
 }
 
 /* 番号 id の今の値 */

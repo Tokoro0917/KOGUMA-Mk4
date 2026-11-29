@@ -88,6 +88,7 @@
 #include "sys/log.h"
 
 static bool s_turn_heading_fix = true;  /* run_set_turn_heading_fix() */
+static bool s_heading_auto_reset = true;  /* run_set_heading_auto_reset() */
 
 #ifndef TURN_HEADING_FIX_LIMIT_DEG  /* PC のシミュレーション(test/sim_maze.c)が -D で 0 にして、直さないときとくらべられるように */
 #define TURN_HEADING_FIX_LIMIT_DEG 5.0f  /* 大回り・斜めのターンで、迷路の向きとのずれを直すいちばん大きい角度 [deg](fast_turn()) */
@@ -583,7 +584,7 @@ void run_search_start(void)
     return;
   }
   start_control();
-  control_set_heading_auto_reset(true);  /* 探索は長く走るので、両側の壁が続いたら、基準の向きをリセットする（ctrl/control.c） */
+  control_set_heading_auto_reset(s_heading_auto_reset);  /* 探索は長く走るので、両側の壁が続いたら、基準の向きをリセットする（ctrl/control.c） */
   go_straight(START_OFFSET_MM + HALF_CELL_MM);
   mark_return();
 }
@@ -767,7 +768,7 @@ void run_fast_start(void)
   start_control();
   /* 両側の壁が続いたら、基準の向きをリセットする（ctrl/control.c）。2026-11-04 に、吸引したまま止めておくと、
    * ジャイロが 1 秒に約 0.14° 流れた（モード6 No.3。30 秒で 4°）ので、数秒の最短走行でも入れる */
-  control_set_heading_auto_reset(true);
+  control_set_heading_auto_reset(s_heading_auto_reset);
   s_open_area = false;
 }
 
@@ -909,6 +910,14 @@ static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left)
 void run_set_turn_heading_fix(bool on)
 {
   s_turn_heading_fix = on;
+}
+
+/* 探索と最短走行で、両側の壁が続いたら基準の向きをリセットする(true)・しない(false)。sys/params.c の ctrl.heading_reset で決める。
+ * ジャイロのかたよりには効くが、倍率がずれていると逆に悪くなる(config/ctrl_gains.h の HEADING_RESET_* のコメント)。
+ * 実機で両方を走らせてくらべるため、切り替えられるようにした(2026-11-29) */
+void run_set_heading_auto_reset(bool on)
+{
+  s_heading_auto_reset = on;
 }
 
 /* 大回り・斜めのターンで使う、ターンの値の組（1〜6 のどれか。config/turn_params.h の「■ ターンの組」）。
