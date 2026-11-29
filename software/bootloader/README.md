@@ -49,6 +49,7 @@
 | `Core/` | 割り込み(SysTick・USART1)、ST の起動のコード(`startup_stm32h562xx.s`、`system_stm32h5xx.c`)、HAL の設定 |
 | `Drivers/` | ST の HAL・CMSIS のうち使う分だけ(STMicroelectronics/stm32h5xx-hal-driver・cmsis-device-h5・cmsis-core の GitHub から、2026-11-28) |
 | `STM32H562RGVX_BOOT.ld` | リンカの設定(ST の `STM32H562xx_FLASH.ld` の Flash を 64KB にした) |
+| `test/` | PC 上のテスト(下の「PC で試す」) |
 
 CubeMX は使っていない(小さいので、HAL を直接呼ぶ)。
 
@@ -65,6 +66,19 @@ cmake --preset Release && cmake --build --preset Release
 
 PC の道具とブートローダの行の処理は、PC の上で試した(`boot_lines.c`・`base64.c`・`crc32.c` を PC でコンパイルし、Flash を配列にして、
 `tools/fw.py --port socket://localhost:5000` で 50KB を送る。行を落とさないとき・途中の行を落としたとき・最後の行を落としたときに、書けた中身が元と同じ)。**実機では未確認。**
+
+## PC で試す(2026-11-29)
+
+`software/bootloader/test/` で `make`(gcc がいる。GitHub の CI でも毎回走る)。本物の `boot_lines.c`・`boot_flash.c`・`base64.c`・`crc32.c` を
+PC でコンパイルし、HAL の代わり(`test/stub/stm32h5xx_hal.h`)と、本物と同じ番地 0x08000000 に置いたメモリ(Flash の代わり)で、書き込みの流れを確かめる:
+
+- ふつうの書き込み(消すのはセクタ 8 からの要る分だけ、中身が同じ、残りは 0xFF、終わったら「正しい」)
+- 途中で切れたとき(先頭の 1KB は最後に書くので「正しくない」まま → 書き込みを待つ)
+- 返事が消えて同じ 4KB が送り直されたとき(もう一度返事をする。二度書きしない)
+- 行が抜けたとき(`#ERR fw gap` を 1 回だけ)、CRC が違うとき(`#ERR fw crc`、先頭を書かない)、長さが大きすぎるとき(何も消さない)
+- `@link` の行・空の行には返事をしない
+
+ブートローダのセクタ 0〜7 を消そうとしたり、消えていない所に書こうとしたりしたら失敗にする。
 
 ## 書き込み(最初の 1 回)
 

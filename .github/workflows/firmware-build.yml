@@ -6,6 +6,7 @@ name: firmware-build
 # 2026-11-29: ビューアの試験(software/viewer/test)を足した。本物のファームウェアの出力を、ビューアが読めるかを確かめる。
 #   BRINGUP.md の PC の命令を、にせの機体(tools/fake_mouse.py)で全部打ってみる確かめも足した(命令の書き間違いを見つける)。
 #   道具(software/main-controller/tools。wall_table.py・mouse.py は make の test_wall_table.py で試す)とビューアを変えたときも走らせる
+#   ブートローダの書き込みの流れの PC 上のテスト(software/bootloader/test)も足した
 on:
   push:
     paths: ['software/main-controller/KOGUMA-Mk4/**', 'software/main-controller/test/**', 'software/main-controller/tools/**', 'software/main-controller/BRINGUP.md', 'software/bootloader/**', 'software/viewer/**', '.github/workflows/firmware-build.yml']
@@ -68,6 +69,9 @@ jobs:
             grep "warning:" build.log
             exit 1
           fi
+
+      - name: PC 上のテスト(書き込みの流れ。本物の App/boot_lines.c・boot_flash.c を、Flash の代わりのメモリで動かす)
+        run: make -C test
 
   maze-test:
     runs-on: ubuntu-24.04
