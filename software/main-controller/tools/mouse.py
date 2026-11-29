@@ -11,6 +11,8 @@ Claude が作者の PC の上で動かして、書き込み → 走らせる →
     python tools/mouse.py send "get params" --seconds 3      ← 3 秒の間、返事を表示
     python tools/mouse.py log                          ← 最後のログを取って logs/ に保存(get log)
     python tools/mouse.py explore                      ← 探索の判断のログを取って保存(get explore)
+    python tools/mouse.py sensor "R 104mm"             ← 壁センサを 1 秒測って、メモを付けて保存(run 5 2。手をかざして離すと測る)
+                                                         メモは tools/wall_table.py が読む形(R・L・F・FL・FR と距離)
     python tools/mouse.py run turn_test 1 turn.big90.post_mm=0.5   ← 走らせて、終わったら届くログを保存
     (機体が #ERR を返したら、待たずに止まる。走っているあいだに送ると #ERR busy)
     python tools/mouse.py listen --seconds 60          ← 60 秒の間、届いたものを表示・保存
@@ -39,7 +41,8 @@ LOGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'logs'
 class BlockSaver:
     """届いた行から #BEGIN 〜 #END のかたまりを見つけて、logs/ にファイルで保存する"""
 
-    def __init__(self):
+    def __init__(self, memo=''):
+        self.memo = memo        # ファイルの 1 行目に「# memo: …」として書くメモ(sensor のとき。なければ '')
         self.lines = None       # かたまりの途中なら、そこまでの行。外なら None
         self.name = ''          # ファイルの名前(#BEGIN を見たときに決める)
         self.saved = []         # 保存したファイル
@@ -62,7 +65,10 @@ class BlockSaver:
         for word in words[2:]:
             if word.startswith('kind='):
                 kind = '_' + word[5:]
-        return time.strftime('%Y%m%d-%H%M%S') + '_' + block_type + kind + '.txt'
+        memo = ''
+        if self.memo:
+            memo = '_' + self.memo.replace(' ', '-')     # ToraNeko のビューアと同じく、メモの空白は - にする
+        return time.strftime('%Y%m%d-%H%M%S') + '_' + block_type + kind + memo + '.txt'
 
     def check_crc(self):
         """#END の行の crc=・len= と、あいだの行(行 + '\\n')の CRC32・長さがあっているか(docs/ble.md の 4.1)。
@@ -89,6 +95,8 @@ class BlockSaver:
             path = os.path.join(LOGS_DIR, self.name.replace('.txt', f'_{number}.txt'))
             number = number + 1
         with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            if self.memo:
+                f.write('# memo: ' + self.memo + '\n')   # tools/wall_table.py が、ここから距離を読む
             f.write('\n'.join(self.lines) + '\n')
         rows = len(self.lines) - 3                    # #BEGIN・列の名前・#END を除いた行の数(だいたい)
         print(f'[保存しました] {os.path.relpath(path)}({rows} 行)')
@@ -281,6 +289,9 @@ async def main():
     p = sub.add_parser('log', help='ログを取って保存(get log)')
     p.add_argument('id', nargs='?')
     sub.add_parser('explore', help='探索の判断のログを取って保存(get explore)')
+    p = sub.add_parser('sensor', help='壁センサを 1 秒測って、メモを付けて保存(run 5 2)')
+    p.add_argument('memo', help='測った置き方("R 104mm" など。tools/wall_table.py が読む)')
+    p.add_argument('--seconds', type=float, default=60.0, help='待つ長さ(秒)')
     p = sub.add_parser('run', help='走らせて、終わったら届くログを保存')
     p.add_argument('words', nargs='+', help='run のあとに付けるもの(turn_test 1 turn.big90.post_mm=0.5 など)')
     p.add_argument('--seconds', type=float, default=180.0, help='待つ長さ(秒)')
@@ -302,7 +313,10 @@ async def main():
         return
 
     link = await open_link(args)
-    saver = BlockSaver()
+    memo = ''
+    if args.command == 'sensor':
+        memo = args.memo
+    saver = BlockSaver(memo)
     ok = True
     if args.command == 'status':
         ok = await command_send(link, saver, 'status', 3.0, '#STATUS')
@@ -321,6 +335,9 @@ async def main():
         ok = await command_send(link, saver, text, 60.0, '#END LOG')
     elif args.command == 'explore':
         ok = await command_send(link, saver, 'get explore', 60.0, '#END EXPLORE')
+    elif args.command == 'sensor':
+        print('機体の前に手をかざして離すと、1 秒測ります')
+        ok = await command_send(link, saver, 'run 5 2', args.seconds, '#END SENSOR')
     elif args.command == 'run':
         ok = await command_send(link, saver, 'run ' + ' '.join(args.words), args.seconds, '#END LOG')
     elif args.command == 'listen':
