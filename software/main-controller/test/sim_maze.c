@@ -759,10 +759,12 @@ void log_explore_start(void) {}
  * 最初に食い違ったところを出す(どこで数え間違え・読み違えが始まったかを見るため) */
 static bool s_reported_mismatch = false;
 static int s_explore_decisions = 0;
-/* 判断のときのセンサの値の幅 [0 = 前(左前と右前の小さいほう)、1 = 左、2 = 右]。壁ありのいちばん小さい値と、壁なしのいちばん大きい値。
- * この 2 つのあいだが広いほど、しきい値(ctrl/wall_ctrl.c)に余裕がある */
-static int32_t s_min_with_wall[3];
-static int32_t s_max_without_wall[3];
+/* 判断のときのセンサの値の幅 [0 = 左前、1 = 左、2 = 右、3 = 右前]。壁ありのいちばん小さい値と、壁なしのいちばん大きい値。
+ * この 2 つのあいだが広いほど、しきい値(ctrl/wall_ctrl.c)に余裕がある。左前・右前は、前の壁があるかで分ける
+ * (ファームウェアは、左前と右前が両方ともしきい値を超えたら前に壁があるとみなす。2026-11-29 に、前を 1 つにまとめていたのを分けた) */
+#define RANGE_COUNT 4
+static int32_t s_min_with_wall[RANGE_COUNT];
+static int32_t s_max_without_wall[RANGE_COUNT];
 
 /* 判断のときの値を、壁あり・なしの幅に足す */
 static void add_to_range(int index, int32_t value, bool exists)
@@ -791,13 +793,10 @@ void log_record_explore(int x, int y, int dir, bool wall_front, bool wall_left, 
     direction_t facing = (direction_t)dir;
     walls_ok = wall_front == s_true_wall[x][y][facing] && wall_left == s_true_wall[x][y][maze_turn_left(facing)]
                && wall_right == s_true_wall[x][y][maze_turn_right(facing)];
-    int32_t front_value = s_sensor_value[1];
-    if (s_sensor_value[4] < front_value) {
-      front_value = s_sensor_value[4];
-    }
-    add_to_range(0, front_value, s_true_wall[x][y][facing]);
+    add_to_range(0, s_sensor_value[1], s_true_wall[x][y][facing]);
     add_to_range(1, s_sensor_value[3], s_true_wall[x][y][maze_turn_left(facing)]);
     add_to_range(2, s_sensor_value[2], s_true_wall[x][y][maze_turn_right(facing)]);
+    add_to_range(3, s_sensor_value[4], s_true_wall[x][y][facing]);
   }
   if (s_trace) {
     /* 機体の思っている区画の入口までの、本当の残りの距離(+ ならまだ手前)。判断はふつう、入口の数 mm 手前でする */
@@ -1170,7 +1169,7 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
   maze_map_init();
   s_reported_mismatch = false;
   s_explore_decisions = 0;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < RANGE_COUNT; i++) {
     s_min_with_wall[i] = 100000;
     s_max_without_wall[i] = 0;
   }
@@ -1195,9 +1194,14 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
   print_front_correction();
   printf("    向きの基準の自動リセット(両側の壁): %d 回\n", control_get_heading_auto_reset_count());
   print_edge_correction();
-  printf("    判断のときのセンサの値(壁なしのいちばん大きい値 〜 壁ありのいちばん小さい値): 前 %d〜%d、左 %d〜%d、右 %d〜%d\n",
-         s_max_without_wall[0], s_min_with_wall[0], s_max_without_wall[1], s_min_with_wall[1], s_max_without_wall[2],
-         s_min_with_wall[2]);
+  printf("    判断のときのセンサの値(壁なしのいちばん大きい値 〜 壁ありのいちばん小さい値): 左前 %d〜%d、右前 %d〜%d、左 %d〜%d、右 %d〜%d\n",
+         s_max_without_wall[0], s_min_with_wall[0], s_max_without_wall[3], s_min_with_wall[3], s_max_without_wall[1],
+         s_min_with_wall[1], s_max_without_wall[2], s_min_with_wall[2]);
+  /* しきい値の案:2 つのまん中(ctrl/wall_ctrl.c の *_WALL_THRESHOLD をくらべる。壁までの距離の表を測り直したら、ここを見て決める) */
+  printf("    しきい値の案(2 つのまん中): 左前 %d、右前 %d、左 %d、右 %d(今の ctrl/wall_ctrl.h は 左前 %d・右前 %d・左 %d・右 %d)\n",
+         (s_max_without_wall[0] + s_min_with_wall[0]) / 2, (s_max_without_wall[3] + s_min_with_wall[3]) / 2,
+         (s_max_without_wall[1] + s_min_with_wall[1]) / 2, (s_max_without_wall[2] + s_min_with_wall[2]) / 2,
+         FRONT_LEFT_WALL_THRESHOLD, FRONT_RIGHT_WALL_THRESHOLD, LEFT_WALL_THRESHOLD, RIGHT_WALL_THRESHOLD);
   if (result != EXPLORE_RESULT_DONE || s_crashed) {
     s_fail_count = s_fail_count + 1;
     return;

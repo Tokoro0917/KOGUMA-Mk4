@@ -9,6 +9,8 @@
 迷路は test/mazes/gen_maze.py の作り方(穴掘り + ループ)で、乱数の種とゴールの位置を変えて作る。
 走りきれなかったもの(ぶつかった・フェイルセーフ・道がない・ゴールの外で止まった)を最後にまとめて出す。
 1 つでもあれば、終わりのコードを 1 にする。
+探索の判断のときの壁センサの値(壁なしのいちばん大きい値・壁ありのいちばん小さい値)を、全部の迷路で合わせて、
+しきい値の案(2 つのまん中)も出す(壁までの距離の表を測り直したときに、ctrl/wall_ctrl.h のしきい値を決めるため。2026-11-29)。
 """
 import argparse
 import importlib.util
@@ -63,6 +65,40 @@ def run_one(maze, explore, fast, sim_args):
     return result.stdout, bad
 
 
+SENSOR_NAMES = ['左前', '右前', '左', '右']
+
+
+def add_sensor_ranges(output, ranges):
+    """出力の「判断のときのセンサの値 … 左前 a〜b、右前 c〜d、左 e〜f、右 g〜h」を読み、ranges(名前 → [壁なしの最大, 壁ありの最小])に合わせる"""
+    for line in output.splitlines():
+        if '判断のときのセンサの値' not in line:
+            continue
+        for name in SENSOR_NAMES:
+            match = re.search('[、:] ?' + name + r' (\d+)〜(\d+)', line)
+            if match is None:
+                continue
+            no_wall_max = int(match.group(1))
+            wall_min = int(match.group(2))
+            if name not in ranges:
+                ranges[name] = [no_wall_max, wall_min]
+            if no_wall_max > ranges[name][0]:
+                ranges[name][0] = no_wall_max
+            if wall_min < ranges[name][1]:
+                ranges[name][1] = wall_min
+
+
+def print_sensor_ranges(ranges):
+    """全部の迷路で合わせた、判断のときの壁センサの値の幅と、しきい値の案を出す"""
+    if not ranges:
+        return
+    print('判断のときの壁センサの値(全部の迷路。壁なしのいちばん大きい値 〜 壁ありのいちばん小さい値 → しきい値の案):')
+    for name in SENSOR_NAMES:
+        if name not in ranges:
+            continue
+        no_wall_max, wall_min = ranges[name]
+        print(f'  {name}: {no_wall_max} 〜 {wall_min} → {(no_wall_max + wall_min) // 2}(すきま {wall_min - no_wall_max})')
+
+
 def smallest_clearance(output, name):
     """出力の「name … mm」(横の余裕・柱との余裕)のいちばん小さい値"""
     values = [float(v) for v in re.findall(name + r' (-?[0-9.]+) mm', output)]
@@ -91,11 +127,13 @@ def main():
     mazes = make_mazes(args.mazes, folder)
 
     failures = []
+    ranges = {}
     print(f'{"迷路":<28} {"探索":>4}  結果      横の余裕・柱との余裕のいちばん小さい値')
     smallest_post = None
     for maze in mazes:
         for explore in args.explore.split(','):
             output, bad = run_one(maze, explore, args.fast, args.sim_args)
+            add_sensor_ranges(output, ranges)
             clearance = smallest_clearance(output, '横の余裕')
             post_gap = smallest_clearance(output, '柱との余裕')
             mark = 'OK'
@@ -110,6 +148,8 @@ def main():
             for line in bad:
                 failures.append(f'{os.path.basename(maze)} 探索 No.{explore}: {line}')
 
+    print()
+    print_sensor_ranges(ranges)
     print()
     if failures:
         print(f'走りきれなかったもの {len(failures)} 件:')

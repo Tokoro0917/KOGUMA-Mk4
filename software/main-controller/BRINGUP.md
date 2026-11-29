@@ -183,7 +183,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    2. `python tools/mouse.py --port COM5 sensor "R 104mm"` → 機体に触らずに、前センサへ手をかざして離す。`[保存しました] logs/…_sensor_R-104mm.txt` と出れば成功
    3. 距離を変えて 1〜2 をくり返す。横は 56・68・80・92・104・116・128mm くらい(まん中の 84mm をはさむ 78mm と 90mm より外にも点を取る)、前は区画の入口(174mm)より遠くまで
    4. `python tools/wall_table.py`(`logs/` の sensor のファイルを全部読む)→ 出た表の行を `wall_dist.c` の同じ名前の行と置きかえる。「注意」が出たら、その点を測り直す
-   - 表を変えたら、`test/` で `make sim_maze && ./sim_maze` を走らせて、壁のしきい値(`ctrl/wall_ctrl.c`)を決め直す(README の「迷路を通しで走るシミュレーション」)。Windows には、このためのコンパイラを入れていないので、表を push して Claude に頼む
+   - 表を変えたら、`test/` で `make sim_maze && ./sim_maze` を走らせて、壁のしきい値(`ctrl/wall_ctrl.h` の `*_WALL_THRESHOLD`)を決め直す。`./sim_maze` と `python3 ../tools/sim_maze_sweep.py` が「しきい値の案」を出す(README の「迷路を通しで走るシミュレーション」)。Windows には、このためのコンパイラを入れていないので、表を push して Claude に頼む
    - **横の壁の補正の目標も合わせる**: モード7 No.3(区画のまん中で測って保存)。家の値のままだと、まん中からずれた所を走る(シミュレーションでは、柱に当たる数が増えた。ターンの向きの直しがないと 9 → 27、ゆれを実機に近くすると直しがあっても 0 → 9。README の表)
    - **横の壁の補正の強さを、表に合わせて直す**: 4 の `wall_table.py` が、`WALL_KP`・`WALL_KD`・`HEADING_RESET_WALL_ERROR_MAX`・`HEADING_RESET_WALL_RATE_MAX` の新しい値も出す。`config/ctrl_gains.h` の同じ名前の値を置きかえる(まん中の前後 1mm あたりの値の差が、今の仮の表の 37.5 からどれだけ変わったかで決める。1mm ずれたときに曲げる強さを、シミュレーションで走れている今の強さにそろえる。`WALL_KP` のコメント)
    - `wall_table.py` は、区画のまん中(84mm)の値も出す。家の迷路の値(`ctrl/wall_ctrl.h` の `WALL_HOME_CENTER_LEFT`・`RIGHT`。今は ToraNeko の 1460・815)の候補にする
