@@ -46,7 +46,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 | 27 | PB1 | ADC2_INP5 | BATT | 電池の電圧(分圧) |
 | 28 | PB2 | GPIO_Output | MOT_EN | ドライバ2個のEN1・EN2(共通。Lでスリープ) |
 | 29 | PB10 | GPIO_Output | IMU_CS | IMU チップセレクト。2026-11-27 に PA15 から |
-| 30 | PB11 | GPIO_EXTI11 | IMU_INT | IMU の INT1(データ準備完了の割り込み。2026-11-26 に PD2 から。H562 には PD2 がない)。2026-11-27 に PB3 から(EXTI11) |
+| 30 | PB11 | GPIO_Input | IMU_INT | IMU の INT1(データ準備完了の割り込み。2026-11-26 に PD2 から。H562 には PD2 がない)。2026-11-27 に PB3 から。今は割り込みにせず、ふつうの入力(ファームウェアはまだ読んでいない。`CUBEMX_SETUP.md`) |
 | 34 | PB12 | GPIO_Output | LED_NUM2 | ナンバー ビット2 |
 | 35 | PB13 | GPIO_Output | LED_NUM3 | ナンバー ビット3 |
 | 36 | PB14 | SPI2_MISO | ENC_MISO | エンコーダ MISO |
@@ -68,8 +68,8 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 | 54 | PC10 | GPIO_Output | LED_MODE2 | モード ビット2。2026-11-27 に PA2 から |
 | 55 | PC11 | GPIO_Output | LED_STATUS0 | 状態の LED 0(D114、前の LED の左。2026-11-27) |
 | 56 | PC12 | GPIO_Output | LED_STATUS1 | 状態の LED 1(D115、前の LED の右。2026-11-27) |
-| 58 | PB4(NJTRST) | GPIO_Output | WALL_LED_FL_R | 壁センサの発光 FL と R(NJU6080 2個のPWM端子。MK3 の WallLED_12) |
-| 59 | PB5 | GPIO_Output | WALL_LED_L_FR | 壁センサの発光 L と FR(NJU6080 2個のPWM端子。MK3 の WallLED_34) |
+| 58 | PB4(NJTRST) | GPIO_Output | WALL_LED_FL_R | 壁センサの発光 FL と R(NJW4615A 2個のPWM端子。2026-11-26 に NJU6080 から。MK3 の WallLED_12) |
+| 59 | PB5 | GPIO_Output | WALL_LED_L_FR | 壁センサの発光 L と FR(NJW4615A 2個のPWM端子。2026-11-26 に NJU6080 から。MK3 の WallLED_34) |
 | 60 | PB6 | USART1_TX | UART_TX | PCへ(USBシリアル変換)と BLE モジュール HY0020 の受信(P0.08、2026-11-23) |
 | 61 | PB7 | USART1_RX | UART_RX | PCから(TP1、D100)と HY0020 の送信(P0.06、D99)。R101 4.7kΩ で引き上げ、ダイオードで L に引くだけ(ワイヤード AND、両方つないだままでよい。`docs/ble.md` の9章)。HY0020 の P0.04 も見る |
 | 63 | PB8 | TIM16_CH1 | FAN_PWM | 吸引ファン(PWM) |
@@ -85,10 +85,10 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 - **モーター(MP6551 × 2)**: TIM1のCH1〜CH4(PA8〜PA11)で、左右それぞれIN1・IN2の両方をPWMにする。前進はIN1にPWM・IN2を0、後退はIN1を0・IN2にPWM。止めている間(PWMのオフ)はどちらの向きも両側の出力がLになり、下側のFETで減衰する。こうすると、電流の出力(CM)をどちらの向きでも同じように読める(下記)。4本とも同じタイマなので、周期がそろう
 - **モーターの電流**(2026-11-23 から): OUT1 とモーターの間の 5mΩ を INA241A3 で測り、ADC2 で読む(MOT_L_I PC4・MOT_R_I PA4)。MP6551 の CM1・CM2 はつないで 4.7k × 2 で終端し、ADC2 で読む(MOT_L_CMS PC5・MOT_R_CMS PA3(2026-11-27 に PA5 から)、電池の電流の目安)。ADC2 は TIM1 で起動し、PWM の真ん中で読む(`docs/software.md` の4章)。それまでの CM の読み方は `docs/spec.md` の「駆動のしかたと電流の測り方」に記録
 - **ADC**: 壁センサの4本とファンの電流はADC1(INP10・11・12・13・9)、モーターの電流4本と電池はADC2(INP4・8・18・15・5)(2026-11-27: 壁センサ R・FR を PC2・PC3、MOT_R_CMS を PA3 へ。前は INP3・7 と INP19)。ADC1とADC2を同時に動かせる
-- **エンコーダ**: MT6835 × 2をSPI2(SCK PA12、MISO PB14、MOSI PB15)で読み、CSは左PC6・右PC7(GPIO)。バスはIMU(SPI3)と分けたまま(2026-10-17にAS5047P(モード1)で分けた。MT6835はIMUと同じモード3だが、配線の都合で分けておく)
+- **エンコーダ**: MT6835 × 2をSPI2(SCK PA12、MISO PB14、MOSI PB15)で読み、CSは左PC6・右PC7(GPIO)。バスはIMU(SPI1。2026-11-27 に SPI3 から)と分けたまま(2026-10-17にAS5047P(モード1)で分けた。MT6835はIMUと同じモード3だが、配線の都合で分けておく)
 - **エンコーダの校正**: PC15(ENC_CAL)で左右の CAL_EN を一緒に H にする(2026-10-29)。PC15 は電流を流せない(3mAまで、2MHzまで)ピンだが、CAL_EN は入力(中に 250kΩ のプルダウン)なので問題ない。リセット中はハイインピーダンスになり、プルダウンで L に保たれる
 - **吸引ファン・ブザー**: TIM16・TIM17
-- **IMU**: **SPI1(PA5 SCK・PA6 MISO・PA7 MOSI)、CS は PB10(GPIO)、INT1 は PB11(EXTI11)**(2026-11-27。前は SPI3(PC10〜12)・CS PA15・INT1 PB3 で、IMU(回転の中心のそば)と反対の辺から出ていたので、5本が MCU を回り込んでいた。ユーザー: 部品配置の見直し。INT1 は 2026-10-31 に PD2 で決め、H562 で PB3 になっていた): 新しい値ができたら割り込みで知らせる(データ準備完了)。同じ値を2回読んだり、古い値を使ったりしないため。使わないときはソフトで無視すればよい。EXTI の2番を使う入力はほかにない(スイッチ PC14 は14番、nFAULT PC9 は9番)。INT2 はつながない
+- **IMU**: **SPI1(PA5 SCK・PA6 MISO・PA7 MOSI)、CS は PB10(GPIO)、INT1 は PB11(EXTI11)**(2026-11-27。前は SPI3(PC10〜12)・CS PA15・INT1 PB3 で、IMU(回転の中心のそば)と反対の辺から出ていたので、5本が MCU を回り込んでいた。ユーザー: 部品配置の見直し。INT1 は 2026-10-31 に PD2 で決め、H562 で PB3 になっていた): 新しい値ができたら割り込みで知らせる(データ準備完了)。同じ値を2回読んだり、古い値を使ったりしないため。使わないときはソフトで無視すればよい。EXTI の11番を使う入力はほかにない(今は割り込みにせず、ふつうの入力にしている)(スイッチ PC14 は14番、nFAULT PC9 は9番)。INT2 はつながない
 - **UART**: USART1(PB6・PB7)。PA9・PA10はモーターのPWMに、PB14・PB15はエンコーダのSPI2に使うので、USART1の3つ目の組にした
 - **LED**: モード3ビットはPC8・PA15・PC10(2026-11-27 に PA0〜PA2 から。LED のある後ろを向いた辺へ)、ナンバー4ビットはPD12・PD11・PB12・PB13(2026-11-27 に PA3・PB10 から。LED のある後ろを向いた辺へ)、前の LED は PE0(2026-10-31 に PB3、2026-11-26 に PE0 へ)。**壁の表示 LED**(2026-11-27)は PA0・PA1・PA2・PC13(FL・L・R・FR、前を向いた辺)、**状態の LED** は PC11・PC12
 - **スイッチ**: PC14(OSC32_IN)。入力なので、流せる電流が小さくても問題ない

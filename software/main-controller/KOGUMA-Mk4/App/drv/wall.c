@@ -13,7 +13,7 @@
  * 1 つの組が点いているのは 5 回に 1 回(50µs)なので、発光の平均の電流は小さい。
  *
  * ■ ピン
- *   組A: WALL_LED_FL_R(PB4)→ 左前と右の発光(NJU6080 の PWM の端子)
+ *   組A: WALL_LED_FL_R(PB4)→ 左前と右の発光(NJW4615A の PWM の端子。2026-11-26 に NJU6080 から)
  *   組B: WALL_LED_L_FR(PB5)→ 左と右前の発光
  *   受光: FL = PC0(IN10)、L = PC1(IN11)、R = PC2(IN12)、FR = PC3(IN13)。ADC1 の injected の順番 1〜4
  */
