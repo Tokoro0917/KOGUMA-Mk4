@@ -45,6 +45,7 @@
  *   python3 ../tools/sim_maze_plot.py mazes/maze16_center2x2.txt /tmp/run ../../../docs/img/sim_maze.png   ← 迷路の上に跡を描く
  *   ./sim_maze --no-noise                                   ← センサのゆれをなくす
  *   ./sim_maze --sensor-scale 0.8                           ← 壁センサの値を 0.8 倍にする(表と本当のセンサが合っていないとき)
+ *   ./sim_maze --home-reference                             ← 横の壁の補正の目標を、会場で合わせない(家の値のまま)にする
  *   ./sim_maze --trace                                      ← 探索の区画ごとの判断を全部出す
  *   ./sim_maze --motions                                    ← 最短走行の動き(直進・ターン)と、そのときの本当の位置を出す
  *   ./sim_maze --explore 7                                  ← 探索をモード0 の No.7(吸引探索)で走らせる(初めは No.1 往復)
@@ -64,6 +65,7 @@
 #include "ctrl/current_ctrl.h"
 #include "ctrl/odometry.h"
 #include "ctrl/run.h"
+#include "ctrl/wall_ctrl.h"
 #include "ctrl/wall_dist.h"
 #include "drv/encoder.h"
 #include "sys/log.h"
@@ -98,7 +100,12 @@ static bool s_noise = true;               /* センサのゆれを入れるか *
 static float s_inductance_h = 0.0001f;    /* インダクタンス [H](test/sim_control.c と同じ仮の値) */
 static float s_friction_n = 0.04f;        /* 転がりの摩擦の力 [N](test/sim_control.c と同じ) */
 static int s_explore_number = 1;          /* 探索のモード0 の No.(1〜8。--explore) */
-static float s_sensor_scale = 1.0f;       /* 壁センサの値にかける倍率(表と本当のセンサが合っていないとき。--sensor-scale) */
+static float s_sensor_scale = 1.0f;
+/* 横の壁の補正の目標(ctrl/wall_ctrl.c)を、会場で合わせたときと同じく、区画のまん中での値にするか(初めは する)。
+ * --home-reference で、合わせない(家の迷路の値 WALL_HOME_CENTER_LEFT・RIGHT のまま)にする。
+ * 家の値は ToraNeko で測ったもので、今の距離の表(ctrl/wall_dist.c。これも仮)では、右の 815 が 96mm にあたり、
+ * まん中(84mm)の 952 と合わない。合わせないと、機体は右へ 6mm ずれた所をまん中と思い、傾いたまま走る(2026-11-29) */
+static bool s_match_reference = true;       /* 壁センサの値にかける倍率(表と本当のセンサが合っていないとき。--sensor-scale) */
 static bool s_trace = false;
 static bool s_print_motions = false;      /* 最短走行の動き(直進・ターン)を 1 つずつ出すか(--motions) */              /* 探索の判断を全部出すか(--trace) */
 static const char *s_csv_prefix = NULL;   /* 走った跡を書くファイルの名前の始め(NULL なら書かない) */
@@ -1175,6 +1182,8 @@ int main(int argc, char *argv[])
     } else if (strcmp(argv[i], "--explore") == 0 && i + 1 < argc) {
       s_explore_number = atoi(argv[i + 1]);
       i++;
+    } else if (strcmp(argv[i], "--home-reference") == 0) {
+      s_match_reference = false;
     } else if (strcmp(argv[i], "--sensor-scale") == 0 && i + 1 < argc) {
       s_sensor_scale = atof(argv[i + 1]);
       i++;
@@ -1201,6 +1210,16 @@ int main(int argc, char *argv[])
     maze_count = 2;
   }
   build_value_tables();
+  if (s_match_reference) {
+    /* 会場で合わせたとき(モード7 No.3)と同じ: 区画のまん中(壁まで 84mm)での、そのままの値を目標にする */
+    wall_reference_t reference;
+    reference.is_set = true;
+    reference.left = value_of_mm(3, WALL_DIST_CENTER_MM) * s_sensor_scale;
+    reference.right = value_of_mm(2, WALL_DIST_CENTER_MM) * s_sensor_scale;
+    wall_ctrl_set_wall_reference(reference);
+    printf("横の壁の補正の目標: 左 %.0f・右 %.0f(区画のまん中の値。--home-reference で家の値 %d・%d)\n", reference.left,
+           reference.right, WALL_HOME_CENTER_LEFT, WALL_HOME_CENTER_RIGHT);
+  }
   for (int i = 0; i < maze_count; i++) {
     run_maze(maze_paths[i], fast_numbers, fast_count);
   }
