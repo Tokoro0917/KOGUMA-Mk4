@@ -18,32 +18,39 @@ SCH = os.path.join(HERE, "KOGUMA-Mk4_Charger.kicad_sch")
 
 def expected_nets():
     """こうつながっているはず、の表: {ネットの名前: {"部品-ピン", ...}}。
-    DC-DC(B0505S-2WR3)のピンは 1 +Vin、2 −Vin、4 −Vout、6 +Vout"""
+    DC-DC(B0505S-2WR3)のピンは 1 +Vin、2 −Vin、4 −Vout、6 +Vout。
+    セルの充電は 6 組: 1〜3 が電池 A(J2)、4〜6 が電池 B(J3)"""
     nets = {}
     nets["GND"] = {"J1-A1", "J1-A12", "J1-B1", "J1-B12", "J1-S1",
-                   "R1-2", "R2-2", "D1-2", "C1-2", "R3-2", "D2-1",
-                   "C11-2", "C21-2", "C31-2", "PS1-2", "PS2-2", "PS3-2"}
+                   "R1-2", "R2-2", "D1-2", "C1-2", "R3-2", "D2-1"}
     nets["VBUS"] = {"J1-A4", "J1-A9", "J1-B4", "J1-B9", "F1-1"}
     nets["CC1"] = {"J1-A5", "R1-1"}
     nets["CC2"] = {"J1-B5", "R2-1"}
     nets["VBUS_F"] = {"F1-2", "D1-1", "C1-1", "Q1-2", "C2-1"}
     nets["SS_G"] = {"Q1-1", "C2-2", "R3-1"}
-    nets["+5V"] = {"Q1-3", "R4-1", "C11-1", "C21-1", "C31-1", "PS1-1", "PS2-1", "PS3-1"}
+    nets["+5V"] = {"Q1-3", "R4-1"}
     nets["LED_PWR"] = {"R4-2", "D2-2"}
-    for k in [1, 2, 3]:
-        nets[f"VCHG{k}"] = {f"PS{k}-6", f"C{k}2-1", f"R{k}1-1", f"R{k}5-1", f"U{k}-6", f"R{k}4-1"}
-        nets[f"TS{k}"] = {f"U{k}-1", f"R{k}3-1"}
-        nets[f"ISET{k}"] = {f"U{k}-4", f"R{k}2-1"}
-        nets[f"CHG{k}"] = {f"U{k}-3", f"D{k}1-1"}
-        nets[f"LED{k}"] = {f"R{k}4-2", f"D{k}1-2"}
-    # 電池のバランス端子: セル k は BAL(k−1)(−)〜 BALk(+)
+    # 電池のバランス端子: 電池 A は J2、電池 B は J3
     for b in [0, 1, 2, 3]:
-        nets[f"BAL{b}"] = {f"J2-{b + 1}"}
-    for k in [1, 2, 3]:
-        minus = f"BAL{k - 1}"
-        plus = f"BAL{k}"
-        nets[minus] |= {f"PS{k}-4", f"C{k}2-2", f"R{k}1-2", f"R{k}5-2", f"U{k}-5", f"R{k}3-2", f"R{k}2-2", f"C{k}3-2"}
-        nets[plus] |= {f"U{k}-2", f"C{k}3-1"}
+        nets[f"A_BAL{b}"] = {f"J2-{b + 1}"}
+        nets[f"B_BAL{b}"] = {f"J3-{b + 1}"}
+    for c in [1, 2, 3, 4, 5, 6]:
+        battery = "A"
+        k = c
+        if c >= 4:
+            battery = "B"
+            k = c - 3
+        minus = f"{battery}_BAL{k - 1}"
+        plus = f"{battery}_BAL{k}"
+        nets["GND"] |= {f"C{c}1-2", f"PS{c}-2"}
+        nets["+5V"] |= {f"C{c}1-1", f"PS{c}-1"}
+        nets[f"VCHG{c}"] = {f"PS{c}-6", f"C{c}2-1", f"R{c}1-1", f"R{c}5-1", f"U{c}-6", f"R{c}4-1"}
+        nets[f"TS{c}"] = {f"U{c}-1", f"R{c}3-1"}
+        nets[f"ISET{c}"] = {f"U{c}-4", f"R{c}2-1"}
+        nets[f"CHG{c}"] = {f"U{c}-3", f"D{c}1-1"}
+        nets[f"LED{c}"] = {f"R{c}4-2", f"D{c}1-2"}
+        nets[minus] |= {f"PS{c}-4", f"C{c}2-2", f"R{c}1-2", f"R{c}5-2", f"U{c}-5", f"R{c}3-2", f"R{c}2-2", f"C{c}3-2"}
+        nets[plus] |= {f"U{c}-2", f"C{c}3-1"}
     return nets
 
 

@@ -71,6 +71,23 @@
         "bus_width": 12,
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "schematic_color": "rgba(0, 0, 0, 0.000)"
+      },
+      {
+        "name": "Input",
+        "clearance": 0.2,
+        "track_width": 1.0,
+        "via_diameter": 1.0,
+        "via_drill": 0.5,
+        "diff_pair_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "diff_pair_via_gap": 0.25,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "line_style": 0,
+        "wire_width": 6,
+        "bus_width": 12,
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)"
       }
     ],
     "meta": {
@@ -80,19 +97,19 @@
     "netclass_assignments": null,
     "netclass_patterns": [
       {
-        "netclass": "Power",
+        "netclass": "Input",
         "pattern": "GND"
       },
       {
-        "netclass": "Power",
+        "netclass": "Input",
         "pattern": "+5V"
       },
       {
-        "netclass": "Power",
+        "netclass": "Input",
         "pattern": "/VBUS"
       },
       {
-        "netclass": "Power",
+        "netclass": "Input",
         "pattern": "/VBUS_F"
       },
       {
@@ -101,7 +118,11 @@
       },
       {
         "netclass": "Power",
-        "pattern": "/BAL*"
+        "pattern": "/A_BAL*"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/B_BAL*"
       }
     ]
   },

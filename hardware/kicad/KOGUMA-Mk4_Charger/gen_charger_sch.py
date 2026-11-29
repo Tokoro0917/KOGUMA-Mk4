@@ -461,7 +461,7 @@ FP_LED0603 = "LED_SMD:LED_0603_1608Metric"
 
 def draw_input():
     """USB-C の入力: J1 → ポリスイッチ F1 → TVS D1 → ゆっくり ON にする Q1 → +5V"""
-    add_text("USB-C の入力(5V。PD は使わない。CC の 5.1kΩ で「5V をください」と伝えるだけ)", 25.4, 30.48, 1.5)
+    add_text("USB-C の入力(5V 3A。PD は使わない。CC の 5.1kΩ で「5V をください」と伝えるだけ)", 25.4, 30.48, 1.5)
     place("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "TYPE-C-31-M-12", 40.64, 76.2, 0,
           {"A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "S1": "GND",
            "A4": "VBUS", "A9": "VBUS", "B4": "VBUS", "B9": "VBUS",
@@ -472,8 +472,8 @@ def draw_input():
     place("R2", "Device:R", "5.1k", 81.28, 50.8, 0, {"1": "CC2", "2": "GND"}, FP_R0603, "C23186")
     flag("VBUS", 101.6, 58.42)
 
-    place("F1", "Device:Polyfuse", "1206L150THWR", 91.44, 76.2, 0, {"1": "VBUS", "2": "VBUS_F"},
-          "Fuse:Fuse_1206_3216Metric", "C118413")
+    place("F1", "Device:Polyfuse", "1206L300/6NR", 91.44, 76.2, 0, {"1": "VBUS", "2": "VBUS_F"},
+          "Fuse:Fuse_1206_3216Metric", "C19078718")
     place("D1", NAME + ":D_TVS_Uni", "SMF5.0A", 104.14, 91.44, 0, {"1": "VBUS_F", "2": "GND"},
           "Diode_SMD:D_SOD-123F", "C151296")
     place("C1", "Device:C", "4.7u 25V", 119.38, 91.44, 0, {"1": "VBUS_F", "2": "GND"}, FP_C0805, "C1779")
@@ -491,71 +491,81 @@ def draw_input():
     flag("GND", 48.26, 119.38)
 
     add_text("R1・R2: CC1・CC2 を 5.1kΩ で GND へ(USB-C の受け側の印。これで 5V が出る)", 25.4, 134.62)
-    add_text("F1: ポリスイッチ。1.5A まで流れ、3.0A で切れる(冷えると戻る)。ふだんは約 0.95A", 25.4, 137.16)
+    add_text("F1: ポリスイッチ。3.0A まで流れ(50°C で 2.28A)、6A で切れる(冷えると戻る)。2 個を充電すると約 2.0A", 25.4, 137.16)
     add_text("D1: TVS(5V の線に乗る静電気・跳ね上がりを 9.2V で抑える)", 25.4, 139.7)
     add_text("Q1・C2・R3: ゆっくり ON にする(τ = C2 × R3 = 10ms)。挿した瞬間は C2 が空でゲート = ソースなので OFF", 25.4, 142.24)
-    add_text("  絶縁の DC-DC(PS1〜PS3)は電源の抜き差しに弱く、USB は 10µF より大きいコンデンサをいきなりつながない決まり", 25.4, 144.78)
+    add_text("  絶縁の DC-DC(PS1〜PS6)は電源の抜き差しに弱く、USB は 10µF より大きいコンデンサをいきなりつながない決まり", 25.4, 144.78)
     add_text("D2: 電源の LED(緑)", 25.4, 147.32)
 
 
-def draw_cell(k, x0, y0):
-    """セル k(1〜3)の充電: 絶縁の DC-DC PSk → BQ21040 Uk → セル k(BAL(k−1) 〜 BALk)"""
-    minus = f"BAL{k - 1}"
-    plus = f"BAL{k}"
-    vchg = f"VCHG{k}"
-    add_text(f"セル {k} の充電({minus} が −、{plus} が +)。PS{k} より右の GND は {minus}(USB の GND とは絶縁)", x0, y0, 1.5)
-    place(f"C{k}1", "Device:C", "4.7u 25V", x0 + 2.54, y0 + 20.32, 0, {"1": "+5V", "2": "GND"}, FP_C0805, "C1779")
-    place(f"PS{k}", NAME + ":B0505S-2WR3", "B0505S-2WR3", x0 + 30.48, y0 + 20.32, 0,
+def draw_cell(c, battery, k, x0, y0):
+    """セルの充電を 1 つ描く。c は通し番号(1〜6。部品の番号に使う)、battery は電池("A" か "B")、
+    k はその電池の中のセルの番号(1〜3)。
+    絶縁の DC-DC PSc → BQ21040 Uc → 電池のセル k(battery_BAL(k−1) 〜 battery_BALk)"""
+    minus = f"{battery}_BAL{k - 1}"
+    plus = f"{battery}_BAL{k}"
+    vchg = f"VCHG{c}"
+    add_text(f"電池 {battery} のセル {k} の充電({minus} が −、{plus} が +)。PS{c} より右の GND は {minus}(USB の GND とは絶縁)", x0, y0, 1.5)
+    place(f"C{c}1", "Device:C", "4.7u 25V", x0 + 2.54, y0 + 20.32, 0, {"1": "+5V", "2": "GND"}, FP_C0805, "C1779")
+    place(f"PS{c}", NAME + ":B0505S-2WR3", "B0505S-2WR3", x0 + 30.48, y0 + 20.32, 0,
           {"1": "+5V", "2": "GND", "4": minus, "6": vchg},
           "Converter_DCDC:Converter_DCDC_TRACO_TBA2-xxxx_Single_THT", "C5369473")
-    place(f"C{k}2", "Device:C", "10u 25V", x0 + 53.34, y0 + 20.32, 0, {"1": vchg, "2": minus}, FP_C0805, "C15850")
-    place(f"R{k}1", "Device:R", "240 1W", x0 + 66.04, y0 + 20.32, 0, {"1": vchg, "2": minus}, FP_R2512, "C26428")
-    place(f"R{k}5", "Device:R", "240 1W", x0 + 81.28, y0 + 20.32, 0, {"1": vchg, "2": minus}, FP_R2512, "C26428")
-    place(f"U{k}", NAME + ":BQ21040", "BQ21040DBVR", x0 + 109.22, y0 + 20.32, 0,
-          {"1": f"TS{k}", "2": plus, "3": f"CHG{k}", "4": f"ISET{k}", "5": minus, "6": vchg},
+    place(f"C{c}2", "Device:C", "10u 25V", x0 + 53.34, y0 + 20.32, 0, {"1": vchg, "2": minus}, FP_C0805, "C15850")
+    place(f"R{c}1", "Device:R", "240 1W", x0 + 66.04, y0 + 20.32, 0, {"1": vchg, "2": minus}, FP_R2512, "C26428")
+    place(f"R{c}5", "Device:R", "240 1W", x0 + 81.28, y0 + 20.32, 0, {"1": vchg, "2": minus}, FP_R2512, "C26428")
+    place(f"U{c}", NAME + ":BQ21040", "BQ21040DBVR", x0 + 109.22, y0 + 20.32, 0,
+          {"1": f"TS{c}", "2": plus, "3": f"CHG{c}", "4": f"ISET{c}", "5": minus, "6": vchg},
           "Package_TO_SOT_SMD:SOT-23-6", "C202311", "https://www.ti.com/lit/ds/symlink/bq21040.pdf")
-    place(f"R{k}3", "Device:R", "10k", x0 + 88.9, y0 + 35.56, 0, {"1": f"TS{k}", "2": minus}, FP_R0603, "C25804")
-    place(f"R{k}2", "Device:R", "2.7k", x0 + 134.62, y0 + 35.56, 0, {"1": f"ISET{k}", "2": minus}, FP_R0603, "C13167")
-    place(f"C{k}3", "Device:C", "1u", x0 + 144.78, y0 + 20.32, 0, {"1": plus, "2": minus}, FP_C0603, "C15849")
-    place(f"R{k}4", "Device:R", "1k", x0 + 154.94, y0 + 12.7, 0, {"1": vchg, "2": f"LED{k}"}, FP_R0603, "C21190")
-    place(f"D{k}1", "Device:LED", "KT-0603R", x0 + 162.56, y0 + 30.48, 180, {"1": f"CHG{k}", "2": f"LED{k}"}, FP_LED0603, "C2286")
-    add_text(f"PS{k}: 絶縁の DC-DC。出力(VCHG{k}〜{minus})は USB とつながっていないので、セルの電圧の上に乗せられる", x0, y0 + 48.26)
-    add_text(f"R{k}1・R{k}5: 最小の負荷(2 本で 120Ω)。PS{k} は定格の 10%(40mA・0.2W)以上の負荷が要る。5.2V で 43mA・0.23W(1 本 0.11W、2512 の 1W で 5 倍以上)", x0, y0 + 50.8)
-    add_text(f"R{k}2: 充電の電流 = 540 / 2.7kΩ = 200mA(200mAh の 1C)。R{k}3: TS(電池の温度)は使わない(10kΩ で GND へ)", x0, y0 + 53.34)
-    add_text(f"D{k}1: 充電中に点く(赤)。消えたら満充電(4.2V、電流が 15mA まで下がった)", x0, y0 + 55.88)
+    place(f"R{c}3", "Device:R", "10k", x0 + 88.9, y0 + 35.56, 0, {"1": f"TS{c}", "2": minus}, FP_R0603, "C25804")
+    place(f"R{c}2", "Device:R", "2.7k", x0 + 134.62, y0 + 35.56, 0, {"1": f"ISET{c}", "2": minus}, FP_R0603, "C13167")
+    place(f"C{c}3", "Device:C", "1u", x0 + 144.78, y0 + 20.32, 0, {"1": plus, "2": minus}, FP_C0603, "C15849")
+    place(f"R{c}4", "Device:R", "1k", x0 + 154.94, y0 + 12.7, 0, {"1": vchg, "2": f"LED{c}"}, FP_R0603, "C21190")
+    place(f"D{c}1", "Device:LED", "KT-0603R", x0 + 162.56, y0 + 30.48, 180, {"1": f"CHG{c}", "2": f"LED{c}"}, FP_LED0603, "C2286")
+    add_text(f"PS{c}: 絶縁の DC-DC。出力(VCHG{c}〜{minus})は USB とつながっていないので、セルの電圧の上に乗せられる", x0, y0 + 53.34)
+    add_text(f"R{c}1・R{c}5: 最小の負荷(2 本で 120Ω)。PS{c} は定格の 10%(40mA・0.2W)以上の負荷が要る。5.2V で 43mA・0.23W(1 本 0.11W、2512 の 1W で 5 倍以上)", x0, y0 + 55.88)
+    add_text(f"R{c}2: 充電の電流 = 540 / 2.7kΩ = 200mA(200mAh の 1C)。R{c}3: TS(電池の温度)は使わない(10kΩ で GND へ)", x0, y0 + 58.42)
+    add_text(f"D{c}1: 充電中に点く(赤)。消えたら満充電(4.2V、電流が 20mA まで下がった)", x0, y0 + 60.96)
 
 
-def draw_battery_connector():
-    """電池のバランス端子(JST-XH 4ピン)と、取り付けの穴"""
-    add_text("電池のバランス端子(JST-XH 4ピン)", 355.6, 147.32, 1.5)
-    place("J2", "Connector_Generic:Conn_01x04", "B4B-XH-A", 370.84, 160.02, 0,
-          {"1": "BAL0", "2": "BAL1", "3": "BAL2", "4": "BAL3"},
+def draw_battery_connector(reference, battery, x, y):
+    """電池のバランス端子(JST-XH 4ピン)を 1 つ描く。battery は "A" か "B" """
+    add_text(f"電池 {battery} のバランス端子(JST-XH 4ピン)", x - 15.24, y - 12.7, 1.5)
+    place(reference, "Connector_Generic:Conn_01x04", "B4B-XH-A", x, y, 0,
+          {"1": f"{battery}_BAL0", "2": f"{battery}_BAL1", "3": f"{battery}_BAL2", "4": f"{battery}_BAL3"},
           "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical", "C144395")
-    add_text("1: BAL0 = 電池の −(黒)", 355.6, 172.72)
-    add_text("2: BAL1 = セル1 の +", 355.6, 175.26)
-    add_text("3: BAL2 = セル2 の +", 355.6, 177.8)
-    add_text("4: BAL3 = 電池の +(12.6V)", 355.6, 180.34)
-    flag("BAL0", 360.68, 187.96)
-    add_text("BAL0 の PWR_FLAG: 電池の − は電池がつくる(ERC 用)", 355.6, 198.12)
+    add_text(f"1: {battery}_BAL0 = 電池の −(黒)", x + 15.24, y - 2.54)
+    add_text(f"2: {battery}_BAL1 = セル1 の +", x + 15.24, y)
+    add_text(f"3: {battery}_BAL2 = セル2 の +", x + 15.24, y + 2.54)
+    add_text(f"4: {battery}_BAL3 = 電池の +(12.6V)", x + 15.24, y + 5.08)
+    flag(f"{battery}_BAL0", x - 10.16, y + 17.78)
+    add_text(f"{battery}_BAL0 の PWR_FLAG: 電池の − は電池がつくる(ERC 用)", x - 5.08, y + 22.86)
 
+
+def draw_mounting_holes():
+    """取り付けの穴(M3 × 4)"""
     for i in range(4):
-        place(f"H{i + 1}", "Mechanical:MountingHole", "M3", 355.6 + i * 12.7, 218.44, 0, {},
+        place(f"H{i + 1}", "Mechanical:MountingHole", "M3", 50.8 + i * 12.7, 180.34, 0, {},
               "MountingHole:MountingHole_3.2mm_M3")
 
 
 def sheet_text():
-    """回路図のファイル全体"""
+    """回路図のファイル全体(A2。左に入力、真ん中の列が電池 A、右の列が電池 B)"""
     draw_input()
-    draw_cell(1, 187.96, 30.48)
-    draw_cell(2, 187.96, 101.6)
-    draw_cell(3, 187.96, 172.72)
-    draw_battery_connector()
+    draw_cell(1, "A", 1, 187.96, 30.48)
+    draw_cell(2, "A", 2, 187.96, 101.6)
+    draw_cell(3, "A", 3, 187.96, 172.72)
+    draw_cell(4, "B", 1, 383.54, 30.48)
+    draw_cell(5, "B", 2, 383.54, 101.6)
+    draw_cell(6, "B", 3, 383.54, 172.72)
+    draw_battery_connector("J2", "A", 228.6, 269.24)
+    draw_battery_connector("J3", "B", 424.18, 269.24)
+    draw_mounting_holes()
 
     text = '(kicad_sch (version 20230121) (generator eeschema)\n\n'
     text += f'  (uuid {ROOT_UUID})\n\n'
-    text += '  (paper "A3")\n\n'
+    text += '  (paper "A2")\n\n'
     text += '  (title_block\n'
-    text += '    (title "KOGUMA-Mk4 充電器(3S 180mAh、セルごとに絶縁して充電)")\n'
+    text += '    (title "KOGUMA-Mk4 充電器(3S の電池 2 個、セルごとに絶縁して 200mA で充電)")\n'
     text += '    (date "2026-11-29")\n'
     text += '    (rev "1.0")\n'
     text += '    (comment 1 "docs/charger.md")\n'

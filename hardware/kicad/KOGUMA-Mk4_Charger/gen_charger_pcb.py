@@ -29,33 +29,33 @@ FOOTPRINTS = "/usr/share/kicad/footprints"
 
 # 基板の大きさ(mm)。左上の角を (ORIGIN_X, ORIGIN_Y) に置く
 BOARD_W = 74.0
-BOARD_H = 44.0
+BOARD_H = 84.0
 ORIGIN_X = 100.0
 ORIGIN_Y = 100.0
 
-# セルの列: DC-DC の 1 番ピンの x と、ピンの並び(横一列)の y
+# セルの列: DC-DC の 1 番ピンの x と、ピンの並び(横一列)の y。1〜3 が電池 A、4〜6 が電池 B
 CELL_X0 = 22.0
-CELL_Y = {1: 7.0, 2: 20.0, 3: 33.0}
+CELL_Y = {1: 7.0, 2: 20.0, 3: 33.0, 4: 47.0, 5: 60.0, 6: 73.0}
 
 
 def placements():
     """部品の位置: {部品: (x, y, 回転°)}。x・y は基板の左上からの mm、回転は反時計回り"""
     spots = {}
-    # USB-C の入力(左の縁)。J1 の口は左を向く(270°)。口の面が基板の縁(x = 0)にそろう
-    spots["J1"] = (3.65, 22.0, 270)
-    spots["R1"] = (10.0, 17.0, 90)
-    spots["R2"] = (10.0, 27.0, 90)
-    spots["F1"] = (12.5, 22.0, 90)
-    spots["D1"] = (16.0, 15.5, 90)
-    spots["C1"] = (16.0, 28.5, 90)
-    spots["Q1"] = (16.3, 22.0, 0)
-    spots["C2"] = (14.0, 33.5, 0)
-    spots["R3"] = (17.5, 33.5, 0)
-    spots["R4"] = (9.0, 33.5, 0)
-    spots["D2"] = (9.0, 36.5, 180)
+    # USB-C の入力(左の縁の真ん中)。J1 の口は左を向く(270°)。口の面が基板の縁(x = 0)にそろう
+    spots["J1"] = (3.65, 42.0, 270)
+    spots["R1"] = (10.0, 37.0, 90)
+    spots["R2"] = (10.0, 47.0, 90)
+    spots["F1"] = (12.5, 42.0, 90)
+    spots["D1"] = (16.0, 35.5, 90)
+    spots["C1"] = (16.0, 48.5, 90)
+    spots["Q1"] = (16.3, 42.0, 0)
+    spots["C2"] = (14.0, 53.5, 0)
+    spots["R3"] = (17.5, 53.5, 0)
+    spots["R4"] = (9.0, 53.5, 0)
+    spots["D2"] = (9.0, 56.5, 180)
     # セルごとの列。DC-DC(B0505S-2WR3)はピンが横一列で、左から 1 +Vin、2 −Vin、4 −Vout、6 +Vout
     # (1 番から 0、2.54、7.62、12.7mm)。本体(19.5 × 7mm)はピンの下側
-    for k in [1, 2, 3]:
+    for k in [1, 2, 3, 4, 5, 6]:
         x0 = CELL_X0
         y = CELL_Y[k]
         spots[f"PS{k}"] = (x0, y, 90)
@@ -69,32 +69,39 @@ def placements():
         spots[f"C{k}3"] = (x0 + 33.5, y - 2.3, 0)
         spots[f"R{k}4"] = (x0 + 37.0, y - 2.3, 0)
         spots[f"D{k}1"] = (x0 + 37.0, y + 1.8, 180)
-    # 電池のバランス端子(右の縁)。1 番(BAL0、−)が上
-    spots["J2"] = (70.0, 16.75, 270)
+    # 電池のバランス端子(右の縁)。J2 が電池 A、J3 が電池 B。1 番(BAL0、−)が上
+    spots["J2"] = (70.0, 16.25, 270)
+    spots["J3"] = (70.0, 56.25, 270)
     # 取り付けの穴(M3)
     spots["H1"] = (4.0, 4.0, 0)
     spots["H2"] = (70.0, 4.0, 0)
-    spots["H3"] = (4.0, 40.0, 0)
-    spots["H4"] = (70.0, 40.0, 0)
+    spots["H3"] = (4.0, 80.0, 0)
+    spots["H4"] = (70.0, 80.0, 0)
     return spots
 
 
 # シルクの文字(基板の上に書く。KiCad の線の字は日本語が出ないので英語で書く)
 SILK_TEXTS = [
-    ("KOGUMA-Mk4 3S CHARGER", 37.0, 42.3, 1.0),
-    ("USB-C 5V", 4.5, 13.0, 0.8),
-    ("PWR", 12.0, 36.5, 0.8),
-    ("CELL1", 63.0, 8.8, 0.8),
-    ("CELL2", 63.0, 21.8, 0.8),
-    ("CELL3", 63.0, 34.8, 0.8),
-    ("1:-", 69.5, 12.5, 0.8),
-    ("4:+", 69.5, 28.6, 0.8),
+    ("KOGUMA-Mk4 3S CHARGER x2", 37.0, 82.3, 1.0),
+    ("USB-C 5V 3A", 5.0, 33.0, 0.8),
+    ("PWR", 12.0, 56.5, 0.8),
+    ("A1", 62.5, 8.8, 0.8),
+    ("A2", 62.5, 21.8, 0.8),
+    ("A3", 62.5, 34.8, 0.8),
+    ("B1", 62.5, 48.8, 0.8),
+    ("B2", 62.5, 61.8, 0.8),
+    ("B3", 62.5, 74.8, 0.8),
+    ("A 1:-", 69.5, 12.0, 0.8),
+    ("A 4:+", 69.5, 28.1, 0.8),
+    ("B 1:-", 69.5, 52.0, 0.8),
+    ("B 4:+", 69.5, 68.1, 0.8),
 ]
 
 
 # 部品の番号(シルク)の位置を変えるもの: {部品: (x, y)}
 REFERENCE_SPOTS = {}
-for _k in [1, 2, 3]:
+REFERENCE_SPOTS["R3"] = (17.5, 55.0)
+for _k in [1, 2, 3, 4, 5, 6]:
     REFERENCE_SPOTS[f"U{_k}"] = (CELL_X0 + 27.6, CELL_Y[_k] - 2.0)
     REFERENCE_SPOTS[f"R{_k}5"] = (CELL_X0 + 22.0, CELL_Y[_k] + 6.1)
     REFERENCE_SPOTS[f"C{_k}1"] = (CELL_X0 + 1.27, CELL_Y[_k] - 4.7)
@@ -130,7 +137,8 @@ def read_netlist():
 
 
 def write_project():
-    """プロジェクトのファイル(.kicad_pro)。ネットクラス: Default 0.25mm、Power 0.5mm(電源・電池の線)"""
+    """プロジェクトのファイル(.kicad_pro)。ネットクラス: Default 0.25mm、Power 0.5mm(DC-DC の出力・電池の線)、
+    Input 1.0mm(USB から +5V まで・GND。電池 2 個で約 2A)"""
     project = {
         "board": {
             "design_settings": {
@@ -155,17 +163,22 @@ def write_project():
                  "diff_pair_gap": 0.25, "diff_pair_width": 0.2, "diff_pair_via_gap": 0.25,
                  "microvia_diameter": 0.3, "microvia_drill": 0.1, "line_style": 0, "wire_width": 6,
                  "bus_width": 12, "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)"},
+                {"name": "Input", "clearance": 0.2, "track_width": 1.0, "via_diameter": 1.0, "via_drill": 0.5,
+                 "diff_pair_gap": 0.25, "diff_pair_width": 0.2, "diff_pair_via_gap": 0.25,
+                 "microvia_diameter": 0.3, "microvia_drill": 0.1, "line_style": 0, "wire_width": 6,
+                 "bus_width": 12, "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)"},
             ],
             "meta": {"version": 3},
             "net_colors": None,
             "netclass_assignments": None,
             "netclass_patterns": [
-                {"netclass": "Power", "pattern": "GND"},
-                {"netclass": "Power", "pattern": "+5V"},
-                {"netclass": "Power", "pattern": "/VBUS"},
-                {"netclass": "Power", "pattern": "/VBUS_F"},
+                {"netclass": "Input", "pattern": "GND"},
+                {"netclass": "Input", "pattern": "+5V"},
+                {"netclass": "Input", "pattern": "/VBUS"},
+                {"netclass": "Input", "pattern": "/VBUS_F"},
                 {"netclass": "Power", "pattern": "/VCHG*"},
-                {"netclass": "Power", "pattern": "/BAL*"},
+                {"netclass": "Power", "pattern": "/A_BAL*"},
+                {"netclass": "Power", "pattern": "/B_BAL*"},
             ],
         },
         "schematic": {"meta": {"version": 1}},
