@@ -22,11 +22,11 @@ def expected_nets():
     十の位が 0 なら充電 IC(U100・R101 など)、1〜3 ならそのセルのシャント(U110・R111 など)"""
     nets = {}
     nets["GND"] = {"J1-A1", "J1-A12", "J1-B1", "J1-B12", "J1-S1", "D1-2", "C1-2", "U3-9", "U3-11", "R1-2", "D2-1"}
-    nets["VBUS"] = {"J1-A4", "J1-A9", "J1-B4", "J1-B9", "D1-1", "C1-1", "U3-1", "F1-1"}
+    nets["VBUS"] = {"J1-A4", "J1-A9", "J1-B4", "J1-B9", "F1-1"}
     nets["CC1"] = {"J1-A5", "U3-4"}
     nets["CC2"] = {"J1-B5", "U3-5"}
     nets["VSET"] = {"U3-8", "R1-1"}
-    nets["VBUS_F"] = {"F1-2", "R2-1"}
+    nets["VBUS_F"] = {"F1-2", "R2-1", "D1-1", "C1-1", "U3-1"}
     nets["PWR_Z"] = {"R2-2", "D3-1"}
     nets["PWR_LED"] = {"D3-2", "D2-2"}
     # 充電 IC(LTC4079)
@@ -41,7 +41,8 @@ def expected_nets():
     nets["CHRG_LED"] = {"R106-2", "D101-2"}
     nets["BAL1"] = {"J2-2"}
     nets["BAL2"] = {"J2-3"}
-    nets["BAL3"] = {"J2-4", "U100-10", "R104-1", "C102-1"}
+    nets["BAT_P"] = {"J2-4", "F2-1"}
+    nets["BAL3"] = {"F2-2", "U100-10", "R104-1", "C102-1"}
     # セルごとのシャント
     for k in [1, 2, 3]:
         n = f"1{k}"
@@ -49,11 +50,13 @@ def expected_nets():
         minus = f"BAL{k - 1}"
         if k == 1:
             minus = "GND"
-        nets[plus] |= {f"R{n}1-1", f"R{n}3-1", f"Q{n}0-3", f"C{n}1-1"}
-        nets[minus] |= {f"R{n}2-2", f"U{n}0-3", f"R{n}5-2", f"R{n}6-2", f"C{n}1-2"}
+        # Q は Nexperia の SOT89: 1 エミッタ・2 コレクタ・3 ベース
+        nets[plus] |= {f"R{n}1-1", f"R{n}3-1", f"Q{n}0-1", f"C{n}1-1", f"C{n}2-1"}
+        nets[minus] |= {f"R{n}2-2", f"U{n}0-3", f"R{n}5-2", f"R{n}6-2", f"C{n}1-2", f"R{n}7-2"}
+        nets[f"S{k}_D"] = {f"C{n}2-2", f"R{n}7-1"}
         nets[f"S{k}_REF"] = {f"R{n}1-2", f"R{n}2-1", f"U{n}0-1"}
         nets[f"S{k}_K"] = {f"U{n}0-2", f"R{n}4-2"}
-        nets[f"S{k}_B"] = {f"R{n}4-1", f"R{n}3-2", f"Q{n}0-1"}
+        nets[f"S{k}_B"] = {f"R{n}4-1", f"R{n}3-2", f"Q{n}0-3"}
         nets[f"S{k}_C"] = {f"Q{n}0-2", f"R{n}5-1", f"R{n}6-1"}
     return nets
 
