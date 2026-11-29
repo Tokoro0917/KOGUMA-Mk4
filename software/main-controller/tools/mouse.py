@@ -16,6 +16,8 @@ Claude が作者の PC の上で動かして、書き込み → 走らせる →
     python tools/mouse.py run turn_test 1 turn.big90.post_mm=0.5   ← 走らせて、終わったら届くログを保存
     (機体が #ERR を返したら、待たずに止まる。走っているあいだに送ると #ERR busy)
     python tools/mouse.py listen --seconds 60          ← 60 秒の間、届いたものを表示・保存
+    python tools/mouse.py listen --seconds 60 --save   ← 届いた行を全部、logs/日時_listen.txt にも残す
+                                                         (#BEGIN 〜 #END の形でない出力。起動の行・モーターの同定の表など)
     python tools/mouse.py fw KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin   ← プログラムを書き込む(fw.py と同じ)
     python tools/mouse.py show logs/20261128-061247_log_run.txt        ← 保存したログのまとめ(つながなくてよい)
     python tools/mouse.py show logs/… --cols t,v,v_target --from 0.5 --to 0.8 --every 10   ← 列を選んで表に
@@ -46,9 +48,12 @@ class BlockSaver:
         self.lines = None       # かたまりの途中なら、そこまでの行。外なら None
         self.name = ''          # ファイルの名前(#BEGIN を見たときに決める)
         self.saved = []         # 保存したファイル
+        self.all_lines = None   # listen --save のとき、届いた行を全部ためる(そうでなければ None)
         self.bad = []           # 確かめの数(#END の crc=・len=)が合わなかったファイル
 
     def add(self, line):
+        if self.all_lines is not None:
+            self.all_lines.append(line)
         if line.startswith('#BEGIN '):
             self.lines = [line]
             self.name = self.make_name(line)
@@ -85,6 +90,14 @@ class BlockSaver:
             return True
         body = ''.join(line + '\n' for line in self.lines[1:-1]).encode()
         return zlib.crc32(body) == expected_crc and len(body) == expected_len
+
+    def save_all(self):
+        """listen --save でためた行を全部、logs/日時_listen.txt に書く"""
+        os.makedirs(LOGS_DIR, exist_ok=True)
+        path = os.path.join(LOGS_DIR, time.strftime('%Y%m%d-%H%M%S') + '_listen.txt')
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(self.all_lines) + '\n')
+        print(f'[保存しました] {os.path.relpath(path)}(届いた行を全部。{len(self.all_lines)} 行)')
 
     def save(self):
         os.makedirs(LOGS_DIR, exist_ok=True)
@@ -297,6 +310,7 @@ async def main():
     p.add_argument('--seconds', type=float, default=180.0, help='待つ長さ(秒)')
     p = sub.add_parser('listen', help='届いたものを表示・保存')
     p.add_argument('--seconds', type=float, default=30.0)
+    p.add_argument('--save', action='store_true', help='届いた行を全部、logs/日時_listen.txt にも残す')
     p = sub.add_parser('fw', help='プログラムを書き込む')
     p.add_argument('bin')
     p = sub.add_parser('show', help='保存したログを表示(つながない)')
@@ -341,7 +355,11 @@ async def main():
     elif args.command == 'run':
         ok = await command_send(link, saver, 'run ' + ' '.join(args.words), args.seconds, '#END LOG')
     elif args.command == 'listen':
+        if args.save:
+            saver.all_lines = []
         await receive(link, saver, args.seconds, None)
+        if args.save:
+            saver.save_all()
     elif args.command == 'fw':
         ok = await command_fw(link, args.bin)
     await link.close()
