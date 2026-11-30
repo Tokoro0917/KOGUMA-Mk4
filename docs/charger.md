@@ -262,7 +262,7 @@ LCSC の番号は回路図の各記号と、基板の足の形の `LCSC` の欄�
 
 **KiCad で基板や回路図に手を入れたら、ファイルを作り直す**: リポジトリの一番上で `/usr/bin/python3.12 hardware/kicad/KOGUMA-Mk4_Charger/make_jlc_files.py`(読むだけで、基板は変えない)。KiCad 9 の形式で保存したあとは、作者の PC で同じスクリプトを走らせる(`python` と KiCad 9 の `kicad-cli` が要る)。
 
-**注文の前に**: 上の 2〜4(KiCad 9 で ERC・DRC)を済ませる。JLC の部品の検索(jlcpcb.com の「Parts」)で **LTC4079(C687269)の在庫**が、組み立てる枚数以上あるかを見る。
+**注文の前に**: 上の 2〜4(ERC・DRC)は、2026-11-30 に KiCad 10.0.8 で確かめた(ERC エラー 0、DRC エラー 0・つながっていないもの 0・回路図との食い違い 0。docs/charger_review.md の「注文の前の確かめ」)。基板や回路図に手を入れたら、もう一度やる。JLC の部品の検索(jlcpcb.com の「Parts」)で **LTC4079(C687269)の在庫**が、組み立てる枚数以上あるかを見る。
 
 1. jlcpcb.com にログインし、「Order Now」→「Add gerber file」で `KOGUMA-Mk4_Charger_gerber.zip` を上げる。基板の絵が出て、大きさが **84 × 36mm** と読まれたことを確かめる
 2. 基板の設定(書いていない所はそのまま):
