@@ -95,7 +95,13 @@ NETCLASSES = [
     ('Motor', 0.5, 0.2, 0.8, 0.4, ['/モーター/MOT_?_OUT1', '/モーター/MOT_?_M1', 'Net-(J2-Pin_2)', 'Net-(J3-Pin_2)']),   # 片側 5A まで
     ('Fan', 0.4, 0.2, 0.6, 0.3, ['Net-(D40-A)', '/モーター/FAN_SRC']),     # ファン 約1〜1.6A
     ('Supply', 0.3, 0.15, 0.6, 0.3, ['+3V3', '+3V3A', '/MCU/VCORE', 'GND']),
+    # 2026-11-30: 受光の入力(820kΩ、とても高いインピーダンス)・PD_BIAS・壁センサの出力。ほかの線のノイズを拾わないよう、すき間を広く
+    ('Analog', 0.2, 0.25, 0.6, 0.3, ['Net-(D74-K)', 'Net-(D75-K)', 'Net-(D76-K)', 'Net-(D77-K)', '/センサ/PD_BIAS_L', '/センサ/PD_BIAS_R',
+                                     'WALL_FL', 'WALL_L', 'WALL_R', 'WALL_FR']),
 ]
+# 配線のときに選べる線の太さとビア(2026-11-30)。KiCad の一覧の先頭(0)は「ネットクラスの太さ」の席
+TRACK_WIDTHS = [0.0, 0.127, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.5, 2.0, 2.5]
+VIA_SIZES = [(0.0, 0.0), (0.5, 0.3), (0.6, 0.3), (0.8, 0.4), (1.0, 0.5)]     # (径, 穴)。0.5/0.3 が JLC の最小
 def set_netclasses():
     import json as _j
     pro = os.path.join(DST, NAME + '.kicad_pro')
@@ -109,6 +115,8 @@ def set_netclasses():
         classes.append(c)
     d['net_settings']['classes'] = classes
     d['net_settings']['netclass_patterns'] = [dict(netclass=name, pattern=pat) for name, *_, pats in NETCLASSES for pat in pats]
+    d['board']['design_settings']['track_widths'] = TRACK_WIDTHS
+    d['board']['design_settings']['via_dimensions'] = [dict(diameter=dia, drill=drl) for dia, drl in VIA_SIZES]
     r = d['board']['design_settings']['rules']
     r.update(min_clearance=0.127, min_track_width=0.127, min_via_diameter=0.5, min_through_hole_diameter=0.3, min_via_annular_width=0.13,
              min_copper_edge_clearance=0.2, min_hole_clearance=0.25, min_hole_to_hole=0.25)
