@@ -21,8 +21,9 @@ def expected_nets():
     部品の番号: 入力は 1 けた(J1・U3 など)。充電は百の位が 1 で、
     十の位が 0 なら充電 IC(U100・R101 など)、1〜3 ならそのセルのシャント(U110・R111 など)"""
     nets = {}
-    nets["GND"] = {"J1-A1", "J1-A12", "J1-B1", "J1-B12", "J1-S1", "D1-2", "C1-2", "U3-9", "U3-11", "R1-2", "D2-1"}
-    nets["VBUS"] = {"J1-A4", "J1-A9", "J1-B4", "J1-B9", "F1-1"}
+    # J1 は電源だけの USB-C(CUI UJC-HP-3-SMT-TR、6 ピン + シェル)。2026-11-30 に 16 ピンの HRO から替えた
+    nets["GND"] = {"J1-A12", "J1-B12", "J1-S1", "D1-2", "C1-2", "U3-9", "U3-11", "R1-2", "D2-1"}
+    nets["VBUS"] = {"J1-A9", "J1-B9", "F1-1"}
     nets["CC1"] = {"J1-A5", "U3-4"}
     nets["CC2"] = {"J1-B5", "U3-5"}
     nets["VSET"] = {"U3-8", "R1-1"}
@@ -120,9 +121,8 @@ def expected_nets():
     return nets
 
 
-# つながないピン: USB-C の D+・D−・SBU、HUSB238 の D+・D−・GATE・SDA・SCL
-NOT_CONNECTED = {"J1-A6", "J1-B6", "J1-A7", "J1-B7", "J1-A8", "J1-B8",
-                 "U3-2", "U3-3", "U3-10", "U3-6", "U3-7"}
+# つながないピン: HUSB238 の D+・D−・GATE・SDA・SCL(USB-C の J1 は電源だけの品で、D+・D−・SBU のピンがない)
+NOT_CONNECTED = {"U3-2", "U3-3", "U3-10", "U3-6", "U3-7"}
 
 
 def net_blocks(text):
@@ -155,6 +155,9 @@ def read_netlist():
         subprocess.run(["kicad-cli", "sch", "export", "netlist", "-o", out, SCH], check=True, capture_output=True)
         with open(out, encoding="utf-8") as f:
             text = f.read()
+    # KiCad 10 のネットリストは「(net」「(code "1")」などを別々の行に書く。
+    # KiCad 7 と同じ 1 行の形(「(net (code ...」)にそろえるため、かっこの前の改行・タブを空白 1 つにする
+    text = re.sub(r"\s+\(", " (", text)
     nets = {}
     for full_name, block in net_blocks(text):
         name = full_name.lstrip("/")
