@@ -15,6 +15,8 @@ KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。ファイルは KiCad 7 の�
 | `fp-lib-table` | 上の足の形をプロジェクトのライブラリとして登録する |
 | `KOGUMA-Mk4_Charger_schematic.pdf` | 回路図の PDF(KiCad がなくても見られる) |
 | `board_charger.png` | 配線の図(上が表の銅、下が裏の銅。赤・青の塗りつぶしが GND のベタ) |
+| `jlcpcb/` | JLCPCB に上げるファイル: ガーバーとドリルの zip、BOM、CPL(部品の位置)。注文の手順は docs/charger.md の 6 章 |
+| `make_jlc_files.py` | `jlcpcb/` のファイルを作るスクリプト。基板・回路図を読むだけ(書きかえない)なので、KiCad で手を入れたあとも走らせてよい |
 | `gen_charger_sch.py` | 回路図と記号を作るスクリプト |
 | `check_charger_net.py` | 回路図のつながりを、「こうつながっているはず」の表と比べるスクリプト |
 | `gen_charger_pcb.py` | 基板を作る(部品を置く)スクリプト。`.kicad_pro` も書く |

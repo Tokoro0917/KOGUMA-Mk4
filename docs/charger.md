@@ -252,14 +252,46 @@ LCSC の番号は回路図の各記号と、基板の足の形の `LCSC` の欄�
 
 ### JLC への注文
 
-基板と部品の位置は、KiCad 9 で出す(この環境は KiCad 7 なので、作者の KiCad 9 で出したものを使う)。
+注文に上げるファイルは作ってある(`hardware/kicad/KOGUMA-Mk4_Charger/jlcpcb/`)。
 
-1. 基板のエディタで「ファイル → 製造用の出力 → ガーバー」: 層は F.Cu・B.Cu・F.Paste・F.Silkscreen・B.Silkscreen・F.Mask・B.Mask・Edge.Cuts。「ドリルファイルを作る」も押す。出たファイルをまとめて zip にする
-2. 「ファイル → 製造用の出力 → 部品の位置(.pos)」: 形式 CSV、単位 mm、表と裏を別のファイルにする設定にして、**表のファイル**を使う。「ドリル/配置ファイルの原点を使う」は、ガーバーを出したときと同じにする(どちらも入れない)。「SMD だけ」「スルーホールの部品を除く」には**チェックを入れない**(入れると J2 が抜ける)。出た CSV をテキストエディタで開き、1 行目(見出し)を `Designator,Val,Package,Mid X,Mid Y,Rotation,Layer` に書き換える(KiCad の Ref・Val・Package・PosX・PosY・Rot・Side の順)。行は 95 個くらい(テスト用のパッドと取り付けの穴は入らない)
-3. 回路図のエディタで「ツール → BOM を作る」(部品表の編集の画面)。「編集」のタブで、表に出す欄を Reference・Value・Footprint・LCSC にし、「まとめる」の欄を LCSC にする。見出しの名前を `Designator`(Reference)・`Comment`(Value)・`Footprint`・`LCSC Part #`(LCSC)に変える(KiCad 9 では「編集」のタブの欄の表の「ラベル」で変える)。「エクスポート」のタブで、区切りを「,」、**範囲の区切りを空**にして CSV で出す。Designator が「R111,R121,R131」のように 1 つずつ並んでいることを確かめる(「R202-R204」のような範囲になっていたら、範囲の区切りが空になっていない)
-4. JLC の注文の画面: 2 層、1.6mm、84 × 36mm。「Mark on PCB」(注文の番号を刷る所)は「Specify a location」を選ぶ(右上のシルク「JLCJLCJLCJLC」の所に刷られる)。「PCB Assembly」を入れる → Economic、**表(Top Side)だけ**。J2(穴の部品)は組み立てを頼むか、外して手ではんだ付けする
-5. BOM と CPL(部品の位置)を上げる。欄の対応を聞かれたら、上の見出しのとおりに合わせる
-6. 確認の画面で**部品の向き**を見る(絵の 1 番の印と、基板のシルクの 1 番の印を合わせる)。ずれていたら画面で 90° ずつ回す。基板を左に USB、右に J2 が来るように見たときの正しい向き:
+| ファイル | 中身 | 上げる所 |
+|---|---|---|
+| `KOGUMA-Mk4_Charger_gerber.zip` | 基板のガーバーとドリル(2 層) | 初めの画面の「Add gerber file」 |
+| `KOGUMA-Mk4_Charger_bom.csv` | 部品表(LCSC 42 種類、95 個。テスト用のパッドと取り付けの穴は入らない) | 組み立ての画面の「Add BOM File」 |
+| `KOGUMA-Mk4_Charger_cpl.csv` | 部品の位置(95 個、表だけ。J2 も入る) | 組み立ての画面の「Add CPL File」 |
+
+**KiCad で基板や回路図に手を入れたら、ファイルを作り直す**: リポジトリの一番上で `/usr/bin/python3.12 hardware/kicad/KOGUMA-Mk4_Charger/make_jlc_files.py`(読むだけで、基板は変えない)。KiCad 9 の形式で保存したあとは、作者の PC で同じスクリプトを走らせる(`python` と KiCad 9 の `kicad-cli` が要る)。
+
+**注文の前に**: 上の 2〜4(KiCad 9 で ERC・DRC)を済ませる。JLC の部品の検索(jlcpcb.com の「Parts」)で **LTC4079(C687269)の在庫**が、組み立てる枚数以上あるかを見る。
+
+1. jlcpcb.com にログインし、「Order Now」→「Add gerber file」で `KOGUMA-Mk4_Charger_gerber.zip` を上げる。基板の絵が出て、大きさが **84 × 36mm** と読まれたことを確かめる
+2. 基板の設定(書いていない所はそのまま):
+
+   | 項目 | 選ぶもの |
+   |---|---|
+   | Base Material | FR-4 |
+   | Layers | 2 |
+   | PCB Qty | 5(いちばん少ない数) |
+   | PCB Thickness | 1.6 |
+   | Surface Finish | LeadFree HASL(ENIG でもよい。U100・U3・U200 の裏のパッドのはんだがのりやすい) |
+   | Mark on PCB | **Specify a location**(右上のシルク「JLCJLCJLCJLC」の所に注文の番号が刷られる) |
+
+3. 下の「PCB Assembly」を入れる:
+
+   | 項目 | 選ぶもの |
+   |---|---|
+   | PCBA Type | Economic(選べなければ Standard) |
+   | Assembly Side | **Top Side** |
+   | PCBA Qty | 2(1 枚は予備。LTC4079 の在庫が足りる数にする) |
+   | Tooling holes | Added by JLCPCB |
+   | Confirm Parts Placement | **Yes**(JLC の人が部品の向きを見て、確かめを求めてくる。少しお金がかかるが、BCX53 などの向きの間違いを防ぐ) |
+
+4. 「Next」→ 基板の絵を見て「Next」→「Add BOM File」に `KOGUMA-Mk4_Charger_bom.csv`、「Add CPL File」に `KOGUMA-Mk4_Charger_cpl.csv` を上げ、「Process BOM & CPL」を押す
+5. 部品の一覧の画面: **42 行すべてにチェックが入り、部品が見つかっている(在庫がある)**ことを確かめる
+   - 足りない部品があれば、その行の LCSC の番号と在庫を見て、作者が決める(Claude に聞いてもよい)
+   - **J2(B4B-XH-A、穴の部品)**が「組み立てられない」と出たら、J2 の行のチェックを外す(届いてから手ではんだ付けする。4 本の足だけなので難しくない)
+   - 拡張部品(Extended)は 22 種類ある。1 種類ごとに手数料がかかる(画面に出る)
+6. 「Next」→ 部品の位置の画面(基板の上に部品の絵が並ぶ)で、**向き**と**位置**を見る。基板を左に USB、右に J2 が来るように見たときの正しい向き:
 
    | 部品 | 正しい向き |
    |---|---|
@@ -275,12 +307,21 @@ LCSC の番号は回路図の各記号と、基板の足の形の `LCSC` の欄�
    | J1 | 口が左の縁の外を向く |
    | J2 | 1 番(四角のパッド)が上 |
 
-   部品の位置の CSV に −90 の行がある(J1・J2・C103・R106)。JLC でエラーになったら 270 に書き換える
-7. テスト用のパッド・取り付けの穴は BOM に入らない設定にしてある(記号の「BOM から除く」)
-8. 注文のメモ欄(Remark)に「Q110/Q120/Q130 (BCX53): place the tab (collector) toward the 2512 resistors (right). Do not rotate by the pin-1 mark.」と書く(JLC の部品の絵は Nexperia の番号で、1 番の印に合わせると回されるおそれがある)。JLC が治具の穴(tooling hole)を足すと言ってきたら、位置を見て、右の縁(電池の線が通る)に来るなら捨て板を付けてもらう
-9. JLC の DFM(製造の確かめ)で、USB-C が縁から 0.4mm 出ていることや部品が縁に近いことから、捨て板(エッジレール)を付けるよう言われたら、言われたとおりに付けてよい
-10. **替えの部品**を LCSC で一緒に買っておく: TLV431BFTA(C189220)を 3〜5 個(確かめ 3 で替えることがある)、0466.500NRHF(C151133)と 0466002.NRHF(C3105)を数個、LTC4079(逆に挿したときに替える。在庫があれば 1〜2 個)
-11. 確認の画面では、部品の向きだけでなく**位置**も見る(J2 の足の形の原点は 1 番ピン、J1 も原点とパッドの中心がずれているので、JLC の画面で位置がずれて見えたら合わせる)。Economic で穴の部品(J2)を頼めるかも、注文の画面で確かめる(頼めなければ、手ではんだ付けする)
+   - ずれていたら、その部品を選んで回す(90° ずつ)。位置がずれて見える部品(J1・J2 は足の形の原点がパッドの中心と違う)は、パッドに合うように動かす
+   - 絵の 1 番の印は JLC の部品の絵の決まりで付いていて、KiCad と違うことがある。**BCX53 は 1 番の印ではなく、放熱板の向きで合わせる**
+7. 「Next」→ 注文の確認の画面の「Remark」(メモ)に次の英文を書く(JLC の部品の絵は Nexperia の番号で、1 番の印に合わせると回されるおそれがあるため):
+
+   ```
+   Q110/Q120/Q130 (BCX53): place the tab (collector) toward the 2512 resistors (right). Do not rotate by the pin-1 mark.
+   ```
+
+8. 「Save to Cart」→ カートで支払う
+9. 注文のあと、JLC から確かめ(DFM や部品の向きの写真)が来たら:
+   - 部品の向きの確かめ(Confirm Parts Placement): 写真を上の表と比べ、合っていれば OK を押す。違っていれば、表のとおりに直すよう返事する
+   - USB-C が縁から 0.4mm 出ていること、部品が縁に近いことで「捨て板(エッジレール)を付ける」と言われたら、付けてよい
+   - 治具の穴(tooling hole)を足す位置が、右の縁(電池の線が通る所)に来るなら、捨て板を付けてそこに置いてもらう
+10. **替えの部品**を LCSC(lcsc.com。JLC と同じアカウントで入れる)で一緒に買っておく: TLV431BFTA(C189220)を 3〜5 個(確かめ 3 で替えることがある)、0466.500NRHF(C151133)と 0466002.NRHF(C3105)を数個、J2 を手ではんだ付けするなら B4B-XH-A(C144395)、LTC4079(逆に挿したときに替える。在庫があれば 1〜2 個)
+11. 届いたら、**電池をつなぐ前に**、下の「組み立てたあとの確かめ」をやる
 
 ### 組み立てたあとの確かめ
 
