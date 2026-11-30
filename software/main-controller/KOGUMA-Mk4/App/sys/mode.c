@@ -349,6 +349,7 @@ static void run_setting(int number)
   if (number == 1) {
     adjust_print_last_result();  /* 最後に走らせた調整の動きの結果（走ったときはケーブルを挿していないので、ここで出す） */
     sensor_record_print();       /* 最後に測ったセンサ値の記録（モード5 No.2） */
+    turn_test_print_last_result();  /* 最後に走らせたターンの出口のずれ（モード3 No.1〜7。sys/turn_test.c） */
     venue_print();               /* 今の会場ごとの感度の倍率と、壁制御の目標（モード7 No.2・3） */
     output_all(goal_get_x(), goal_get_y());
     ui_signal_ok();  /* 出し終わった */

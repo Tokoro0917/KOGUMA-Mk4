@@ -90,6 +90,22 @@ MK3 の列(t、x、v、v_target、w、w_target、angle、sensor_L/R、dist_L/R�
 | `calc_us` | 行き先の計算にかかった時間(µs) |
 | `v` | そのときの速度(mm/s) |
 
+## 5.1 `TURN_EXIT` ターンの出口のずれ(2026-11-30)
+
+最短走行のターンの調整(モード3 No.1〜7、`run turn_test <No.>`)で、止まったところで測ったずれ。走り終わってすぐと、モード7 No.1 で出す(`sys/turn_test.c` の先頭のコメント)。
+`#BEGIN TURN_EXIT no=<No.> set=<組> diag=<斜めの上で止まったら 1>` のあと、列の名前の行と、値の 1 行。
+
+| 列 | 中身 |
+|---|---|
+| `left_shift_mm` | 区画のまん中から左へずれた量 [mm] |
+| `front_gap_mm` | 前の壁までの距離 − 84mm。+ なら手前で止まった |
+| `wall_angle_deg` | 前の壁に対する向きのずれ [deg]。+ なら左回りにずれた |
+| `imu_angle_error_deg` | 目標の向き − ジャイロの角度 [deg] |
+| `wall_L`・`wall_R`・`wall_F` | 左・右・前の壁を見ていたか(0 の向きの値は使えない) |
+| `left_mm`・`right_mm`・`front_left_mm`・`front_right_mm` | 壁までの距離 [mm](0.2 秒の平均) |
+
+斜めの上で止まるターン(No.3・4・7)は、壁の値をみな 0 にする(壁センサでは測れない)。
+
 ## 6. コマンド(`docs/ble.md` の 4.2 に足す)
 
 | コマンド | 意味 |

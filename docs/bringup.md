@@ -264,7 +264,10 @@ STLINK の仮想 COM の送る側の線を **TP1** につなぐ(ダイオード 
 python tools/mouse.py run turn_test 1 turn.big90.post_mm=2.5
 ```
 
-走り終わると届くログが `logs/` に保存される。ログを Claude に渡して、次に試す値を決める。
+走り終わると届くログと、出口のずれ(`#BEGIN TURN_EXIT`。`logs/…_turn_exit.txt`)が `logs/` に保存される。
+大回り 90°・180°、斜め出 45°・135°(No.1・2・5・6)は、**止まる区画の左・右・前に壁を置く**(どこで止まるかは `App/sys/turn_test.c` の「置き方」)。
+`front_gap_mm` が + なら手前で止まっている(後距離を足す)、`left_shift_mm`・`wall_angle_deg` は横と向きのずれ(`docs/log.md` の 5.1)。
+これらとログを Claude に渡して、次に試す値を決める。
 
 ## 困ったとき
 
