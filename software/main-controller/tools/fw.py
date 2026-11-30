@@ -30,7 +30,7 @@ NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'   # 機体 → PC(通知)
 class SerialLink:
     """有線(シリアル)でつなぐ"""
 
-    def __init__(self, port, baud=115200):
+    def __init__(self, port, baud=1000000):   # 機体の速さ(App/drv/uart.c の「速さ」。2026-11-30 に 1Mbaud)
         import serial
         # serial_for_url: COM5・/dev/ttyACM0 のほか、試験用の socket://localhost:5000 も開ける
         self.port = serial.serial_for_url(port, baud, timeout=0.05)

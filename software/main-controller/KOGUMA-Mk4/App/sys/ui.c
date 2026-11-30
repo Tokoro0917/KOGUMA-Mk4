@@ -47,7 +47,7 @@
 #define STATUS_SLOW_BLINK_MS 500  /* 状態の LED のゆっくり点滅(1 秒に 1 回) */
 #define STATUS_FAST_BLINK_MS 100  /* 状態の LED の速い点滅 */
 
-/* ブザーの音(高さ [Hz]・長さ [ms])。仮(docs/software.md の 15 章「ブザーの音の割り当て」) */
+/* ブザーの音(高さ [Hz]・長さ [ms])。2026-11-30 にこの割り当てで決めた(ユーザー。MODES.md の「ブザーの音」) */
 #define BEEP_DECIDE_HZ   2000
 #define BEEP_DECIDE_MS   60
 #define BEEP_START_HZ    2500

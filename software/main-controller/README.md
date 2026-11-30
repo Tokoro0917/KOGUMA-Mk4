@@ -73,7 +73,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | クロック | HSE 10MHz → 240MHz | 上限は 250MHz。TIM1 の 80kHz・20kHz が割り切れる |
 | 時刻の元 | TIM1(モーターの PWM 80kHz、センターアラインド) | 20kHz で ADC1・ADC2 の injected を起動 → **ADC2 の割り込みが 20kHz の処理**(電流の制御・壁センサの順番)→ 5 回に 1 回 TIM6 の割り込みで **4kHz の処理**(エンコーダ・IMU・速度・角度の制御) |
 | DMA | **使わない**(2026-11-28) | ADC は injected、SPI は 4kHz の処理で直接、UART は割り込み(`CUBEMX_SETUP.md` の 0 章) |
-| UART | USART1(PB6・PB7)、115200bps、送る・受ける | 有線(TP1)と BLE を同じ 1 本で。XON・XOFF を見る |
+| UART | USART1(PB6・PB7)、**1Mbaud**(2026-11-30)、送る・受ける、FIFO あり、割り込みの優先度 1 | 有線(TP1)と BLE を同じ 1 本で。XON・XOFF を見る。ブートローダ・HY0020・PC の道具も同じ速さ(`App/drv/uart.c` の「速さ」) |
 | 迷路 | **クラシック 16 × 16、1 区画 180mm** | ToraNeko(ハーフ 32 × 32、90mm)から直した |
 | 機体の値 | タイヤ 24mm の機体(t24) | `config/robot_params.h` |
 

@@ -20,7 +20,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | ADC1・ADC2 | 5 本の regular + DMA(GPDMA の linked-list) | **4 本の injected**(結果が JDR1〜4 に別々に入るので DMA が要らない)を TIM1 の TRGO で起動。5 本目(ファンの電流・電池)は regular で、20kHz の処理の中でソフトで起動して次の回に読む。割り込みは ADC2 の JEOS(4 本の終わり) |
 | SPI1・SPI2 | DMA、10kHz | DMA なし。4kHz の処理の中で `HAL_SPI_TransmitReceive`(ToraNeko と同じ読み方) |
 | USART1 | DMA | 送る・受けるとも割り込み(`HAL_UART_Transmit_IT`・`HAL_UART_Receive_IT`) |
-| NVIC | GPDMA1 Ch1 が 20kHz の処理 | **ADC2 の割り込み(優先度 0)が 20kHz の処理**、TIM6(2)が 4kHz の処理、USART1(5) |
+| NVIC | GPDMA1 Ch1 が 20kHz の処理 | **ADC2 の割り込み(優先度 0)が 20kHz の処理**、TIM6(2)が 4kHz の処理、USART1(`Core/` は 5、`App/drv/uart.c` で 1 にする。2026-11-30) |
 | IMU_INT(PB11) | EXTI11 の割り込み | ふつうの入力(今は使わない。4kHz の処理で読む) |
 | リンカの設定 | `.dma_buf`(SRAM2) | **`.sram3`**(SRAM3 にログ 256KB。`App/config/memory_place.h` の `SRAM3_DATA`)。`.dma_buf` は DMA を使うまで作らない |
 | プログラムの番地 | 先頭(0x08000000)から | **0x08010000 から**(ブートローダのあと。`CMakeLists.txt` の `VECT_TAB_OFFSET`) |
@@ -197,7 +197,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | 項目 | 設定 | ToraNeko |
 |---|---|---|
 | Mode | **Asynchronous** | Single Wire(送るだけ) |
-| Baud Rate | 115200 bps(まず動かす)→ あとで 1Mbps | 115200 bps |
+| Baud Rate | 115200 bps(`Core/` はこのまま。下の注) | 115200 bps |
 | Word Length / Parity / Stop | 8 bit / None / 1 | 同じ |
 | Data Direction | **Receive and Transmit** | Transmit Only |
 | ピン | PB6 TX / PB7 RX(CubeMX の初めのピンから付け替える) | PA9 |
@@ -205,6 +205,9 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | 割り込み | USART1 global interrupt を有効(受けの途切れ(IDLE)を知るため) | |
 
 - PB7(UART_RX)は基板の R101 4.7kΩ で引き上げてあるので、中のプルアップは要らない
+- **2026-11-30: 速さは 1Mbaud にした**(ユーザーの決定)。`Core/` の生成コードは書き換えず、`App/drv/uart.c` の `uart_init()` が起動のときに
+  **1Mbaud・FIFO を使う(送る・受けるとも 8 文字、しきい値 1/8)・割り込みの優先度 1** に設定し直す(なぜそうするかは `uart.c` の先頭の「速さ」)。
+  CubeMX で `.ioc` を作るときは、ここを 1000000 bps・FIFO あり・優先度 1 にしてもよい(`uart_init()` が同じ値を入れ直すだけ)
 - 有線(TP1)と BLE(HY0020)はどちらもこの 1 本に入る(ダイオードのワイヤード AND、`docs/ble.md` の9章)
 
 ## 8. NVIC(割り込みの優先度)
@@ -216,7 +219,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | GPDMA1 Channel 1(ADC2) | **0** | 20kHz の処理(電流の制御、壁センサの組の切り替え) |
 | GPDMA1 Channel 2(SPI2 RX)、Channel 4(SPI1 RX)、EXTI11(IMU_INT) | 1 | エンコーダ・IMU の読み取り |
 | TIM6 | 2 | 4kHz の処理 |
-| GPDMA2 Channel 0・1(USART1)、USART1 | 5 | 通信 |
+| GPDMA2 Channel 0・1(USART1)、USART1 | 5(**2026-11-30: `App/drv/uart.c` で 1 にする**。1Mbaud で受け損なわないように、4kHz の処理より上) | 通信 |
 | SysTick | CubeMX の初めの値 | `HAL_Delay` 用。割り込みの中では `HAL_Delay` を使わない |
 | GPDMA1 Channel 0(ADC1)、Channel 3・5(SPI の TX) | 割り込みは使わない(無効) | ADC1 は ADC2 と同時に終わるので、20kHz の処理で読む |
 

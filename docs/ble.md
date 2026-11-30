@@ -227,7 +227,7 @@ nRF52 DK の UART のピンは TX P0.06・RX P0.08 で HY0020 の使い方と同
 
 ## 8. まだ決めていないこと
 
-- UART の速さ: 1Mbaud にする(MK3 は 115200。256KB のログが約 22 秒かかる)。STLINK-V3 の仮想 COM ポートが 1Mbaud で使えるか確かめる
+- ~~UART の速さ~~ → 2026-11-30 に **1Mbaud** にした(ユーザー)。STM32(`App/drv/uart.c` の「速さ」)・ブートローダ(`App/boot_uart.c`。中身は 4KB ためてから書く、`App/boot_lines.c`)・HY0020(overlay)・PC の道具(fw.py・mouse.py・ビューア)をそろえた。STLINK-V3 の仮想 COM ポートが 1Mbaud で使えるかは、実機で確かめる(`docs/bringup.md` の 2 章)
 - ~~ログの列と、1 回の走行で取る長さ~~ → 2026-11-28 に決めた(`docs/log.md`)
 - `turn_test` のコースと、ずれの測り方(エンコーダ・IMU・壁センサのどれで出口を見るか)
 - 大会の規則(走行中の無線)。大会では、ログの取り出しとパラメータの変更だけに使う
