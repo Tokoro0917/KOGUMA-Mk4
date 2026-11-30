@@ -7574,7 +7574,7 @@
 		)
 		(uuid "482a5eee-9c01-487c-a2d6-6ce1f29b5dc4")
 	)
-	(text "ピンの割り当ては docs/pinmap.md。ラベルはほかのシートとつながる(MCU から見た向き)。PC15 はエンコーダの校正(ENC_CAL)。IMU は SPI1(PA5・PA6・PA7)、CS は PB10、INT1 は PB11(2026-11-27。IMU のほうを向いた辺のピンにして、線が MCU を回り込まないように)。PE0 は前の LED(LED_FRONT)。\n壁センサ R・FR は PC2・PC3、MOT_R_CMS は PA3、LED_NUM0・1 は PD12・PD11(2026-11-27)。あまったピンは LED に(2026-11-27): モードの LED を PC8・PA15・PC10(後ろ寄り)、壁の表示 LED を PA0・PA1・PA2・PC13(前を向いた辺)、状態の LED を PC11・PC12。\n2026-11-30: 前の辺の出口で線が交差しないように、WALL_FL と WALL_FR(PC0 ↔ PC3)、LED_WALL_R と LED_STATUS0(PA2 ↔ PC11)を入れかえた。今は WALL_FR が PC0、WALL_FL が PC3、LED_STATUS0 が PA2、LED_WALL_R が PC11。使わないピン(PB3)は ×。ソフトで出力の L にしておく。PH0・PH1 は水晶(HSE)。"
+	(text "ピンの割り当ては docs/pinmap.md。ラベルはほかのシートとつながる(MCU から見た向き)。PC15 はエンコーダの校正(ENC_CAL)。IMU は SPI1(PA5・PA6・PA7)、CS は PB10、INT1 は PB11(2026-11-27。IMU のほうを向いた辺のピンにして、線が MCU を回り込まないように)。PE0 は前の LED(LED_FRONT)。\n壁センサ FR・R・FL は PC0・PC2・PC3、MOT_R_CMS は PA3、LED_NUM0・1 は PD12・PD11(2026-11-27)。あまったピンは LED に: モードの LED を PC8・PA15・PC10、壁の表示 LED を PA0・PA1・PC11・PC13、状態の LED を PA2・PC12(2026-11-30 に WALL_FL ↔ FR、LED_WALL_R ↔ STATUS0 を入れかえ)。使わないピン(PB3)は ×。ソフトで出力の L にしておく。PH0・PH1 は水晶(HSE)。"
 		(exclude_from_sim no)
 		(at 25.4 25.4 0)
 		(effects

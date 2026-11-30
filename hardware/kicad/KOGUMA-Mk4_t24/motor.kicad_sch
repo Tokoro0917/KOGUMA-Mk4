@@ -4191,7 +4191,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "MBR230LSFT1G"
+		(property "Value" "PMEG40T30ERX"
 			(at 233.68 73.66 90)
 			(effects
 				(font
@@ -4200,7 +4200,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Diode_SMD:D_SOD-123F"
+		(property "Footprint" "Diode_SMD:Nexperia_CFP3_SOD-123W"
 			(at 236.22 72.39 90)
 			(effects
 				(font
@@ -4587,7 +4587,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "PMR18EZPFU10L0 (10m 1%)"
+		(property "Value" "PE1206FRM7W0R047L (47m 1%)"
 			(at 248.92 99.06 0)
 			(effects
 				(font

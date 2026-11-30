@@ -40,5 +40,10 @@
 | `T52x_KEMET_T2076.pdf` | KEMET T52x(ポリマータンタル、T521V476M025ATE040 は V ケース 1.9±0.1mm、ESR 40mΩ)。ユーザーから(2026-11-23) |
 | `PMR18_ROHM_ja.pdf` | ROHM PMR18EZP(モーターの電流のシャント 5mΩ、1W は端子 80°C まで、厚さ 0.42±0.15mm)。ユーザーから(2026-11-23)。5mΩ は 2026-11-26 に RLM12 へ替えた(10mΩ のファンの R43 はこのまま) |
 | `RLM12_TA-I.pdf` | TA-I RLM12 シリーズ(TRLM-120S032E。モーターの電流のシャント R22・R32 の RLM12FTCMR005、LCSC C316225)。金属板、1W、±50ppm/°C、−55〜170°C、AEC-Q200、3.2 × 1.6 × 0.6±0.2mm。2026-11-26 |
-| `MBR230LSFT1_onsemi.pdf` | onsemi MBR230LSFT1G(ファンの還流ダイオード D40、推奨パッド)。ユーザーから(2026-11-23) |
+| `MBR230LSFT1_onsemi.pdf` | onsemi MBR230LSFT1G(ファンの還流ダイオード D40、推奨パッド)。ユーザーから(2026-11-23)。2026-11-30 に PMEG40T30ERX へ替えた |
+| `PMEG40T30ER_Nexperia.pdf` | Nexperia PMEG40T30ER(ファンの還流ダイオード D40 の PMEG40T30ERX、LCSC C552920。40V 3A、IFSM 40A、Tj 175°C、SOD-123W(CFP3))。LCSC から(2026-11-30) |
+| `PE1206FRM7W0R047L_Yageo.pdf` | Yageo PE シリーズ(ファンの電流のシャント R43 の PE1206FRM7W0R047L、LCSC C875682。47mΩ ±1%、0.5W、±75ppm/°C、AEC-Q200)。LCSC から(2026-11-30) |
+| `CL05A225KP5NSNC_Samsung.pdf` | Samsung の MLCC のカタログ(品番の決まり。VCAP の C54・C65 とエンコーダの C86・C87 の CL05A225KP5NSNC、LCSC C107369、2.2µF ±10% 10V X5R)。LCSC から(2026-11-30) |
+| `GJM1555C1H2R2BB01D_Murata.pdf` | 村田 GJM のカタログ(受光アンプの帰還 C74〜C77 の GJM1555C1H2R2BB01D、LCSC C88886、2.2pF ±0.1pF 50V C0G)。LCSC から(2026-11-30) |
+| `0402WGF4700TCE_UNI-ROYAL.pdf` | UNI-ROYAL 0402WGF シリーズ(PD_BIAS の R79・R86 の 470Ω、LCSC C25117)。LCSC から(2026-11-30) |
 | `BLM18PG_Murata_ENFA0003.pdf` | 村田 BLM18 シリーズ(フェライトビーズ FB1・FB2、BLM18PG221SN1D)。ユーザーから(2026-11-23) |

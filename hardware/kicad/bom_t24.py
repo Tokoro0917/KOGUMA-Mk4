@@ -17,9 +17,9 @@ P = {
     ('10n', 'C_0402_1005Metric'): ('Samsung CL05B103KB5NNNC (50V X7R)', 'C15195', 0.55, 'JLC Basic'),
     ('1n C0G', 'C_0402_1005Metric'): ('FH 0402CG102J500NT (50V C0G ±5%)', 'C53547', 0.55, ''),
     ('220p', 'C_0402_1005Metric'): ('FH 0402CG221J500NT (50V C0G ±5%)', 'C39122', 0.55, ''),
-    ('0.5p C0G', 'C_0402_1005Metric'): ('Murata GJM1555C1HR50BB01D (50V C0G ±0.1pF)', 'C76911', 0.55, '受光アンプの帰還。±0.05pF なら GJM1555C1HR50WB01D(C76912)'),
+    ('2.2p C0G', 'C_0402_1005Metric'): ('Murata GJM1555C1H2R2BB01D (50V C0G ±0.1pF)', 'C88886', 0.55, '受光アンプの帰還(2026-11-30 に 0.5pF から)。在庫 約68,900(2026-11-30)'),
     ('1u', 'C_0402_1005Metric'): ('Samsung CL05A105KA5NQNC (25V X5R)', 'C52923', 0.55, 'JLC Basic'),
-    ('2.2u 10V', 'C_0402_1005Metric'): ('Samsung CL05A225MP5NNNC (10V X5R)', 'C107370', 0.55, ''),
+    ('2.2u 10V', 'C_0402_1005Metric'): ('Samsung CL05A225KP5NSNC (10V X5R ±10%)', 'C107369', 0.55, 'VCAP は DS14258 の表22 で 2.2µF ±20% なので、品の誤差を ±10%(K)に(2026-11-30。前は ±20% の CL05A225MP5NNNC)。在庫 約574,000'),
     ('10u', 'C_0402_1005Metric'): ('Samsung CL05A106MQ5NUNC (6.3V X5R)', 'C15525', 0.70, 'VCORE(約1.2V)だけ。厚さ 0.50±0.20。JLC Basic'),
     # ---- コンデンサ 1608(3.3V にかかる 10µF・4.7µF)----
     ('10u', 'C_0603_1608Metric'): ('Samsung CL10A106KP8NNNC (10V X5R)', 'C19702', 0.90, '厚さ 0.80±0.10。JLC Basic'),
@@ -34,6 +34,7 @@ P = {
     ('2.2', 'R_0402_1005Metric'): ('TA-I RMS04FT2R20', 'C208851', 0.40, ''),
     ('20 1%', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF200JTCE', 'C25089', 0.40, ''),
     ('47', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF470JTCE', 'C25118', 0.40, ''),
+    ('470', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF4700TCE', 'C25117', 0.40, 'JLC Basic。PD_BIAS(2026-11-30)'),
     ('100', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF1000TCE', 'C25076', 0.40, 'JLC Basic'),
     ('1k', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF1001TCE', 'C11702', 0.40, 'JLC Basic'),
     ('1.30k 1%', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF1301TCE', 'C25866', 0.40, 'DC-DC の出力の設定'),
@@ -53,16 +54,16 @@ P = {
 FIXED = {'STM32H562RGVx': 'ST STM32H562RGV6', 'MP6551GQB': 'MPS MP6551GQB', 'INA241A3': 'TI INA241A3IDDFR(SOT-23-8)',
          'OPA2354': 'TI OPA2354(VSSOP-8)', 'LSM6DSR': 'ST LSM6DSR', 'NJU6080': 'NJR NJU6080', 'NJW4615A': 'Nisshinbo NJW4615AF1-TE1', 'HY0020': 'FDK HY0020',
          'LXDC55FAAA-203': 'Murata LXDC55FAAA-203', 'AO4407A': 'AOS AO4407A', 'IRLML6344': 'Infineon IRLML6344TRPBF',
-         'SMF13A': 'Littelfuse SMF13A', 'MBR230LSFT1G': 'onsemi MBR230LSFT1G', 'BLM18PG221SN1D': 'Murata BLM18PG221SN1D',
+         'SMF13A': 'Littelfuse SMF13A', 'PMEG40T30ERX': 'Nexperia PMEG40T30ERX', 'BLM18PG221SN1D': 'Murata BLM18PG221SN1D',
          '2.2u DFE201610E-2R2M': 'Murata DFE201610E-2R2M=P2', 'CSTNE10M0G52A000R0': 'Murata CSTNE10M0G52A000R0',
-         'T521D107M025ATE040 (100u 25V)': 'KEMET T521D107M025ATE040', 'RLM12FTCMR005 (5m 1%)': 'TA-I RLM12FTCMR005', 'PMR18EZPFU10L0 (10m 1%)': 'ROHM PMR18EZPFU10L0',
+         'T521D107M025ATE040 (100u 25V)': 'KEMET T521D107M025ATE040', 'RLM12FTCMR005 (5m 1%)': 'TA-I RLM12FTCMR005', 'PE1206FRM7W0R047L (47m 1%)': 'Yageo PE1206FRM7W0R047L',
          'SSSS810701': 'Alps Alpine SSSS810701', 'OPV332': 'TT Electronics (Optek) OPV332', 'SFH 229 FA': 'ams OSRAM SFH 229 FA(2025-11-28 生産終了。**予備を含めて在庫を確保**)', 'TS-1088-AR02016': 'XUNPU TS-1088-AR02016', 'SMT-0540-S-R': 'PUI Audio SMT-0540-S-R'}
 # IC など品番が決まっている部品の LCSC の番号と在庫(2026-11-23、LCSC・JLCPCB の製品ページで確かめた。在庫は LCSC の数で、JLC の組み立ての在庫とは別)
 LCSC = {'STM32H562RGVx': ('C24262461', '2026-11-26 に STM32H725RGV6(どこも在庫 0)から替えた。JLC の倉庫に 9・LCSC に 5(2026-11-26)。**事前購入で確保する**'), 'INA241A3': ('C6051860', '在庫 約6,470'),
         'OPA2354': ('C95502', 'OPA2354AIDGKR、在庫 約4,360'), 'LSM6DSR': ('C784817', 'LSM6DSRTR、在庫 約4,200'),
         'AO4407A': ('C16072', 'AOS のもの(UMW・MSKSEMI の同じ品番は別物)、在庫 約4,145'), 'IRLML6344': ('C53550', 'Infineon のもの、在庫 約39,800'),
-        'SMF13A': ('C315998', '在庫 約3,835'), 'MBR230LSFT1G': ('C126673', '在庫 約22,400'), 'BLM18PG221SN1D': ('C80165', '在庫 約157,900'),
-        '2.2u DFE201610E-2R2M': ('C337891', '在庫 約3,910'), 'RLM12FTCMR005 (5m 1%)': ('C316225', '在庫 約125,000。2026-11-26 に PMR18EZPFU5L00(LCSC の在庫 0)から替えた。±50ppm/°C、AEC-Q200'), 'PMR18EZPFU10L0 (10m 1%)': ('C308574', '在庫 約18,000(2026-11-26)(2026-11-24 に 0.1Ω 2512 から変えた。ファンのシャント R43)'),
+        'SMF13A': ('C315998', '在庫 約3,835'), 'PMEG40T30ERX': ('C552920', '在庫 約1,610(2026-11-30)。40V 3A、IFSM 40A、Tj 175°C、SOD-123W。2026-11-30 に MBR230LSFT1G(2A、IFRM 4A)から(ファンが詰まると 4.8〜8.1A 流れるため)。同じ足の代わり: PMEG40T30ER-QX(C6256029)、PMEG4030ER-QX(C5709679)'), 'BLM18PG221SN1D': ('C80165', '在庫 約157,900'),
+        '2.2u DFE201610E-2R2M': ('C337891', '在庫 約3,910'), 'RLM12FTCMR005 (5m 1%)': ('C316225', '在庫 約125,000。2026-11-26 に PMR18EZPFU5L00(LCSC の在庫 0)から替えた。±50ppm/°C、AEC-Q200'), 'PE1206FRM7W0R047L (47m 1%)': ('C875682', '在庫 約2,270(2026-11-30)。47mΩ ±1%、0.5W、±75ppm/°C、AEC-Q200、高さ最大 0.89mm。2026-11-30 に 10mΩ(1A で ADC 12 目盛り)から。50mΩ なら TA-I RLM12FTCMR050(C912768、在庫 約54,000、1W)'),
         'SSSS810701': ('C97433', '在庫 約340'), 'SMT-0540-S-R': ('C3812104', '**LCSC の在庫 0**'), 'APTD1608LSECK/J4-PF': ('C5879215', '在庫 約660'),
         'OPV332': ('C6622198', '**LCSC の在庫 0**'), 'SFH 229 FA': ('C3211054', '**LCSC の在庫 0**'),
         'MP6551GQB': ('', '**LCSC になし**(ほかの代理店で)'), 'NJU6080': ('', '**LCSC になし**(日清紡の品番は NJU6080F1)'), 'NJW4615A': ('C3193134', 'LCSC は在庫 0・Mouser に約 2,300(2026-11-26)。NJU6080 と同じピン・同じ抵抗(在庫がない NJU6080 から 2026-11-26 に替えた)'),
@@ -97,7 +98,7 @@ def main():
                 if k in LCSC:
                     lcsc, memo = LCSC[k][0], LCSC[k][1]
                     break
-            h = {'AO4407A': 1.75, 'T521D107M025ATE040 (100u 25V)': 3.1, 'RLM12FTCMR005 (5m 1%)': 0.8, 'PMR18EZPFU10L0 (10m 1%)': 0.57, 'MBR230LSFT1G': 0.98, 'BLM18PG221SN1D': 0.95}.get(v, h)
+            h = {'AO4407A': 1.75, 'T521D107M025ATE040 (100u 25V)': 3.1, 'RLM12FTCMR005 (5m 1%)': 0.8, 'PE1206FRM7W0R047L (47m 1%)': 0.89, 'PMEG40T30ERX': 1.1, 'BLM18PG221SN1D': 0.95}.get(v, h)
             if r_is_pad(refs):
                 mpn, memo = '(基板のパッド。部品なし)', {'J1': '電池の線 BT2.0 のケーブルをはんだ付け', 'J2': 'モーターの線(裏)', 'J3': 'モーターの線(裏)', 'J4': 'ファンの線',
                                                      'J5': 'エンコーダ基板をはんだ付け', 'J6': 'エンコーダ基板をはんだ付け', 'NT1': 'PGND と GND の1点', 'TP1': '', 'TP2': '', 'TP3': ''}.get(refs[0], '')

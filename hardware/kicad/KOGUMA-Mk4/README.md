@@ -47,7 +47,8 @@ KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
 |---|---|
 | FB1・FB2 | 村田 BLM18PG221SN1D |
 | C4 | KEMET T521D107M025ATE040(ポリマータンタル 100µF 25V、D ケース、高さ 3.1mm 以下。2026-11-23 に 47µF から) |
-| D40 | onsemi MBR230LSFT1G(30V 2A、SOD-123FL) |
+| D40 | Nexperia PMEG40T30ERX(40V 3A、SOD-123W。2026-11-30 に onsemi MBR230LSFT1G(30V 2A、SOD-123FL)から) |
+| R43 | Yageo PE1206FRM7W0R047L(47mΩ ±1%、0.5W、1206。2026-11-30 に 10mΩ から) |
 | R41 | 100Ω |
 | R21・R31 | 0Ω(実機でノイズを見て上げる) |
 | D90〜D96・D98・D2 | Kingbright APTD1608LSECK/J4-PF(オレンジ 605nm、小電流用) |
