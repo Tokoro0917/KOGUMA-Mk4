@@ -67,9 +67,10 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 | 53 | PA15(JTDI) | GPIO_Output | LED_MODE1 | モード ビット1。2026-11-27 に PA1 から |
 | 54 | PC10 | GPIO_Output | LED_MODE2 | モード ビット2。2026-11-27 に PA2 から |
 | 55 | PC11 | GPIO_Output | LED_WALL_R | 壁の表示 R(D112、右の横)。2026-11-30 に LED_STATUS0 と入れかえ |
-| 56 | PC12 | GPIO_Output | LED_STATUS1 | 状態の LED 1(D115、前の LED の右。2026-11-27) |
-| 58 | PB4(NJTRST) | GPIO_Output | WALL_LED_FL_R | 壁センサの発光 FL と R(NJW4615A 2個のPWM端子。2026-11-26 に NJU6080 から。MK3 の WallLED_12) |
-| 59 | PB5 | GPIO_Output | WALL_LED_L_FR | 壁センサの発光 L と FR(NJW4615A 2個のPWM端子。2026-11-26 に NJU6080 から。MK3 の WallLED_34) |
+| 56 | PC12 | GPIO_Output | WALL_LED_FR | 壁センサの発光 FR(NJW4615A U73 の PWM 端子)。2026-11-30 に状態の LED 1(D115、やめた)から |
+| 57 | PB3 | GPIO_Output | WALL_LED_L | 壁センサの発光 L(NJW4615A U71 の PWM 端子)。2026-11-30 に空いていたピンから |
+| 58 | PB4(NJTRST) | GPIO_Output | WALL_LED_R | 壁センサの発光 R(NJW4615A U72 の PWM 端子)。2026-11-30 から 1 個ずつ(前は FL と R の組 WALL_LED_FL_R、MK3 の WallLED_12)。リセット中は中でプルアップされるので R81 4.7k で下げる |
+| 59 | PB5 | GPIO_Output | WALL_LED_FL | 壁センサの発光 FL(NJW4615A U70 の PWM 端子)。2026-11-30 から 1 個ずつ(前は L と FR の組 WALL_LED_L_FR、MK3 の WallLED_34) |
 | 60 | PB6 | USART1_TX | UART_TX | PCへ(USBシリアル変換)と BLE モジュール HY0020 の受信(P0.08、2026-11-23) |
 | 61 | PB7 | USART1_RX | UART_RX | PCから(TP1、D100)と HY0020 の送信(P0.06、D99)。R101 4.7kΩ で引き上げ、ダイオードで L に引くだけ(ワイヤード AND、両方つないだままでよい。`docs/ble.md` の9章)。HY0020 の P0.04 も見る |
 | 63 | PB8 | TIM16_CH1 | FAN_PWM | 吸引ファン(PWM) |
@@ -78,7 +79,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 
 ## 残りのピン
 
-**1本**(2026-11-27): PB3(57番。TIM2_CH2、I2C2_SDA、UART7_RX、SPI1・3 の SCK にもなる)。回路図では × にしてある。ソフトで出力の L にしておく。2026-11-27 に、あまっていた 7 本と、モードの LED を移してあいた PA0〜PA2 を、壁の表示 LED 4個・状態の LED 2個・モードの LED 3個に使った(ユーザー)。
+**0本**(2026-11-30): 最後の PB3 を壁センサの発光 L に使った(発光を 1 個ずつにしたため。もう 1 本は状態の LED 1 の PC12 から)。2026-11-27〜30 は PB3 の 1 本が残っていた
 
 ## 割り当ての考え方
 

@@ -7,14 +7,14 @@
  * ■ 流れ(20kHz ごと)
  *   1. TIM1 の TRGO で、ADC1(壁センサ)と ADC2(電流)が同時に変換を始める
  *   2. ADC2 の割り込みで sys/scheduler.c が wall_read_adc() を呼ぶ。ADC1 も同じ時間で終わっているので、
- *      4 本の結果を読み、今の順番(s_phase)の値として残す
- *   3. 順番を 1 つ進めて、次の順番の発光を点ける・消す。次の変換(50µs あと)まで点いているので、
+ *      今の順番(s_phase)の値を読んで残す。順番 0 は 4 つとも「消灯」、順番 1〜4 は点けた発光の受光 1 つだけ
+ *   3. 順番を 1 つ進めて、次の順番の発光を点ける(ほかは消す)。次の変換(50µs あと)まで点いているので、
  *      受光のアンプとフォトダイオード(帰還 2.2pF で約 15〜20µs で落ち着く)は間に合う
- * 1 つの組が点いているのは 5 回に 1 回(50µs)なので、発光の平均の電流は小さい。
+ * 1 つの発光が点いているのは 5 回に 1 回(50µs)なので、発光の平均の電流は小さい。
+ * 2026-11-30 から発光を 1 個ずつ点ける(それまでは対角の 2 個ずつ)。順番の数は同じ 5 つなので、4kHz のまま。
  *
  * ■ ピン
- *   組A: WALL_LED_FL_R(PB4)→ 左前と右の発光(NJW4615A の PWM の端子。2026-11-26 に NJU6080 から)
- *   組B: WALL_LED_L_FR(PB5)→ 左と右前の発光
+ *   発光: FL = PB5、R = PB4、L = PB3、FR = PC12(NJW4615A の PWM の端子。H で点く)
  *   受光: FL = PC3(IN13)、L = PC1(IN11)、R = PC2(IN12)、FR = PC0(IN10)。ADC1 の injected の順番 1〜4(FL と FR のピンは 2026-11-30 に入れかえた。基板の線が交差しないように)
  */
 #include "drv/wall.h"
@@ -27,29 +27,32 @@
 
 /* 受光の値(添字 0〜3 = 受光の番号 1〜4: FL・R・L・FR)。割り込みの中で書き換えるので volatile */
 static volatile uint16_t s_dark[WALL_SENSOR_COUNT];
-static volatile uint16_t s_lit_a[WALL_SENSOR_COUNT];
-static volatile uint16_t s_lit_b[WALL_SENSOR_COUNT];
-static volatile uint16_t s_extra[WALL_SENSOR_COUNT];
+static volatile uint16_t s_lit[WALL_SENSOR_COUNT];
 static volatile int s_phase = 0;              /* 今終わった変換の順番(0〜4) */
 static volatile uint32_t s_cycle_count = 0;   /* 1 巡した回数 */
 
-/* 組A(左前と右)を点ける・消す */
-static void set_led_a(bool on)
+/* 発光を 1 つ点ける・消す。num は受光と同じ番号(1 = FL、2 = R、3 = L、4 = FR)。0 なら全部消す */
+static void set_led(int num)
 {
-  if (on) {
-    HAL_GPIO_WritePin(WALL_LED_FL_R_GPIO_Port, WALL_LED_FL_R_Pin, GPIO_PIN_SET);
+  if (num == 1) {
+    HAL_GPIO_WritePin(WALL_LED_FL_GPIO_Port, WALL_LED_FL_Pin, GPIO_PIN_SET);
   } else {
-    HAL_GPIO_WritePin(WALL_LED_FL_R_GPIO_Port, WALL_LED_FL_R_Pin, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(WALL_LED_FL_GPIO_Port, WALL_LED_FL_Pin, GPIO_PIN_RESET);
   }
-}
-
-/* 組B(左と右前)を点ける・消す */
-static void set_led_b(bool on)
-{
-  if (on) {
-    HAL_GPIO_WritePin(WALL_LED_L_FR_GPIO_Port, WALL_LED_L_FR_Pin, GPIO_PIN_SET);
+  if (num == 2) {
+    HAL_GPIO_WritePin(WALL_LED_R_GPIO_Port, WALL_LED_R_Pin, GPIO_PIN_SET);
   } else {
-    HAL_GPIO_WritePin(WALL_LED_L_FR_GPIO_Port, WALL_LED_L_FR_Pin, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(WALL_LED_R_GPIO_Port, WALL_LED_R_Pin, GPIO_PIN_RESET);
+  }
+  if (num == 3) {
+    HAL_GPIO_WritePin(WALL_LED_L_GPIO_Port, WALL_LED_L_Pin, GPIO_PIN_SET);
+  } else {
+    HAL_GPIO_WritePin(WALL_LED_L_GPIO_Port, WALL_LED_L_Pin, GPIO_PIN_RESET);
+  }
+  if (num == 4) {
+    HAL_GPIO_WritePin(WALL_LED_FR_GPIO_Port, WALL_LED_FR_Pin, GPIO_PIN_SET);
+  } else {
+    HAL_GPIO_WritePin(WALL_LED_FR_GPIO_Port, WALL_LED_FR_Pin, GPIO_PIN_RESET);
   }
 }
 
@@ -57,49 +60,53 @@ static void set_led_b(bool on)
  * TIM1 を動かす前(motor_init() の前)に呼ぶ。ADC1 の割り込みは使わない(ADC2 の割り込みの中で読む) */
 void wall_init(void)
 {
-  set_led_a(false);
-  set_led_b(false);
+  set_led(0);
   s_phase = 0;
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
   HAL_ADCEx_InjectedStart(&hadc1);
 }
 
-/* 4 本の結果を values(添字 0〜3 = 受光の番号 1〜4)に写す。
- * ADC1 の順番 1〜4 は FL・L・R・FR なので、受光の番号(FL・R・L・FR)に並べ替える */
-static void copy_sensors(volatile uint16_t values[])
+/* 受光 num(1〜4)の、今の変換の値を読む。
+ * ADC1 の順番 1〜4 は FL・L・R・FR なので、受光の番号(FL・R・L・FR)から順番を選ぶ */
+static uint16_t read_sensor(int num)
 {
-  values[0] = LL_ADC_INJ_ReadConversionData12(ADC1, LL_ADC_INJ_RANK_1);  /* 1: FL */
-  values[1] = LL_ADC_INJ_ReadConversionData12(ADC1, LL_ADC_INJ_RANK_3);  /* 2: R */
-  values[2] = LL_ADC_INJ_ReadConversionData12(ADC1, LL_ADC_INJ_RANK_2);  /* 3: L */
-  values[3] = LL_ADC_INJ_ReadConversionData12(ADC1, LL_ADC_INJ_RANK_4);  /* 4: FR */
+  if (num == 1) {
+    return LL_ADC_INJ_ReadConversionData12(ADC1, LL_ADC_INJ_RANK_1);  /* 1: FL */
+  } else if (num == 2) {
+    return LL_ADC_INJ_ReadConversionData12(ADC1, LL_ADC_INJ_RANK_3);  /* 2: R */
+  } else if (num == 3) {
+    return LL_ADC_INJ_ReadConversionData12(ADC1, LL_ADC_INJ_RANK_2);  /* 3: L */
+  }
+  return LL_ADC_INJ_ReadConversionData12(ADC1, LL_ADC_INJ_RANK_4);    /* 4: FR */
 }
 
 /* 20kHz の処理から呼ぶ(割り込みの中)。今の順番の値を読み、順番を進めて次の発光にする。
- * 組B(順番 2)を読み終えたとき true を返す(sys/scheduler.c がそこで 4kHz の処理を起こす) */
+ * 順番 4(最後の発光)を読み終えたとき true を返す(sys/scheduler.c がそこで 4kHz の処理を起こす) */
 bool wall_read_adc(void)
 {
   bool cycle_done = false;
   LL_ADC_ClearFlag_JEOS(ADC1);
 
   if (s_phase == 0) {
-    copy_sensors(s_dark);
-  } else if (s_phase == 1) {
-    copy_sensors(s_lit_a);
-  } else if (s_phase == 2) {
-    copy_sensors(s_lit_b);
-    cycle_done = true;
-    s_cycle_count = s_cycle_count + 1;
-  } else if (s_phase == 3) {
-    copy_sensors(s_extra);
+    /* 全部消していたとき: 4 つとも「消灯」の値 */
+    for (int i = 0; i < WALL_SENSOR_COUNT; i++) {
+      s_dark[i] = read_sensor(i + 1);
+    }
+  } else {
+    /* 順番 1〜4: 点けていた発光と同じ番号の受光だけを「点灯」の値にする */
+    s_lit[s_phase - 1] = read_sensor(s_phase);
+    if (s_phase == PHASE_COUNT - 1) {
+      cycle_done = true;
+      s_cycle_count = s_cycle_count + 1;
+    }
   }
 
-  /* 次の順番へ。次の変換のあいだの発光にする(順番 1 は組A、順番 2 は組B、ほかは消す) */
+  /* 次の順番へ。次の変換のあいだの発光にする(順番 1〜4 は同じ番号の発光、順番 0 は全部消す) */
   int next_phase = s_phase + 1;
   if (next_phase >= PHASE_COUNT) {
     next_phase = 0;
   }
-  set_led_a(next_phase == 1);
-  set_led_b(next_phase == 2);
+  set_led(next_phase);
   s_phase = next_phase;
   return cycle_done;
 }
@@ -113,24 +120,14 @@ static int to_index(int num)
   return num - 1;
 }
 
-/* 受光 num の、組A を点けたときの値 */
-uint16_t wall_get_lit_a(int num)
+/* 受光 num の、自分の発光を点けたときの値 */
+uint16_t wall_get_lit(int num)
 {
   int index = to_index(num);
   if (index < 0) {
     return 0;
   }
-  return s_lit_a[index];
-}
-
-/* 受光 num の、組B を点けたときの値 */
-uint16_t wall_get_lit_b(int num)
-{
-  int index = to_index(num);
-  if (index < 0) {
-    return 0;
-  }
-  return s_lit_b[index];
+  return s_lit[index];
 }
 
 /* 受光 num の、全部消したときの値 */
@@ -143,28 +140,10 @@ uint16_t wall_get_dark(int num)
   return s_dark[index];
 }
 
-/* 受光 num の、順番 3(点けないで、組B のすぐあと)の値 */
-uint16_t wall_get_extra(int num)
+/* 受光 num の、点けたときの値 − 消したときの値 */
+int32_t wall_get_lit_minus_dark(int num)
 {
-  int index = to_index(num);
-  if (index < 0) {
-    return 0;
-  }
-  return s_extra[index];
-}
-
-/* 受光 num の、組A を点けたときの値 − 消したときの値 */
-int32_t wall_get_a_minus_dark(int num)
-{
-  int32_t lit = wall_get_lit_a(num);
-  int32_t dark = wall_get_dark(num);
-  return lit - dark;
-}
-
-/* 受光 num の、組B を点けたときの値 − 消したときの値 */
-int32_t wall_get_b_minus_dark(int num)
-{
-  int32_t lit = wall_get_lit_b(num);
+  int32_t lit = wall_get_lit(num);
   int32_t dark = wall_get_dark(num);
   return lit - dark;
 }

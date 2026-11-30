@@ -82,14 +82,14 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | PC11 | GPIO_Output | Low | なし | Low | `LED_WALL_R` | 壁の表示 R(2026-11-30 に PA2 から。基板の線が交差しないように LED_STATUS0 と入れかえ) |
 | PC13 | GPIO_Output | **High** | なし | **Low**(PC13〜15 は 2MHz 以下) | `LED_WALL_FR` | 壁の表示 FR。**L で点く**(LED のアノードが +3V3。PC13〜15 は電流を出すのに使えないので、吸う向きにした。2026-11-29) |
 | PA2 | GPIO_Output | Low | なし | Low | `LED_STATUS0` | 状態の LED 0(前の LED の左。2026-11-30 に PC11 から) |
-| PC12 | GPIO_Output | Low | なし | Low | `LED_STATUS1` | 状態の LED 1(前の LED の右) |
+| PC12 | GPIO_Output | Low | なし | **High** | `WALL_LED_FR` | 壁センサの発光 FR(2026-11-30 に状態の LED 1 から) |
 | PD12 | GPIO_Output | Low | なし | Low | `LED_NUM0` | No. の 1(2026-11-27 に PA3 から) |
 | PD11 | GPIO_Output | Low | なし | Low | `LED_NUM1` | No. の 2(2026-11-27 に PB10 から) |
 | PB12 | GPIO_Output | Low | なし | Low | `LED_NUM2` | No. の 4 |
 | PB13 | GPIO_Output | Low | なし | Low | `LED_NUM3` | No. の 8 |
 | PE0 | GPIO_Output | Low | なし | Low | `LED_FRONT` | 前の LED(2026-11-26 に PB3 から) |
-| PB4 | GPIO_Output | Low | なし | **High** | `WALL_LED_FL_R` | 壁センサの発光 FL と R(消灯で始める) |
-| PB5 | GPIO_Output | Low | なし | **High** | `WALL_LED_L_FR` | 壁センサの発光 L と FR |
+| PB4 | GPIO_Output | Low | なし | **High** | `WALL_LED_R` | 壁センサの発光 R(2026-11-30 から 1 個ずつ。前は FL と R の組) |
+| PB5 | GPIO_Output | Low | なし | **High** | `WALL_LED_FL` | 壁センサの発光 FL(前は L と FR の組) |
 | PB2 | GPIO_Output | **Low** | なし | Low | `MOT_EN` | モータードライバのスリープ。L で始める(モーターは止まったまま) |
 | PC6 | GPIO_Output | **High** | なし | High | `ENC_L_CS` | エンコーダの CS は High(選ばない)で始める |
 | PC7 | GPIO_Output | **High** | なし | High | `ENC_R_CS` | 同上 |
@@ -98,7 +98,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | PC14 | GPIO_Input | - | なし(外付けの 10k で引き上げ。押すと L) | - | `SW` | スイッチ SW2 |
 | PC9 | GPIO_Input | - | なし(外付けの R40 10k で引き上げ) | - | `MOT_nFAULT` | L で異常 |
 | PB11 | GPIO_Input | - | なし | - | `IMU_INT` | ふつうの入力(今は割り込みにしない。上の 0 章の表)。LSM6DSR の INT1(データの準備ができた)。2026-11-26 に PD2 から PB3、2026-11-27 に PB11 へ(IMU のほうを向いた辺) |
-| PB3 | GPIO_Output | Low | なし | Low | - | 使わないピン(回路図では ×)。浮かせないように出力の L にする |
+| PB3 | GPIO_Output | Low | なし | **High** | `WALL_LED_L` | 壁センサの発光 L(2026-11-30。前は使わないピン) |
 
 - CS は High で始める。Low で始めると、電源を入れた直後に IMU・エンコーダが選ばれた状態になる(ToraNeko と同じ)
 - 壁センサの発光と MOT_EN は Low で始める(消灯・モーターは止まったまま)

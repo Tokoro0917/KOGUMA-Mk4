@@ -69,11 +69,12 @@ void MX_GPIO_Init(void)
   output_pin(LED_WALL_FR_GPIO_Port, LED_WALL_FR_Pin, GPIO_PIN_SET, GPIO_SPEED_FREQ_LOW);
   /* 状態の LED・前の LED */
   output_pin(LED_STATUS0_GPIO_Port, LED_STATUS0_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  output_pin(LED_STATUS1_GPIO_Port, LED_STATUS1_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   output_pin(LED_FRONT_GPIO_Port, LED_FRONT_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   /* 壁センサの発光(消灯で始める。点けたり消したりを速くするので High) */
-  output_pin(WALL_LED_FL_R_GPIO_Port, WALL_LED_FL_R_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
-  output_pin(WALL_LED_L_FR_GPIO_Port, WALL_LED_L_FR_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
+  output_pin(WALL_LED_FL_GPIO_Port, WALL_LED_FL_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
+  output_pin(WALL_LED_R_GPIO_Port, WALL_LED_R_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
+  output_pin(WALL_LED_L_GPIO_Port, WALL_LED_L_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
+  output_pin(WALL_LED_FR_GPIO_Port, WALL_LED_FR_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
   /* モータードライバ(L でスリープ。モーターは止まったまま) */
   output_pin(MOT_EN_GPIO_Port, MOT_EN_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   /* エンコーダ・IMU の CS(H = 選ばない) */
@@ -82,8 +83,6 @@ void MX_GPIO_Init(void)
   output_pin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET, GPIO_SPEED_FREQ_HIGH);
   /* エンコーダの校正(ふだんは L。PC15 は 2MHz までのピン) */
   output_pin(ENC_CAL_GPIO_Port, ENC_CAL_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  /* 使わないピン PB3(浮かせないように L を出す) */
-  output_pin(SPARE_PB3_GPIO_Port, SPARE_PB3_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
 
   /* 入力: スイッチ SW2(押すと L)、モータードライバの異常(L で異常)、IMU の INT1。
    * IMU の INT1 は、今は割り込みにしない(4kHz の処理の中で読む。drv/imu.c) */

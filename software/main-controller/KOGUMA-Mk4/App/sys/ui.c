@@ -18,7 +18,8 @@
  *   - ブザー: 合図と一緒に短い音を出す(決定・スタート・うまくいった・できなかった・フェイルセーフ。MODES.md)
  *   - 待っているあいだ(ui_wait_ms)に、PC・BLE から届いたコマンドを処理する(sys/cmd.c)
  *   - 状態の LED 0(D114): BLE の状態(点灯 = PC とつながっている、ゆっくり点滅 = PC を待っている)
- *     状態の LED 1(D115): 機体の状態(速い点滅 = フェイルセーフで止まった、ゆっくり点滅 = 電池が少ない)
+ *     前の LED(D98): 機体の状態(速い点滅 = フェイルセーフで止まった、ゆっくり点滅 = 電池が少ない)。
+ *     2026-11-30 までは状態の LED 1(D115)。D115 のピン(PC12)を壁センサの発光に使うため、前の LED へ移した
  *   - 壁の表示 LED(D110〜D113): 壁センサが壁を見ていれば点ける
  */
 #include "sys/ui.h"
@@ -281,7 +282,7 @@ static bool blink_is_on(uint32_t period_ms)
   return false;
 }
 
-/* 状態の LED 0・1 と壁の表示 LED を、今の状態にする(待っているあいだにくり返し呼ぶ) */
+/* 状態の LED 0・前の LED と壁の表示 LED を、今の状態にする(待っているあいだにくり返し呼ぶ) */
 void ui_update_status_leds(void)
 {
   bool slow_lit = blink_is_on(STATUS_SLOW_BLINK_MS);
@@ -293,13 +294,13 @@ void ui_update_status_leds(void)
   } else {
     led_set_status0(slow_lit);
   }
-  /* 状態の LED 1: 機体 */
+  /* 前の LED: 機体 */
   if (failsafe_is_stopped()) {
-    led_set_status1(fast_lit);
+    led_set_front(fast_lit);
   } else if (current_get_battery_v() < BATTERY_LOW_V) {
-    led_set_status1(slow_lit);
+    led_set_front(slow_lit);
   } else {
-    led_set_status1(false);
+    led_set_front(false);
   }
   /* 壁の表示 LED(前の壁は左前・右前の両方に出す) */
   bool front = wall_ctrl_has_wall_front();

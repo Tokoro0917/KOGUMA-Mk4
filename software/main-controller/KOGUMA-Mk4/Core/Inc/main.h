@@ -107,12 +107,15 @@ void Error_Handler(void);
 #define LED_MODE2_GPIO_Port GPIOC
 #define LED_STATUS0_Pin GPIO_PIN_2
 #define LED_STATUS0_GPIO_Port GPIOA
-#define LED_STATUS1_Pin GPIO_PIN_12
-#define LED_STATUS1_GPIO_Port GPIOC
-#define WALL_LED_FL_R_Pin GPIO_PIN_4
-#define WALL_LED_FL_R_GPIO_Port GPIOB
-#define WALL_LED_L_FR_Pin GPIO_PIN_5
-#define WALL_LED_L_FR_GPIO_Port GPIOB
+/* 壁センサの発光(2026-11-30 から 1 個ずつ。PC12 は状態の LED 1 をやめて、PB3 は空いていたピン) */
+#define WALL_LED_FR_Pin GPIO_PIN_12
+#define WALL_LED_FR_GPIO_Port GPIOC
+#define WALL_LED_L_Pin GPIO_PIN_3
+#define WALL_LED_L_GPIO_Port GPIOB
+#define WALL_LED_R_Pin GPIO_PIN_4
+#define WALL_LED_R_GPIO_Port GPIOB
+#define WALL_LED_FL_Pin GPIO_PIN_5
+#define WALL_LED_FL_GPIO_Port GPIOB
 #define UART_TX_Pin GPIO_PIN_6
 #define UART_TX_GPIO_Port GPIOB
 #define UART_RX_Pin GPIO_PIN_7
@@ -123,8 +126,6 @@ void Error_Handler(void);
 #define BUZZER_GPIO_Port GPIOB
 #define LED_FRONT_Pin GPIO_PIN_0
 #define LED_FRONT_GPIO_Port GPIOE
-#define SPARE_PB3_Pin GPIO_PIN_3
-#define SPARE_PB3_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

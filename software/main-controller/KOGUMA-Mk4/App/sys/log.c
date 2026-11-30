@@ -359,14 +359,15 @@ void log_record_fast(void)
   row.off[1] = wall_get_dark(3);
   row.off[2] = wall_get_dark(2);
   row.off[3] = wall_get_dark(4);
-  row.on_fl = wall_get_lit_a(1);
-  row.on_r = wall_get_lit_a(2);
-  row.on_l = wall_get_lit_b(3);
-  row.on_fr = wall_get_lit_b(4);
-  row.extra[0] = wall_get_extra(1);
-  row.extra[1] = wall_get_extra(3);
-  row.extra[2] = wall_get_extra(2);
-  row.extra[3] = wall_get_extra(4);
+  row.on_fl = wall_get_lit(1);
+  row.on_r = wall_get_lit(2);
+  row.on_l = wall_get_lit(3);
+  row.on_fr = wall_get_lit(4);
+  /* x3 の列(前の、点けない順番 3)は、2026-11-30 に発光を 1 個ずつにして順番がなくなったので 0。列はビューアのために残す */
+  row.extra[0] = 0;
+  row.extra[1] = 0;
+  row.extra[2] = 0;
+  row.extra[3] = 0;
   row.distance = to_int16(odometry_get_distance_mm() - s_start_distance_mm, SCALE_DIST);
   row.angle = to_int16(imu_get_angle_deg(), SCALE_OMEGA);
   store_row(&row, sizeof(sensor_row_t));

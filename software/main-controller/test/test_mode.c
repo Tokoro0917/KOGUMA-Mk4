@@ -607,7 +607,7 @@ void led_set_status0(bool on)
 {
   (void)on;
 }
-void led_set_status1(bool on)
+void led_set_front(bool on)
 {
   (void)on;
 }

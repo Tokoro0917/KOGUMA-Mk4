@@ -23,7 +23,6 @@ void led_init(void)
   led_all_off();
   led_set_wall(false, false, false, false);
   led_set_status0(false);
-  led_set_status1(false);
   led_set_front(false);
 }
 
@@ -80,13 +79,7 @@ void led_set_status0(bool on)
   HAL_GPIO_WritePin(LED_STATUS0_GPIO_Port, LED_STATUS0_Pin, pin_state(on));
 }
 
-/* 状態の LED 1(D115、前の LED の右) */
-void led_set_status1(bool on)
-{
-  HAL_GPIO_WritePin(LED_STATUS1_GPIO_Port, LED_STATUS1_Pin, pin_state(on));
-}
-
-/* 前の LED(D98) */
+/* 前の LED(D98)。2026-11-30 から機体の状態(状態の LED 1 をやめたため。sys/ui.c) */
 void led_set_front(bool on)
 {
   HAL_GPIO_WritePin(LED_FRONT_GPIO_Port, LED_FRONT_Pin, pin_state(on));

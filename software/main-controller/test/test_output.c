@@ -632,9 +632,7 @@ float odometry_get_right_speed_mm_s(void) { return 0.0f; }
 float odometry_get_distance_mm(void) { return 0.0f; }
 float imu_get_angle_deg(void) { return 0.0f; }
 uint16_t wall_get_dark(int num) { (void)num; return 0; }
-uint16_t wall_get_lit_a(int num) { (void)num; return 0; }
-uint16_t wall_get_lit_b(int num) { (void)num; return 0; }
-uint16_t wall_get_extra(int num) { (void)num; return 0; }
+uint16_t wall_get_lit(int num) { (void)num; return 0; }
 float params_get(param_id_t id) { (void)id; return 0.0f; }
 int32_t wall_ctrl_get_front_left(void) { return 300; }
 int32_t wall_ctrl_get_left(void) { return 1200; }

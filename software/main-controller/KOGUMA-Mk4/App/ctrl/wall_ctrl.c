@@ -174,28 +174,28 @@ static int32_t to_home_value(int32_t raw_value, float scale)
   return home_value;
 }
 
-/* 左前のセンサの、そのままの値（受光 1、組A） */
+/* 左前のセンサの、そのままの値（受光 1） */
 int32_t wall_ctrl_get_front_left_raw(void)
 {
-  return wall_get_a_minus_dark(1);
+  return wall_get_lit_minus_dark(1);
 }
 
-/* 左の壁のセンサの、そのままの値（受光 3、組B） */
+/* 左の壁のセンサの、そのままの値（受光 3） */
 int32_t wall_ctrl_get_left_raw(void)
 {
-  return wall_get_b_minus_dark(3);
+  return wall_get_lit_minus_dark(3);
 }
 
-/* 右の壁のセンサの、そのままの値（受光 2、組A） */
+/* 右の壁のセンサの、そのままの値（受光 2） */
 int32_t wall_ctrl_get_right_raw(void)
 {
-  return wall_get_a_minus_dark(2);
+  return wall_get_lit_minus_dark(2);
 }
 
-/* 右前のセンサの、そのままの値（受光 4、組B） */
+/* 右前のセンサの、そのままの値（受光 4） */
 int32_t wall_ctrl_get_front_right_raw(void)
 {
-  return wall_get_b_minus_dark(4);
+  return wall_get_lit_minus_dark(4);
 }
 
 /* 左前のセンサの値（会場ごとの感度の倍率で直したもの） */

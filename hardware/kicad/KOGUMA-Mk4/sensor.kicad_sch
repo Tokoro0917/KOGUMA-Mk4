@@ -2568,7 +2568,7 @@
 		)
 		(uuid "c110f93c-dc66-45c8-9266-2e2d7fe1a60f")
 	)
-	(text "リセット中・起動直後のピンの状態(2026-11-06):\nPB4(WALL_LED_FL_R)は NJTRST で中でプルアップされるので、R81 で下げる(発光が点きっぱなしにならない)。R82 は PB5。\nR83・R84 はエンコーダの CS(リセット中に浮かない)。\nC86・C87 は J5・J6 のそばに置く(MT6835 は 22mA)"
+	(text "リセット中・起動直後のピンの状態(2026-11-06):\nNJW4615A の PWM の端子は中でプルアップされていて、開いていると点く。PB4(WALL_LED_R)は NJTRST で中でもプルアップされるので R81 4.7k で下げる。PB5(WALL_LED_FL)は R82、PB3(WALL_LED_L)は R87、PC12(WALL_LED_FR)は R88(47k)。\nR83・R84 はエンコーダの CS(リセット中に浮かない)。\nC86・C87 は J5・J6 のそばに置く(MT6835 は 22mA)"
 		(exclude_from_sim no)
 		(at 199.39 257.81 0)
 		(effects
@@ -2579,7 +2579,7 @@
 		)
 		(uuid "cf6cc973-f949-4505-af5d-9249d2b63e15")
 	)
-	(text "壁センサの発光: OPV332 を1個ずつ NJW4615A(SOT-23-6、VDD 2.5〜35V)で 10mA(I = 0.2V / 20Ω)。2026-11-26 に NJU6080 から(在庫がない。ピンも抵抗の決め方も同じ。点くまで 3µs だが、点けてから読むまで 50µs あるので足りる)。電源は 3.3V(MK3 は 5V で2個直列)。\nMK3 と同じく対角の2個ずつ点ける: WALL_LED_FL_R が FL と R、WALL_LED_L_FR が L と FR(MK3 の WallLED_12 / WallLED_34)。"
+	(text "壁センサの発光: OPV332 を1個ずつ NJW4615A(SOT-23-6、VDD 2.5〜35V)で 10mA(I = 0.2V / 20Ω)。2026-11-26 に NJU6080 から(在庫がない。ピンも抵抗の決め方も同じ。点くまで 3µs だが、点けてから読むまで 50µs あるので足りる)。電源は 3.3V(MK3 は 5V で2個直列)。\n2026-11-30 から 1 個ずつ点ける(ユーザー): WALL_LED_FL・L・R・FR(PB5・PB3・PB4・PC12)。それまでは MK3 と同じく対角の2個ずつ(WALL_LED_FL_R・WALL_LED_L_FR)。"
 		(exclude_from_sim no)
 		(at 25.4 31.75 0)
 		(effects
@@ -4424,7 +4424,7 @@
 			)
 		)
 	)
-	(global_label "WALL_LED_L_FR"
+	(global_label "WALL_LED_FL"
 		(shape input)
 		(at 119.38 259.08 90)
 		(fields_autoplaced yes)
@@ -4493,7 +4493,7 @@
 			)
 		)
 	)
-	(global_label "WALL_LED_L_FR"
+	(global_label "WALL_LED_L"
 		(shape input)
 		(at 114.3 68.58 180)
 		(fields_autoplaced yes)
@@ -4516,7 +4516,7 @@
 			)
 		)
 	)
-	(global_label "WALL_LED_FL_R"
+	(global_label "WALL_LED_R"
 		(shape input)
 		(at 200.66 68.58 180)
 		(fields_autoplaced yes)
@@ -4608,7 +4608,7 @@
 			)
 		)
 	)
-	(global_label "WALL_LED_FL_R"
+	(global_label "WALL_LED_R"
 		(shape input)
 		(at 104.14 259.08 90)
 		(fields_autoplaced yes)
@@ -4769,7 +4769,7 @@
 			)
 		)
 	)
-	(global_label "WALL_LED_FL_R"
+	(global_label "WALL_LED_FL"
 		(shape input)
 		(at 27.94 68.58 180)
 		(fields_autoplaced yes)
@@ -4815,7 +4815,7 @@
 			)
 		)
 	)
-	(global_label "WALL_LED_L_FR"
+	(global_label "WALL_LED_FR"
 		(shape input)
 		(at 287.02 68.58 180)
 		(fields_autoplaced yes)
@@ -12882,6 +12882,368 @@
 				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
 					(reference "R82")
 					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 162.56 262.89 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "b336b1b9-2789-43df-92dd-8d8420c93a24")
+		(property "Reference" "R87"
+			(at 165.1 261.62 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "47k"
+			(at 165.1 264.16 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 162.56 262.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 162.56 262.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 162.56 262.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "64066dea-275a-4cc2-987f-ee0641238914")
+		)
+		(pin "2"
+			(uuid "fc7ab1a0-558a-4a6e-aafe-e97adc2690c9")
+		)
+		(instances
+			(project "KOGUMA-Mk4"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "R87")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 162.56 266.7 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "43b8b979-4a9a-4b29-a0fa-98e63140958b")
+		(property "Reference" "#PWR420"
+			(at 162.56 269.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 162.56 270.51 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 162.56 266.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 162.56 266.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 162.56 266.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "44eea50d-2c32-455a-8118-d52e4b498974")
+		)
+		(instances
+			(project "KOGUMA-Mk4"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "#PWR420")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "WALL_LED_L"
+		(shape input)
+		(at 162.56 259.08 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "701c4017-3d8d-476c-9cc9-a4d15f4998ab")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 162.56 259.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 167.64 262.89 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "92169f11-f6e2-4d21-88fa-72ec406b40c0")
+		(property "Reference" "R88"
+			(at 170.18 261.62 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "47k"
+			(at 170.18 264.16 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 167.64 262.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 167.64 262.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 167.64 262.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7168534d-55be-4dea-850b-b510f78979f0")
+		)
+		(pin "2"
+			(uuid "db615b48-4819-4196-b03a-f2f29123a5d6")
+		)
+		(instances
+			(project "KOGUMA-Mk4"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "R88")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 167.64 266.7 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "3b59b616-2c18-43df-83db-9b58949b1647")
+		(property "Reference" "#PWR421"
+			(at 167.64 269.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 167.64 270.51 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 167.64 266.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 167.64 266.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 167.64 266.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "10b1c728-028f-4d57-8860-117c7d0b13e6")
+		)
+		(instances
+			(project "KOGUMA-Mk4"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "#PWR421")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "WALL_LED_FR"
+		(shape input)
+		(at 167.64 259.08 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "37d302d9-f1b9-486a-bfde-79a1d9fafc7d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 167.64 259.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)

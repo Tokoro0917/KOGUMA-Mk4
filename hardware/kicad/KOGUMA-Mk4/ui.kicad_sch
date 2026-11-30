@@ -2614,7 +2614,7 @@
 		)
 		(uuid "435cfc5b-2bbb-44c4-bc01-5d45e0b7f888")
 	)
-	(text "LED: GPIO が H で点灯(MK3 と同じ)。1kΩ で 約1mA(3.3V、LED の電圧降下 約2V)。モード3ビット + ナンバー4ビット + 前の LED(D98、PE0。2026-10-31 に PB3、2026-11-26 に PE0)。\n2026-11-27(ユーザー): 壁の表示 LED 4個(D110〜D113: FL・L・R・FR のセンサが壁を見ているとき点ける)と状態の LED 2個(D114・D115)を足した。抵抗はどれも 1kΩ。電源の LED は電源のシート。\n2026-11-30: D113(壁の表示 FR、PC13)だけは L で点灯(アノードを +3V3 に)。PC13〜PC15 は電流を出してはいけない(DS14258 表14 の注3)。ファームウェアは 2026-11-29 から L で点ける"
+	(text "LED: GPIO が H で点灯(MK3 と同じ)。1kΩ で 約1mA(3.3V、LED の電圧降下 約2V)。モード3ビット + ナンバー4ビット + 前の LED(D98、PE0。2026-10-31 に PB3、2026-11-26 に PE0)。\n2026-11-27(ユーザー): 壁の表示 LED 4個(D110〜D113: FL・L・R・FR のセンサが壁を見ているとき点ける)と状態の LED 2個(D114・D115)を足した。2026-11-30: 状態の LED 1(D115)はやめた(PC12 を壁センサの発光に)。抵抗はどれも 1kΩ。電源の LED は電源のシート。\n2026-11-30: D113(壁の表示 FR、PC13)だけは L で点灯(アノードを +3V3 に)。PC13〜PC15 は電流を出してはいけない(DS14258 表14 の注3)。ファームウェアは 2026-11-29 から L で点ける"
 		(exclude_from_sim no)
 		(at 25.4 27.94 0)
 		(effects
@@ -2822,16 +2822,7 @@
 		)
 		(uuid "0aec152a-3fea-4cf0-8fd2-9d8130c42101")
 	)
-	(wire
-		(pts
-			(xy 76.2 187.96) (xy 76.2 190.5)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "1141036c-6a50-4504-8f66-8e3470ea58ce")
-	)
+	
 	(wire
 		(pts
 			(xy 40.64 147.32) (xy 50.8 147.32)
@@ -2862,16 +2853,7 @@
 		)
 		(uuid "1cc77357-a0d7-4cd1-adb7-4aeb75592fd3")
 	)
-	(wire
-		(pts
-			(xy 58.42 187.96) (xy 63.5 187.96)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2259d474-001b-4678-977e-5df4334602ee")
-	)
+	
 	(wire
 		(pts
 			(xy 58.42 147.32) (xy 63.5 147.32)
@@ -3092,16 +3074,7 @@
 		)
 		(uuid "5bae29ad-b4a4-40ff-bf46-ea57cdd19176")
 	)
-	(wire
-		(pts
-			(xy 40.64 187.96) (xy 50.8 187.96)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "5e04f475-7b1f-448a-9deb-83cea3089fd1")
-	)
+	
 	(wire
 		(pts
 			(xy 208.28 55.88) (xy 208.28 58.42)
@@ -3342,16 +3315,7 @@
 		)
 		(uuid "c20adc5a-835a-44ee-b1c0-b6c0886c45a2")
 	)
-	(wire
-		(pts
-			(xy 71.12 187.96) (xy 76.2 187.96)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "c78a8b0a-dfaa-49c2-aa2a-9da4a9d17fdc")
-	)
+	
 	(wire
 		(pts
 			(xy 40.64 157.48) (xy 50.8 157.48)
@@ -3856,29 +3820,7 @@
 			)
 		)
 	)
-	(global_label "LED_STATUS1"
-		(shape input)
-		(at 40.64 187.96 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "45be037f-78b6-4f98-a80d-1a5a9fe2ea8e")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 40.64 187.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
+	
 	(global_label "NRST"
 		(shape bidirectional)
 		(at 144.78 142.24 180)
@@ -9337,162 +9279,8 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "Device:R")
-		(at 54.61 187.96 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "c6b43199-8bef-4980-be08-5f99992699cb")
-		(property "Reference" "R115"
-			(at 54.61 185.42 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "1k"
-			(at 54.61 191.77 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 54.61 187.96 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 54.61 187.96 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 54.61 187.96 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "999f0b44-8808-479f-9018-6330cdd1e7e2")
-		)
-		(pin "2"
-			(uuid "6107c0d5-9596-4abe-a0c3-2138fb51b75f")
-		)
-		(instances
-			(project "KOGUMA-Mk4"
-				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/32046ff6-4e68-55a0-bbfc-edd3169419ef"
-					(reference "R115")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 76.2 190.5 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "c824d972-fe14-48b3-816d-c6d6104477e5")
-		(property "Reference" "#PWR415"
-			(at 76.2 193.04 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 76.2 194.31 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 76.2 190.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 76.2 190.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 76.2 190.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "206800ec-b069-47a6-aacb-239746c9095f")
-		)
-		(instances
-			(project "KOGUMA-Mk4"
-				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/32046ff6-4e68-55a0-bbfc-edd3169419ef"
-					(reference "#PWR415")
-					(unit 1)
-				)
-			)
-		)
-	)
+	
+	
 	(symbol
 		(lib_id "Device:LED")
 		(at 67.31 137.16 180)
@@ -9887,85 +9675,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "Device:LED")
-		(at 67.31 187.96 180)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "daf4a3ab-6146-4cd2-96fe-b4c67645a678")
-		(property "Reference" "D115"
-			(at 67.31 185.42 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "APTD1608LSECK/J4-PF (STATUS1)"
-			(at 67.31 191.77 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "LED_SMD:LED_0603_1608Metric"
-			(at 67.31 187.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 67.31 187.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 67.31 187.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "f08bb14d-7b41-4e65-b196-d33d6436af5d")
-		)
-		(pin "2"
-			(uuid "d1820bfb-0a7a-4176-95e8-b098ebfaac29")
-		)
-		(instances
-			(project "KOGUMA-Mk4"
-				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/32046ff6-4e68-55a0-bbfc-edd3169419ef"
-					(reference "D115")
-					(unit 1)
-				)
-			)
-		)
-	)
+	
 	(symbol
 		(lib_id "power:+3V3")
 		(at 36.83 220.98 0)
