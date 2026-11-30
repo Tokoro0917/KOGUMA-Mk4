@@ -446,7 +446,7 @@ def place(parts, nets):
             if key in WIDE_CLEARANCE_PADS:
                 pad.SetLocalClearance(mm(WIDE_CLEARANCE_PADS[key]))
             # J2 の穴は 1.0mm(足の形は 0.95mm)。XH のピンは 0.64mm 角(対角 0.905mm)で、JLC の穴の誤差(±0.08mm)で
-            # きつくならないように。データシートの図の数字はこの環境では読めなかった
+            # きつくならないように。JST のデータシート(XH_JST.pdf の 1 ページ)の推奨は 3 ピン以上で φ0.9(+0.1/−0)で、1.0mm はその上の端
             if ref == "J2":
                 pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
             # 0603・0805 の小さな部品は、熱のためのベタ(S?_C・BAL1・BAL2。じかにつなぐ設定)の中でもサーマルにする

@@ -56,6 +56,6 @@
 | `1N4148W_Semtech.pdf` | 1N4148W(小信号ダイオード 75V、SOD-123、ラッチの D202)。1 番がカソード |
 | `BZT52C10_CJ.pdf` | CJ BZT52C10(10V のツェナー、D3。15V が来たときだけ電源の LED を点ける)。9.4〜10.6V |
 | `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1。20V 5A) |
-| `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2 の B4B-XH-A)。3A、2.5mm |
+| `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2 の B4B-XH-A)。3A、2.5mm。1 ページの PC board layout(Top entry type): 穴は 3 ピン以上で φ0.9(+0.1/−0)、高さ 9.8mm。図の数字は poppler(pdftoppm)では字体がなくて出ない。PyMuPDF なら読める |
 
 SMF18A(D1)は上の `SMF_Littelfuse.pdf`(VR 18V、VBR 20.0〜22.1V、29.2V で抑える)。
