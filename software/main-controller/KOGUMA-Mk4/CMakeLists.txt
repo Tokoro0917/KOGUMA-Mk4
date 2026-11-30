@@ -57,6 +57,7 @@ set(APP_SOURCES
     App/maze/path.c
     App/maze/dijkstra.c
     App/sys/adjust.c
+    App/sys/bringup_view.c
     App/sys/cmd.c
     App/sys/encoder_cal.c
     App/sys/explore.c

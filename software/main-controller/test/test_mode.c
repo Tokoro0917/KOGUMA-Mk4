@@ -22,7 +22,7 @@
  *   5. No.0 では決定しない、モードと No. は一周する、スタート待ちでの選び直し、前センサの手のチャタリング、
  *      フェイルセーフ（点滅、スイッチで解除、ロード中）、道がなくなった
  *   6. ログ出力（終わったら「うまくいった」）、ゴールの位置の入力（使えない位置のときは x に戻る）、迷路呼び出し、
- *      センサ値の表示（スタート待ちをしない）、エンコーダの歪みを測る・直進・その場 180° 旋回・スラローム 90°（スタート待ちのあとに呼ぶ）
+ *      センサ値の表示・立ち上げの確認の表示（スタート待ちをしない）、エンコーダの歪みを測る・直進・その場 180° 旋回・スラローム 90°（スタート待ちのあとに呼ぶ）
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -42,6 +42,7 @@
 #include "sys/failsafe.h"
 #include "sys/flash.h"
 #include "sys/cmd.h"
+#include "sys/bringup_view.h"
 #include "sys/goal.h"
 #include "sys/log.h"
 #include "sys/mode.h"
@@ -447,6 +448,15 @@ void venue_reset_run(void)
 void venue_print(void)
 {
   s_venue_print_count = s_venue_print_count + 1;
+}
+
+/* 立ち上げの確認の表示（モード5 No.7）：出さずに、呼ばれた回数と時刻を覚える */
+static int s_bringup_view_count = 0;
+static uint32_t s_bringup_view_time_ms = 0;
+void bringup_view_run(void)
+{
+  s_bringup_view_count = s_bringup_view_count + 1;
+  s_bringup_view_time_ms = s_now_ms;
 }
 
 /* 壁までの距離の表示：出さずに、呼ばれた回数と時刻を覚える */
@@ -1137,6 +1147,26 @@ static void test_sensor_view(void)
   check(s_now_ms >= s_sensor_view_time_ms + LOADING_MS, "センサ値の表示を終えたあとも「ロード中」を出して戻る");
 }
 
+/* 立ち上げの確認の表示（モード5 No.7）も、スタート待ちをせずに、決定したらすぐ始まる */
+static void test_bringup_view(void)
+{
+  printf("[6] 立ち上げの確認の表示はスタート待ちをしない\n");
+  reset_world();
+  mode_init();
+  s_bringup_view_count = 0;
+  s_bringup_view_time_ms = 0;
+
+  rotate_left_at(100, 5);    /* モード5 */
+  rotate_right_at(100, 7);   /* No.7 */
+  press_switch_at(500);      /* 決定（手はかざさない） */
+  mode_run_once();
+
+  check(s_bringup_view_count == 1, "立ち上げの確認の表示が 1 回呼ばれる");
+  check(s_bringup_view_time_ms < 500 + 1000, "手をかざさなくても、決定してすぐ始まる");
+  check(s_explore_count == 0, "探索は呼ばれない");
+  check(s_now_ms >= s_bringup_view_time_ms + LOADING_MS, "終えたあとも「ロード中」を出して戻る");
+}
+
 /* 最短走行のターン（モード3 No.1〜7）・斜めの直進のテスト（No.8・9）は、スタート待ちのあとに、選んだ No. で走る */
 static void test_turn_test(void)
 {
@@ -1167,8 +1197,8 @@ static void test_turn_test(void)
   hand_at(1500, 500);        /* スタート */
   mode_run_once();
   check(s_edge_test_count == 1 && s_edge_test_number == 6, "モード5 No.6 で、壁切れ・柱の見え方テストが No.6 で 1 回呼ばれる");
-  check(mode_has_action(5, 4) && mode_has_action(5, 6) && !mode_has_action(5, 7),
-        "モード5 の No.4〜6 は決定できて、No.7 はできない（感度合わせは 2026-11-10 にモード7 へ移した）");
+  check(mode_has_action(5, 4) && mode_has_action(5, 6) && mode_has_action(5, 7) && !mode_has_action(5, 8),
+        "モード5 の No.4〜7 は決定できて、No.8 はできない（No.7 は 2026-11-30 に足した立ち上げの確認の表示）");
 
   /* 倍率合わせ（モード7 No.2）・壁制御の目標（No.3）は、置いた位置がずれないように、スタート待ちをせずにすぐ始まる */
   reset_world();
@@ -1521,6 +1551,7 @@ int main(void)
   test_goal_input_invalid();
   test_load_maze();
   test_sensor_view();
+  test_bringup_view();
   test_encoder_cal();
   test_sensor_record();
   test_distance_view();

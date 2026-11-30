@@ -14,6 +14,7 @@ Claude が作者の PC の上で動かして、書き込み → 走らせる →
     python tools/mouse.py run turn_test 1 turn.big90.post_mm=0.5   ← 走らせて、終わったら届くログを保存
     (機体が #ERR を返したら、待たずに止まる。走っているあいだに送ると #ERR busy)
     python tools/mouse.py listen --seconds 60          ← 60 秒の間、届いたものを表示・保存
+    python tools/mouse.py --port COM5 listen --seconds 20 --save bringup   ← 届いた行を全部 logs/<日時>_bringup.txt に保存
     python tools/mouse.py fw KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin   ← プログラムを書き込む(fw.py と同じ)
     python tools/mouse.py show logs/20261128-061247_log_run.txt        ← 保存したログのまとめ(つながなくてよい)
     python tools/mouse.py show logs/… --cols t,v,v_target --from 0.5 --to 0.8 --every 10   ← 列を選んで表に
@@ -79,6 +80,17 @@ class BlockSaver:
         self.lines = None
 
 
+def save_all_lines(lines, name):
+    """届いた行を全部、logs/<日時>_<name>.txt に保存する(listen --save。立ち上げの確認の表示など、
+    #BEGIN 〜 #END のかたまりでない行も残すため。docs/bringup.md)"""
+    os.makedirs(LOGS_DIR, exist_ok=True)
+    path = os.path.join(LOGS_DIR, time.strftime('%Y%m%d-%H%M%S') + '_' + name + '.txt')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+    print(f'[保存しました] {os.path.relpath(path)}({len(lines)} 行)')
+    return path
+
+
 async def open_link(args):
     """--ble か --port でつなぐ"""
     if args.port:
@@ -89,10 +101,11 @@ async def open_link(args):
     return link
 
 
-async def receive(link, saver, timeout_s, until):
+async def receive(link, saver, timeout_s, until, all_lines=None):
     """timeout_s 秒の間、届いた行を表示して、かたまりを保存する。
     until が与えられていれば、その文字で始まる行が来たところで止まる。止まった行(なければ None)を返す。
-    #ERR の行が来たときも止まる(断られたのに、#END LOG などを待ち続けないため)"""
+    #ERR の行が来たときも止まる(断られたのに、#END LOG などを待ち続けないため)。
+    all_lines にリストを渡すと、届いた行を全部そこに足す(listen --save 用)"""
     end = time.time() + timeout_s
     while time.time() < end:
         line = await link.read_line(end - time.time())
@@ -100,6 +113,8 @@ async def receive(link, saver, timeout_s, until):
             break
         line = line.replace('\x11', '').replace('\x13', '')    # XON・XOFF が混ざっても消す
         saver.add(line)
+        if all_lines is not None:
+            all_lines.append(line)
         # かたまりの中身(数千行)は表示しない。#BEGIN と #END だけ
         if saver.lines is None or line.startswith('#BEGIN'):
             print(line)
@@ -266,6 +281,7 @@ async def main():
     p.add_argument('--seconds', type=float, default=180.0, help='待つ長さ(秒)')
     p = sub.add_parser('listen', help='届いたものを表示・保存')
     p.add_argument('--seconds', type=float, default=30.0)
+    p.add_argument('--save', help='届いた行を全部 logs/<日時>_<この名前>.txt に保存する(例: --save bringup)')
     p = sub.add_parser('fw', help='プログラムを書き込む')
     p.add_argument('bin')
     p = sub.add_parser('show', help='保存したログを表示(つながない)')
@@ -304,7 +320,10 @@ async def main():
     elif args.command == 'run':
         ok = await command_send(link, saver, 'run ' + ' '.join(args.words), args.seconds, '#END LOG')
     elif args.command == 'listen':
-        await receive(link, saver, args.seconds, None)
+        all_lines = []
+        await receive(link, saver, args.seconds, None, all_lines)
+        if args.save:
+            save_all_lines(all_lines, args.save)
     elif args.command == 'fw':
         ok = await command_fw(link, args.bin)
     await link.close()
