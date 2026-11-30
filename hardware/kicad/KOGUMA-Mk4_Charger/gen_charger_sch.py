@@ -26,7 +26,8 @@ import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = "KOGUMA-Mk4_Charger"
-KICAD_SYMBOLS = "/usr/share/kicad/symbols"
+# KiCad の記号のライブラリの場所。環境変数 KICAD_SYMBOLS があればそちらを使う(Linux 以外で走らせるとき)
+KICAD_SYMBOLS = os.environ.get("KICAD_SYMBOLS", "/usr/share/kicad/symbols")
 
 # 回路図の uuid は毎回同じにする(走らせ直しても差分が出ないように)
 NAMESPACE = uuid.UUID("6b1f3a52-2c1e-4f0a-9d3e-6b3c1a7e0c29")
@@ -287,6 +288,30 @@ def make_bq7718():
                       "2〜5 セルの過電圧の見張り。どれかのセルが決まった電圧を超えると、遅れのあと OUT を出す", pins, 7.62, -7.62)
 
 
+FP_USBC = NAME + ":USB_C_Receptacle_CUI_UJC-HP-3-SMT-TR"
+
+
+def make_usbc_power():
+    """CUI UJC-HP-3-SMT-TR(電源だけの USB-C、6 ピン、20V 3A。秋月 116438)。
+    D+・D−・SBU のピンはない。VBUS(A9・B9)と GND(A12・B12・シェル S1)は同じ位置に重ね、1 本だけ見せる"""
+    pins = [
+        ("passive", 12.7, 2.54, 180, "VBUS", "A9"),
+        ("passive", 12.7, 0, 180, "CC1", "A5"),
+        ("passive", 12.7, -2.54, 180, "CC2", "B5"),
+        ("passive", 0, -10.16, 90, "GND", "A12"),
+    ]
+    text = box_symbol("USB_C_PowerOnly_UJC-HP-3", "J", FP_USBC,
+                      "https://www.cuidevices.com/product/resource/ujc-hp-3-smt-tr.pdf",
+                      "電源だけの USB-C(VBUS・CC1・CC2・GND)", pins, 5.08, -7.62)
+    # 重ねるピン(B9 は A9 と、B12・S1 は A12 と同じ位置。見えないピンにする)
+    hidden = pin_text("passive", 12.7, 2.54, 180, "VBUS", "B9", hidden=True)
+    hidden += pin_text("passive", 0, -10.16, 90, "GND", "B12", hidden=True)
+    hidden += pin_text("passive", 0, -10.16, 90, "SHIELD", "S1", hidden=True)
+    # box_symbol の最後のピンのあと(「    )\n  )\n」の前)に足す
+    end = text.rfind("    )\n  )\n")
+    return text[:end] + hidden + text[end:]
+
+
 def project_library_text():
     """KOGUMA-Mk4_Charger.kicad_sym の中身"""
     text = '(kicad_symbol_lib (version 20220914) (generator kicad_symbol_editor)\n'
@@ -295,6 +320,7 @@ def project_library_text():
     text += make_tlv431()
     text += make_tvs_uni()
     text += make_bq7718()
+    text += make_usbc_power()
     text += ')\n'
     return text
 
@@ -470,9 +496,12 @@ def symbol_text(lib_id, reference, value, x, y, angle, footprint, lcsc, datashee
     if mirror:
         mirror_text = " (mirror x)"
     text = f'  (symbol (lib_id "{lib_id}") (at {fmt(x)} {fmt(y)} {angle}){mirror_text} (unit 1)\n'
-    # テスト用のパッドと取り付けの穴は部品がないので BOM に入れない(JLC の BOM で「LCSC の番号がない」と出ないように)
+    # テスト用のパッドと取り付けの穴は部品がないので BOM に入れない(JLC の BOM で「LCSC の番号がない」と出ないように)。
+    # J1(CUI の USB-C)は LCSC にない部品で、作者が秋月で買って手ではんだ付けするので、これも JLC の BOM に入れない
     in_bom = "yes"
     if reference.startswith("TP") or reference.startswith("H"):
+        in_bom = "no"
+    if reference == "J1":
         in_bom = "no"
     text += f'    (in_bom {in_bom}) (on_board yes) (dnp no)\n'
     text += f'    (uuid {new_uuid()})\n'
@@ -579,12 +608,17 @@ FP_R0805 = "Resistor_SMD:R_0805_2012Metric"
 def draw_input():
     """USB-C の入力: J1 → HUSB238(PD で 15V を頼む)、TVS D1、ポリスイッチ F1 → VBUS_F(充電 IC の入力)"""
     add_text("USB-C の入力(PD で 15V を受ける。15V を出せない充電器では充電しない)", 25.4, 30.48, 1.5)
-    place("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "TYPE-C-31-M-12", 40.64, 76.2, 0,
-          {"A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "S1": "GND",
-           "A4": "VBUS", "A9": "VBUS", "B4": "VBUS", "B9": "VBUS",
-           "A5": "CC1", "B5": "CC2",
-           "A6": "NC", "B6": "NC", "A7": "NC", "B7": "NC", "A8": "NC", "B8": "NC"},
-          footprint="Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12", lcsc="C165948")
+    # J1 は電源だけの USB-C(CUI UJC-HP-3-SMT-TR、秋月 116438)。作者が手ではんだ付けする(JLC では付けない)。
+    # 2026-11-30 に HRO の TYPE-C-31-M-12(16 ピン)から替えた。この充電器は D+・D−・SBU を使わないので 6 ピンで足りる
+    place("J1", NAME + ":USB_C_PowerOnly_UJC-HP-3", "UJC-HP-3-SMT-TR", 40.64, 76.2, 0,
+          {"A9": "VBUS", "B9": "VBUS", "A5": "CC1", "B5": "CC2",
+           "A12": "GND", "B12": "GND", "S1": "GND"},
+          footprint=FP_USBC)
+    # uuid の番号を、16 ピンの USB-C だったときの続きにそろえる。
+    # (ほかの部品の uuid が変わると、基板の部品と回路図の記号の結びつきが切れるため。前は J1 までで 37 個使っていた)
+    global uuid_count
+    if uuid_count < 37:
+        uuid_count = 37
     # F1 を最初に置く(TVS が電圧を抑え続けるような故障でも、F1 が切れて TVS・HUSB238 を守る)
     place("F1", "Device:Polyfuse", "SMD1210-050-24V", 63.5, 109.22, 0, {"1": "VBUS", "2": "VBUS_F"},
           "Fuse:Fuse_1210_3225Metric", "C70096")
@@ -600,7 +634,7 @@ def draw_input():
     place("R1", "Device:R", "14k", 165.1, 101.6, 0, {"1": "VSET", "2": "GND"}, FP_R0603, "C22803")
     # 電源の LED: 10V のツェナーを通すので、15V が来たときだけ点く(5V・9V では点かない。12V では暗く点くことがある)
     place("R2", "Device:R", "1.5k", 124.46, 142.24, 0, {"1": "VBUS_F", "2": "PWR_Z"}, FP_R0603, "C22843")
-    place("D3", "Device:D_Zener", "BZT52C10", 139.7, 157.48, 0, {"1": "PWR_Z", "2": "PWR_LED"}, "Diode_SMD:D_SOD-123", "C2103")
+    place("D3", "Device:D_Zener", "BZT52C10", 139.7, 157.48, 0, {"1": "PWR_Z", "2": "PWR_LED"}, "Diode_SMD:D_SOD-123", "C19077408")
     # 白の LED(JLC の基本部品。緑は拡張部品になる)
     place("D2", "Device:LED", "KT-0603W", 175.26, 157.48, 180, {"1": "GND", "2": "PWR_LED"}, FP_LED0603, "C2290")
     # テスト用のパッド(基板の上の丸いパッド。テスターを当てる)
@@ -1000,6 +1034,43 @@ def dpj8_footprint_text():
     return name, text
 
 
+def usbc_footprint_text():
+    """J1 の足の形(CUI UJC-HP-3-SMT-TR、電源だけの USB-C 6 ピン)。
+    寸法はデータシート(rev 1.0、2020-04-30)の「Recommended PCB Layout」:
+      パッドの高さ 1.15mm。幅は GND 0.90・VBUS 0.80・CC 0.70mm。中心の間は GND 5.50・VBUS 3.04・CC 1.00mm
+      シェルの足の穴: パッド 1.00 × 1.70mm、穴 0.50 × 1.20mm(長穴)、左右 8.64mm、前後 3.80mm。後ろの穴はパッドと同じ列
+      本体の前の面から前の足まで 2.60mm(横から見た図)、本体の奥行き 6.90mm、幅 8.94mm
+    座標の決め方は前の HRO の足の形と同じ(前の面が y = 3.65。基板の縁から口が 0.4mm 出る位置のまま)"""
+    name = FP_USBC.split(":")[1]
+    pad_y = 3.65 - 2.60 - 3.80     # パッドと後ろの足の列(−2.75)
+    front_y = 3.65 - 2.60          # 前の足の列(1.05)
+    text = f'(footprint "{name}" (version 20221018) (generator pcbnew)\n'
+    text += '  (layer "F.Cu")\n'
+    text += '  (descr "CUI UJC-HP-3-SMT-TR USB Type-C receptacle, power only, 6 pins (https://www.cuidevices.com/product/resource/ujc-hp-3-smt-tr.pdf)")\n'
+    text += '  (tags "usb usb-c power only")\n'
+    text += '  (attr smd)\n'
+    text += '  (fp_text reference "REF**" (at 0 -5.645) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))\n'
+    text += f'  (fp_text value "{name}" (at 0 5.1) (layer "F.Fab") hide (effects (font (size 1 1) (thickness 0.15))))\n'
+    # 本体の外形(組み立て図)、部品の場所(courtyard)、シルク(左右の縁。足の穴の間だけ)
+    text += '  (fp_rect (start -4.47 -3.25) (end 4.47 3.65) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))\n'
+    text += '  (fp_rect (start -5.1 -3.85) (end 5.1 3.9) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))\n'
+    text += '  (fp_line (start -4.7 -1.7) (end -4.7 0) (stroke (width 0.15) (type default)) (layer "F.SilkS"))\n'
+    text += '  (fp_line (start 4.7 -1.7) (end 4.7 0) (stroke (width 0.15) (type default)) (layer "F.SilkS"))\n'
+    # 信号のパッド(左から B12・B9・A5・B5・A9・A12。上から見て、口を手前にしたとき)
+    pads = [("B12", -2.75, 0.90), ("B9", -1.52, 0.80), ("A5", -0.50, 0.70),
+            ("B5", 0.50, 0.70), ("A9", 1.52, 0.80), ("A12", 2.75, 0.90)]
+    for number, x, width in pads:
+        text += (f'  (pad "{number}" smd rect (at {x} {pad_y:.2f}) (size {width} 1.15) '
+                 '(layers "F.Cu" "F.Paste" "F.Mask"))\n')
+    # シェルの足(GND)。長穴は縦長(y の向き)
+    for x in [-4.32, 4.32]:
+        for y in [pad_y, front_y]:
+            text += (f'  (pad "S1" thru_hole oval (at {x} {y:.2f}) (size 1 1.7) (drill oval 0.5 1.2) '
+                     '(layers "*.Cu" "*.Mask"))\n')
+    text += ')\n'
+    return name, text
+
+
 def main():
     sch = sheet_text()
     with open(os.path.join(HERE, NAME + ".kicad_sch"), "w", encoding="utf-8") as f:
@@ -1014,6 +1085,9 @@ def main():
     folder = os.path.join(HERE, NAME + ".pretty")
     os.makedirs(folder, exist_ok=True)
     fp_name, fp_text = dpj8_footprint_text()
+    with open(os.path.join(folder, fp_name + ".kicad_mod"), "w", encoding="utf-8") as f:
+        f.write(fp_text)
+    fp_name, fp_text = usbc_footprint_text()
     with open(os.path.join(folder, fp_name + ".kicad_mod"), "w", encoding="utf-8") as f:
         f.write(fp_text)
     with open(os.path.join(HERE, "fp-lib-table"), "w", encoding="utf-8") as f:

@@ -54,8 +54,11 @@
 | `CL21A226MAQNNNE_Samsung.pdf` | Samsung CL21A226MAQNNNE(22µF 25V X5R 0805、シャントのダンパの C112・C122・C132)。品番の A = X5R、A = 25V。DC バイアスの図: 4.2V で約 −45〜−50%(実際は約 11µF) |
 | `0805W8F330LT5E_UniRoyal.pdf` | UNI-ROYAL 0805W8F330LT5E(0.33Ω ±1% 1/8W 0805、ダンパの R117・R127・R137) |
 | `1N4148W_Semtech.pdf` | 1N4148W(小信号ダイオード 75V、SOD-123、ラッチの D202)。1 番がカソード |
-| `BZT52C10_CJ.pdf` | CJ BZT52C10(10V のツェナー、D3。15V が来たときだけ電源の LED を点ける)。9.4〜10.6V |
-| `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C、J1。20V 5A) |
+| `BZT52C10_CJ.pdf` | CJ BZT52C10(10V のツェナー)。初めの D3(C2103)。2026-11-30 に下の R+O の品に替えた |
+| `BZT52C10_RO.pdf` | R+O(Hongjiacheng)BZT52C10(10V のツェナー、350mW、SOD-123、D3。C19077408、JLC の Preferred なので Economic の組み立てで拡張部品の手数料がかからない)。15V が来たときだけ電源の LED を点ける。LCSC の表では 9.5〜10.5V |
+| `TYPE-C-31-M-12_HRO.pdf` | Korean Hroparts TYPE-C-31-M-12(USB-C 16 ピン、20V 5A)。2026-11-30 まで J1(CUI に替えた) |
+| `UJC-HP-3-SMT-TR_CUI.pdf` | CUI UJC-HP-3-SMT-TR(電源だけの USB-C 6 ピン、20V 3A、秋月 116438)。**2026-11-30 から J1**。Recommended PCB Layout(2 ページ): パッドの高さ 1.15mm、幅 GND 0.90・VBUS 0.80・CC 0.70mm、中心の間 GND 5.50・VBUS 3.04・CC 1.00mm。シェルの足はパッド 1.00 × 1.70mm・穴 0.50 × 1.20mm、左右 8.64mm・前後 3.80mm(後ろの足はパッドと同じ列)。本体の前の面から前の足まで 2.60mm。図は文字が線で描かれていて、テキストでは読めない |
+| `5077CR-16-SMC2_Neltron.pdf` | Neltron 5077CR-16-SMC2-BK-TR(USB-C 16 ピン、秋月 114356)。2026-11-30 に J1 の候補として比べた(使わなかった。J1 は CUI にした)。推奨の基板の寸法(パッドの位置と幅、ピンの穴 φ0.65、シェルの足の穴の位置 8.64・4.18、足の長さ 1.10・0.80、前の面から足まで 2.60)が HRO と同じ(差は 0.03mm 以内)なので、今の足の形にそのまま付く。定格の電圧が 5V と書いてある(HRO は 20V)。耐電圧は AC 100V 1 分 |
 | `XH_JST.pdf` | JST XH コネクタ(バランス端子 J2 の B4B-XH-A)。3A、2.5mm。1 ページの PC board layout(Top entry type): 穴は 3 ピン以上で φ0.9(+0.1/−0)、高さ 9.8mm。図の数字は poppler(pdftoppm)では字体がなくて出ない。PyMuPDF なら読める |
 
 SMF18A(D1)は上の `SMF_Littelfuse.pdf`(VR 18V、VBR 20.0〜22.1V、29.2V で抑える)。
