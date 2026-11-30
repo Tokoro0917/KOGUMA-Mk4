@@ -5613,7 +5613,7 @@
 		)
 		(uuid "ea781ebb-b876-4fca-987c-0b22b0b33582")
 	)
-	(label "PD_BIAS"
+	(label "PD_BIAS_L"
 		(at 48.26 152.4 180)
 		(effects
 			(font
@@ -6139,7 +6139,7 @@
 		)
 		(uuid "021c3d9f-be1d-48fa-a363-1be222fc87b4")
 	)
-	(label "PD_BIAS"
+	(label "PD_BIAS_L"
 		(at 142.24 152.4 180)
 		(effects
 			(font
@@ -6665,7 +6665,7 @@
 		)
 		(uuid "9463eb09-4313-47ba-b14d-5d78c80abb74")
 	)
-	(label "PD_BIAS"
+	(label "PD_BIAS_R"
 		(at 236.22 152.4 180)
 		(effects
 			(font
@@ -7191,7 +7191,7 @@
 		)
 		(uuid "7c27bde8-3055-4f14-a895-0e8d369ff25f")
 	)
-	(label "PD_BIAS"
+	(label "PD_BIAS_R"
 		(at 330.2 152.4 180)
 		(effects
 			(font
@@ -8621,7 +8621,7 @@
 		(color 0 0 0 0)
 		(uuid "3860119a-7370-4e6e-ad1e-8d934d0c652c")
 	)
-	(label "PD_BIAS"
+	(label "PD_BIAS_L"
 		(at 391.16 213.36 0)
 		(effects
 			(font
@@ -10305,7 +10305,7 @@
 		)
 		(uuid "12e7b321-c439-4dd0-84ae-7f04a34eaa25")
 	)
-	(text "OPA2354 の電源(100nF + 10µF をすぐそばに)と PD_BIAS(MK3 と同じ)"
+	(text "OPA2354 の電源(100nF + 10µF をすぐそばに)と PD_BIAS(MK3 と同じ)。\n2026-11-30: PD_BIAS は U74 用(R78・R79・C80 → PD_BIAS_L)と U75 用(R85・R86・C88 → PD_BIAS_R)を別々に作る。\n1つを左右で使うと、右の U75 まで約 40mm 基板の真ん中を通り、間の GND のゆれがアンプで 7〜35 倍になって出るため。それぞれアンプのそばに置き、GND はそのアンプの受光の GND と同じ所へ"
 		(exclude_from_sim no)
 		(at 299.72 172.72 0)
 		(effects
@@ -11922,4 +11922,448 @@
 		)
 	)
 	(embedded_fonts no)
-)
+
+	(symbol
+		(lib_id "KOGUMA-Mk4:+3V3A")
+		(at 373.38 231.14 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "cca91509-8157-4069-affb-67721021f10c")
+		(property "Reference" "#PWR416"
+			(at 373.38 233.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "+3V3A"
+			(at 373.38 227.33 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 373.38 231.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 373.38 231.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 373.38 231.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "99f5415a-fcc4-4ada-993c-fb6bc89de180")
+		)
+		(instances
+			(project "KOGUMA-Mk4_t24"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "#PWR416")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 373.38 234.95 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "b6c005b2-186b-4a48-82e8-7a16ff51c1e0")
+		(property "Reference" "R85"
+			(at 375.92 233.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "1k"
+			(at 375.92 236.22 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 373.38 234.95 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 373.38 234.95 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 373.38 234.95 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "2625a980-f21e-43d7-8383-1b3dea5ed6f8")
+		)
+		(pin "2"
+			(uuid "83895eea-f7e2-4e8a-aba2-9fd5b172c62e")
+		)
+		(instances
+			(project "KOGUMA-Mk4_t24"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "R85")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 373.38 242.57 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "37c5ec4c-5676-489a-bb8a-a9e64aa98a20")
+		(property "Reference" "R86"
+			(at 375.92 241.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "47"
+			(at 375.92 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 373.38 242.57 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 373.38 242.57 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 373.38 242.57 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "e2d2c385-a505-46d9-9047-d8bfb56c7796")
+		)
+		(pin "2"
+			(uuid "55ff75bc-f3d8-48f5-8983-7d89e88dcb3b")
+		)
+		(instances
+			(project "KOGUMA-Mk4_t24"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "R86")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 373.38 246.38 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "9011656b-d25d-4d8e-a36d-ec4a08614109")
+		(property "Reference" "#PWR417"
+			(at 373.38 248.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 373.38 250.19 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 373.38 246.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 373.38 246.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 373.38 246.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "e3a1cb98-52ec-4ce7-bd49-eb27a76a2f47")
+		)
+		(instances
+			(project "KOGUMA-Mk4_t24"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "#PWR417")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 383.54 242.57 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "e9e0c0ad-ea94-428d-9d2a-812e06de02dd")
+		(property "Reference" "C88"
+			(at 386.08 241.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10u"
+			(at 386.08 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 383.54 242.57 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 383.54 242.57 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 383.54 242.57 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "a4a45a10-8133-4640-9b40-a5e3299a91db")
+		)
+		(pin "2"
+			(uuid "3fdea1d5-af05-4ad6-9985-c7b9315c9632")
+		)
+		(instances
+			(project "KOGUMA-Mk4_t24"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "C88")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 383.54 246.38 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "1f74f56c-32c5-449b-af73-342bd6e4fc26")
+		(property "Reference" "#PWR418"
+			(at 383.54 248.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 383.54 250.19 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 383.54 246.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 383.54 246.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 383.54 246.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "4854d217-4be7-46e3-b541-7de668e81b10")
+		)
+		(instances
+			(project "KOGUMA-Mk4_t24"
+				(path "/b4ecac63-bf9d-5a4c-873b-2154e676a044/f53e1991-171b-5918-aa3d-1c389c2cc3a0"
+					(reference "#PWR418")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 373.38 238.76) (xy 383.54 238.76)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0872a131-7492-4919-aeb4-a239c99e0997")
+	)
+	(junction
+		(at 373.38 238.76)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "e02b0e35-5247-45d3-b8cd-fa6edac479db")
+	)
+	(wire
+		(pts
+			(xy 383.54 238.76) (xy 391.16 238.76)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "22230181-ebd0-44a2-bf31-d3f037be1e5b")
+	)
+	(junction
+		(at 383.54 238.76)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "89782603-1dc3-4dd3-8656-c7f8f8a73b33")
+	)
+	(label "PD_BIAS_R"
+		(at 391.16 238.76 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "e9bbcae3-748d-496b-a6b2-986b0d0b9f62")
+	))

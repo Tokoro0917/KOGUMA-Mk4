@@ -49,7 +49,9 @@ class ps:
 # 左の角 = No. の 8・4(LED_NUM3 D96・LED_NUM2 D95)、V 字の先 = モードの 4・2・1(LED_MODE2 D92・MODE1 D91・MODE0 D90)、右の角 = No. の 2・1(LED_NUM1 D94・LED_NUM0 D93)
 UI_LEDS = ['D96', 'D95', 'D92', 'D91', 'D90', 'D94', 'D93']
 # 壁の表示 LED(D110 FL・D111 L・D112 R・D113 FR)と状態の LED(D114・D115)の位置 (x, y, 向き)(2026-11-27)
-EXTRA_LEDS = {'D110': (22.25, 28.5, 0.0), 'D113': (22.25, -28.5, 0.0), 'D111': (38.25, 16.25, 90.0), 'D112': (38.25, -16.25, 90.0),
+# D113 は 180°(2026-11-30: L で点くようにアノードを +3V3 にしたので、抵抗 R113 につながるのがカソード(1番)になった。
+# 回して、1番のパッドを前と同じ側に置く。R113 の位置は前と同じ)
+EXTRA_LEDS = {'D110': (22.25, 28.5, 0.0), 'D113': (22.25, -28.5, 180.0), 'D111': (38.25, 16.25, 90.0), 'D112': (38.25, -16.25, 90.0),
               'D114': (36.25, 5.5, 90.0), 'D115': (36.25, -5.5, 90.0)}
 SENSORS = {'FL': ('D70', 'D74'), 'L': ('D71', 'D77'), 'R': ('D72', 'D75'), 'FR': ('D73', 'D76')}   # (発光, 受光)。回路図の値の (FL) などから
 
@@ -108,7 +110,8 @@ def write_motor_wire_fp():
 
 # 0603 のコンデンサ・抵抗を 1005 に(2026-11-23、ユーザーの決定)。実装する面積を空け、パスコンを IC のピンに近づける。
 # 3.3V にかかる 10µF・4.7µF だけ 0603 のまま(1005 は耐圧 6.3・10V の品しかなく、3.3V で実際の容量が大きく減る)
-KEEP_0603 = {'C51', 'C62', 'C78', 'C79', 'C80', 'C85', 'C91'}
+FIDUCIALS = [(37.5, 9.0), (10.5, -20.5), (-6.0, 19.0)]     # フィデューシャルの位置(機体の座標、上の面。2026-11-30)
+KEEP_0603 = {'C51', 'C62', 'C78', 'C79', 'C80', 'C85', 'C88', 'C91'}     # C88: 右の受光アンプ用の PD_BIAS_R の 10µF(2026-11-30。C80 と同じ)
 SMALL = {'"Capacitor_SMD:C_0603_1608Metric"': '"Capacitor_SMD:C_0402_1005Metric"',
          '"Resistor_SMD:R_0603_1608Metric"': '"Resistor_SMD:R_0402_1005Metric"'}
 def to_1005(t):
@@ -281,6 +284,12 @@ def build():
         h = load_fp('MountingHole:MountingHole_2.2mm_M2'); h.SetReference(f'H{i + 1}'); h.SetValue('M2'); h.Reference().SetVisible(False)
         h.SetAttributes(h.GetAttributes() | pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
         h.SetPosition(P(x, y)); b.Add(h)
+    # フィデューシャル(JLC の組み立ての位置合わせの印、基板だけの部品。2026-11-30 の配置のレビュー: 0.4mm ピッチの QFN と LGA を
+    # 0.6mm の薄い基板に載せるので、上の面に 3つ。三角形になるよう離して、空いている所に)
+    for i, (x, y) in enumerate(FIDUCIALS):
+        f = load_fp('Fiducial:Fiducial_1mm_Mask2mm'); f.SetReference(f'FID{i + 1}'); f.SetValue('Fiducial'); f.Reference().SetVisible(False)
+        f.SetAttributes(f.GetAttributes() | pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
+        f.SetPosition(P(x, y)); b.Add(f)
     # ほかの部品: 基板の右に、シートごとに並べる
     x0 = OX + 60
     sheets = {}

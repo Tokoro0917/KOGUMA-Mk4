@@ -117,7 +117,7 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 | C51 C62 | 2 | 上 | 4.7u 10V | Samsung CL10A475KP8NNNC (10V X5R) | C1705 | 0.9 | 厚さ 0.80±0.10 |
 | C54 C65 C86 C87 | 4 | 上 | 2.2u 10V | Samsung CL05A225MP5NNNC (10V X5R) | C107370 | 0.55 |  |
 | C74 C75 C76 C77 | 4 | 上 | 0.5p C0G | Murata GJM1555C1HR50BB01D (50V C0G ±0.1pF) | C76911 | 0.55 | 受光アンプの帰還。±0.05pF なら GJM1555C1HR50WB01D(C76912) |
-| C78 C79 C80 C85 C91 | 5 | 上 | 10u | Samsung CL10A106KP8NNNC (10V X5R) | C19702 | 0.9 | 厚さ 0.80±0.10。JLC Basic |
+| C78 C79 C80 C85 C88 C91 | 6 | 上 | 10u | Samsung CL10A106KP8NNNC (10V X5R) | C19702 | 0.9 | 厚さ 0.80±0.10。JLC Basic |
 | D1 | 1 | 上 | SMF13A | Littelfuse SMF13A | C315998 |  | 在庫 約3,835 |
 | D2 D90 D91 D92 D93 D94 D95 D96 D98 D110 D111 D112 D113 D114 D115 | 15 | 上 | APTD1608LSECK/J4-PF | Kingbright APTD1608LSECK/J4-PF | C5879215 | 0.95 | 1番がカソード。在庫 約660 |
 | D40 | 1 | 裏 | MBR230LSFT1G | onsemi MBR230LSFT1G | C126673 | 0.98 | 在庫 約22,400 |
@@ -131,8 +131,7 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 | J7 | 1 | 上 | DEBUG | 1.27mm 2 × 3 のピンヘッダ(縦、穴)。**手持ち**(2026-11-23) |  | 6.0 | 高さ約 5mm。電池の外。JLC の BOM には入れない |
 | NT1 | 1 | 上 | NetTie_2 | (基板のパッド。部品なし) |  |  | PGND と GND の1点 |
 | Q1 | 1 | 裏 | AO4407A | AOS AO4407A | C16072 | 1.75 | AOS のもの(UMW・MSKSEMI の同じ品番は別物)、在庫 約4,145 |
-| Q40 | 1 | 上 | IRLML6344 | Infineon IRLML6344TRPBF | C53550 |  | Infineon のもの、在庫 約39,800 |
-| Q90 | 1 | 上 | 2N7002 | CJ 2N7002 | C8545 | 1.2 | JLC Basic |
+| Q40 Q90 | 2 | 上 | IRLML6344 | Infineon IRLML6344TRPBF | C53550 |  | Infineon のもの、在庫 約39,800 |
 | R1 | 1 | 上 | 100k | UNI-ROYAL 0402WGF1003TCE | C25741 | 0.4 | JLC Basic |
 | R2 R40 R42 R50 R83 R84 R97 R98 R5 | 9 | 上 | 10k | UNI-ROYAL 0402WGF1002TCE | C25744 | 0.4 | JLC Basic |
 | R3 | 1 | 上 | 1.30k 1% | UNI-ROYAL 0402WGF1301TCE | C25866 | 0.4 | DC-DC の出力の設定 |
@@ -142,14 +141,14 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 | R22 R32 | 2 | 上 | RLM12FTCMR005 | TA-I RLM12FTCMR005 | C316225 | 0.8 | 在庫 約125,000。2026-11-26 に PMR18EZPFU5L00(LCSC の在庫 0)から替えた。±50ppm/°C、AEC-Q200 |
 | R23 R33 R41 | 3 | 上 | 100 | UNI-ROYAL 0402WGF1000TCE | C25076 | 0.4 | JLC Basic |
 | R43 | 1 | 上 | PMR18EZPFU10L0 | ROHM PMR18EZPFU10L0 | C308574 | 0.57 | 在庫 約18,000(2026-11-26)(2026-11-24 に 0.1Ω 2512 から変えた。ファンのシャント R43) |
-| R44 R78 R90 R91 R92 R93 R94 R95 R96 R99 R110 R111 R112 R113 R114 R115 | 16 | 上 | 1k | UNI-ROYAL 0402WGF1001TCE | C11702 | 0.4 | JLC Basic |
+| R44 R78 R85 R90 R91 R92 R93 R94 R95 R96 R99 R110 R111 R112 R113 R114 R115 | 17 | 上 | 1k | UNI-ROYAL 0402WGF1001TCE | C11702 | 0.4 | JLC Basic |
 | R51 R80 | 2 | 上 | 2.2 | TA-I RMS04FT2R20 | C208851 | 0.4 |  |
 | R70 R71 R72 R73 | 4 | 上 | 20 1% | UNI-ROYAL 0402WGF200JTCE | C25089 | 0.4 |  |
 | R74 R75 R76 R77 | 4 | 上 | 820k | UNI-ROYAL 0402WGF8203TCE | C67558 | 0.4 |  |
-| R79 | 1 | 上 | 47 | UNI-ROYAL 0402WGF470JTCE | C25118 | 0.4 |  |
+| R79 R86 | 2 | 上 | 47 | UNI-ROYAL 0402WGF470JTCE | C25118 | 0.4 |  |
 | SW1 | 1 | 上 | SSSS810701 | Alps Alpine SSSS810701 | C97433 |  | 在庫 約340 |
 | SW2 | 1 | 上 | TS-1088-AR02016 | XUNPU TS-1088-AR02016 | C720477 |  | JLC の Basic 部品、在庫 約450,000。2026-11-26 に TVAF06-A020B-R(LCSC になし)から替えた。ランドは同じ、位置決めの穴は使わない |
-| TP1 TP2 TP3 TP4 | 4 | 上 | UART_RX | (基板のパッド。部品なし) |  |  |  |
+| TP1 TP2 TP3 TP4 TP5 | 5 | 上 | UART_RX | (基板のパッド。部品なし) |  |  |  |
 | U1 | 1 | 上 | LXDC55FAAA-203 | Murata LXDC55FAAA-203 |  |  | **LCSC になし。生産終了の情報あり(未確認)。自分ではんだ付け**(2026-11-26、ユーザー。JLC の BOM・CPL には入れない) |
 | U2 U3 | 2 | 上 | MP6551GQB | MPS MP6551GQB |  |  | **LCSC になし**(ほかの代理店で) |
 | U4 | 1 | 上 | STM32H562RGVx | ST STM32H562RGV6 | C24262461 |  | 2026-11-26 に STM32H725RGV6(どこも在庫 0)から替えた。JLC の倉庫に 9・LCSC に 5(2026-11-26)。**事前購入で確保する** |
