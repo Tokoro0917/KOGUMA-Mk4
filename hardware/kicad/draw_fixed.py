@@ -1,5 +1,5 @@
 """基板の上に置いてある部品と、基板の外に並べた部品(IC ごとのグループ)の絵を描く(2026-11-30)
-位置が決まっている部品だけを置いた基板(make_main.py → place_caps.py のあと)を見るため。
+手で置いている途中の基板を見るため(位置が決まっている部品から置き始めた)。
 使い方(リポジトリの一番上で): python3 hardware/kicad/draw_fixed.py → hardware/kicad/KOGUMA-Mk4/fixed_parts.png"""
 import os
 import pcbnew
@@ -45,6 +45,6 @@ for f in board.GetFootprints():
             ax.text(x0 + w / 2, y0 + h / 2, ref, fontsize=4, ha='center', va='center', color='#333333')
 
 ax.set_aspect('equal'); ax.invert_yaxis(); ax.autoscale()
-ax.set_title(f'位置が決まっている部品だけを置いた基板(上の面 = 橙、裏の面 = 青、基板の外のグループ = 灰)。基板の上 {len(on_board)} 個', fontsize=11)
+ax.set_title(f'今の基板の配置(上の面 = 橙、裏の面 = 青、基板の外のグループ = 灰)。基板の上 {len(on_board)} 個', fontsize=11)
 fig.savefig(OUT, dpi=130, bbox_inches='tight')
 print(OUT); print('基板の上:', ' '.join(sorted(on_board)))
