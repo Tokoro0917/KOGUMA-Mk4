@@ -1,6 +1,6 @@
 """タイヤ24mm 用のエンコーダ基板(KOGUMA-Mk4_Encoder_t24、2026-11-21、ブランチ claude/trusting-dirac-1tdt54)を作る。
 KiCad 9 の pcbnew で動かす(Ubuntu 24.04 の KiCad は Python 3.12 向けなので /usr/bin/python3.12。3.13 では落ちる)。使い方(リポジトリの一番上で): /usr/bin/python3.12 hardware/kicad/make_encoder_t24.py
-main のエンコーダ基板(KOGUMA-Mk4_Encoder、回路は同じ: MT6835・C1・J1 のパッド7つ)をもとに、新しいディレクトリへ作る:
+KOGUMA-Mk4_Encoder_t24 の回路図(MT6835・C1・J1 のパッド7つ)と基板から、部品の位置・外形・配線を作り直す(2026-11-30 までは 15mm のエンコーダ基板 KOGUMA-Mk4_Encoder を写してから作っていた):
   - 基板 6.0 × 8.75 × 0.6mm。機体では z 8.15〜16.9(MT6835 の中心 = 車軸 z 12.0)。メイン基板(z 13.6〜14.2)の切り欠きの縁に沿って立て、上へ出す
   - J1 のパッド7つは**裏の面(B、内側。メイン基板の側)**に、ピッチ 0.8mm。**上の段(z 14.4〜16.0)と下の段(z 12.4〜13.4)の2段**。
     2026-11-25(ユーザー: 表裏どちらでもはんだで固定できるように、同じ基板で): メイン基板の上の面の上に上の段、裏の面の下に下の段。
@@ -11,11 +11,10 @@ main のエンコーダ基板(KOGUMA-Mk4_Encoder、回路は同じ: MT6835・C1�
   - 3V3・GND は、チップの下の段のピン(9・11〜13)からビアで裏へ移り、C1(0402、裏)を通って、3V3 は右の縁に沿って、GND はパッドの下の端の下を横に通ってパッドへ
   - メイン基板の側のフットプリント ENC_Base_Edge_T24(KOGUMA-Mk4.pretty)も作る
 座標は KiCad の基板の座標(y は下向き)。チップの面(F)から見て、+x が右、上の辺が y 100.0"""
-import os, shutil, math
+import os, math
 import pcbnew
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(ROOT, 'KOGUMA-Mk4_Encoder')
 DST = os.path.join(ROOT, 'KOGUMA-Mk4_Encoder_t24')
 NAME = 'KOGUMA-Mk4_Encoder_t24'
 MM = pcbnew.FromMM
@@ -34,21 +33,14 @@ PAD_X = {n: round(100.0 + PITCH * (i - 3), 4) for i, n in enumerate(ORDER)}
 SIG = {'2': 4, '3': 5, '4': 6, '5': 7, '6': 8}  # J1 のピン → MT6835 のピン(CAL, MISO, MOSI, SCK, CS)
 
 def ensure_project():
-    os.makedirs(DST, exist_ok=True)      # README.md・絵など、ここで作らないファイルは消さない
-    for fn in os.listdir(SRC):
-        s = os.path.join(SRC, fn)
-        if fn == 'README.md':
-            continue
-        proj = fn.startswith('KOGUMA-Mk4_Encoder.kicad_') and fn.split('.')[-1] in ('kicad_pro', 'kicad_sch', 'kicad_pcb')   # 記号ライブラリ(.kicad_sym)は名前を変えない
-        d = os.path.join(DST, fn.replace('KOGUMA-Mk4_Encoder.', NAME + '.') if proj else fn)
-        if os.path.isdir(s):
-            shutil.copytree(s, d, dirs_exist_ok=True)
-        else:
-            shutil.copy(s, d)
-    sch = os.path.join(DST, NAME + '.kicad_sch')     # 回路図の J1 のフットプリントを新しいものに
-    t = open(sch).read()
-    assert t.count('"KOGUMA-Mk4_Encoder:ENC_Edge"') == 1
-    open(sch, 'w').write(t.replace('"KOGUMA-Mk4_Encoder:ENC_Edge"', '"KOGUMA-Mk4_Encoder:ENC_Edge_T24"'))
+    """作り直すのに要るファイルが KOGUMA-Mk4_Encoder_t24 にそろっているか確かめる。
+    2026-11-30 まではタイヤ15mm のエンコーダ基板(KOGUMA-Mk4_Encoder)を毎回ここへ写してから作り直していたが、
+    15mm の基板を片付けたので、今の t24 のプロジェクト(回路図・基板・ライブラリ)をそのまま使う。
+    回路図はここの KOGUMA-Mk4_Encoder_t24.kicad_sch が元(J1 のフットプリントは ENC_Edge_T24)"""
+    for fn in (NAME + '.kicad_pro', NAME + '.kicad_sch', NAME + '.kicad_pcb', 'KOGUMA-Mk4_Encoder.kicad_sym', 'KOGUMA-Mk4_Encoder.pretty'):
+        assert os.path.exists(os.path.join(DST, fn)), fn
+    t = open(os.path.join(DST, NAME + '.kicad_sch'), encoding='utf-8').read()
+    assert t.count('"KOGUMA-Mk4_Encoder:ENC_Edge_T24"') == 1
 
 def edge_pad_fp():
     """エンコーダ基板の J1(裏のパッド7つ)"""

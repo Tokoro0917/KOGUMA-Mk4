@@ -1346,7 +1346,7 @@ MK4で気をつけること:
 
 ### エンコーダの基板(2026-10-29)
 
-KiCad のプロジェクトは `hardware/kicad/KOGUMA-Mk4_Encoder/`(回路図と基板)。メイン基板の側は `ENC_Base_Butt`(J5・J6)。モーターマウント v12(`docs/mount.md`)に合わせる。
+**今のエンコーダ基板はタイヤ24mm 用の `hardware/kicad/KOGUMA-Mk4_Encoder_t24/`**(メイン基板の側は `ENC_Base_Edge_T24`)。この節はタイヤ15mm のときの記録: KiCad のプロジェクトは `hardware/kicad/KOGUMA-Mk4_Encoder/`(2026-11-30 に片付けた)。メイン基板の側は `ENC_Base_Butt`(J5・J6)。モーターマウント v12(`docs/mount.md`)に合わせる。
 
 **線を使わず、エンコーダの基板をメイン基板の裏に突き当てて、表と裏の両面のパッドではんだ付けする。左右で同じ基板。**(2026-11-02 の v2。ToraNeko.Mk3 と同じ付け方)
 

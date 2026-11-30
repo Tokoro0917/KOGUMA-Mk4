@@ -1,8 +1,8 @@
 # KOGUMA-Mk4_Encoder_t24(タイヤ24mm 用のエンコーダの基板、2026-11-21)
 
-ブランチ `claude/trusting-dirac-1tdt54`(タイヤを MK3 と同じ 24mm にした機体。`docs/spec.md` の「方針の変更(2026-11-21)」)。KiCad 9.0 で開く(`KOGUMA-Mk4_Encoder_t24.kicad_pro`)。左右で同じ基板を2枚使う。
+ブランチ `claude/trusting-dirac-1tdt54`(タイヤを MK3 と同じ 24mm にした機体。`docs/spec.md` の「方針の変更(2026-11-21)」)。KiCad 10 で開く(`KOGUMA-Mk4_Encoder_t24.kicad_pro`)。左右で同じ基板を2枚使う。
 
-**回路は main の `KOGUMA-Mk4_Encoder` と同じ**(MT6835、C1 0.1µF、J1 のパッド7つ。回路図は J1 のフットプリントだけを `ENC_Edge_T24` にした)。基板は `../make_encoder_t24.py` で、main のプロジェクトを写してから作り直す(`/usr/bin/python3.12 hardware/kicad/make_encoder_t24.py`。Ubuntu 24.04 の KiCad 9 の Python は 3.12 向けで、3.13 では落ちる。作り直すたびに部品とパッドの uuid は変わる)。絵は `python3 hardware/kicad/draw_encoder_t24.py`。
+**エンコーダの回路図・基板の元はこのフォルダだけ**(2026-11-30。タイヤ15mm のエンコーダ基板 `KOGUMA-Mk4_Encoder` は片付けた。git の履歴にある、最後はコミット d09e945)。回路は 15mm のときと同じ(MT6835、C1 0.1µF、J1 のパッド7つ。J1 のフットプリントだけ `ENC_Edge_T24`)。回路図の PDF は `KOGUMA-Mk4_Encoder_t24_schematic.pdf`。基板は `../make_encoder_t24.py` で、このフォルダの回路図と基板から部品の位置・外形・配線を作り直す(2026-11-30 までは 15mm のプロジェクトを写してから作っていた。写さなくしても同じ基板になることを確かめた。`/usr/bin/python3.12 hardware/kicad/make_encoder_t24.py`。Ubuntu 24.04 の KiCad 9 の Python は 3.12 向けで、3.13 では落ちる。作り直すたびに部品とパッドの uuid は変わる)。絵は `python3 hardware/kicad/draw_encoder_t24.py`。
 
 ![エンコーダ基板 t24](encoder_t24.png)
 
