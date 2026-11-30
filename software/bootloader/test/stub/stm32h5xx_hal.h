@@ -98,21 +98,21 @@ typedef struct {
   volatile uint32_t BKP0R;
 } TAMP_TypeDef;
 
+extern GPIO_TypeDef fake_gpioa;
 extern GPIO_TypeDef fake_gpiob;
-extern GPIO_TypeDef fake_gpioc;
 extern TAMP_TypeDef fake_tamp;
+#define GPIOA (&fake_gpioa)
 #define GPIOB (&fake_gpiob)
-#define GPIOC (&fake_gpioc)
 #define TAMP (&fake_tamp)
 
+#define GPIO_PIN_2               2U
 #define GPIO_PIN_7               7U
-#define GPIO_PIN_11              11U
 #define GPIO_MODE_INPUT          0U
 #define GPIO_MODE_OUTPUT_PP      1U
 #define GPIO_NOPULL              0U
 #define GPIO_SPEED_FREQ_LOW      0U
+#define __HAL_RCC_GPIOA_CLK_ENABLE()  ((void)0)
 #define __HAL_RCC_GPIOB_CLK_ENABLE()  ((void)0)
-#define __HAL_RCC_GPIOC_CLK_ENABLE()  ((void)0)
 #define __HAL_RCC_RTCAPB_CLK_ENABLE() ((void)0)
 
 HAL_StatusTypeDef HAL_Init(void);

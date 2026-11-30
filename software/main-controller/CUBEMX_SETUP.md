@@ -79,9 +79,9 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | PC10 | GPIO_Output | Low | なし | Low | `LED_MODE2` | モードの 4(2026-11-27 に PA2 から) |
 | PA0 | GPIO_Output | Low | なし | Low | `LED_WALL_FL` | 壁の表示 FL(2026-11-27) |
 | PA1 | GPIO_Output | Low | なし | Low | `LED_WALL_L` | 壁の表示 L |
-| PA2 | GPIO_Output | Low | なし | Low | `LED_WALL_R` | 壁の表示 R |
+| PC11 | GPIO_Output | Low | なし | Low | `LED_WALL_R` | 壁の表示 R(2026-11-30 に PA2 から。基板の線が交差しないように LED_STATUS0 と入れかえ) |
 | PC13 | GPIO_Output | **High** | なし | **Low**(PC13〜15 は 2MHz 以下) | `LED_WALL_FR` | 壁の表示 FR。**L で点く**(LED のアノードが +3V3。PC13〜15 は電流を出すのに使えないので、吸う向きにした。2026-11-29) |
-| PC11 | GPIO_Output | Low | なし | Low | `LED_STATUS0` | 状態の LED 0(前の LED の左) |
+| PA2 | GPIO_Output | Low | なし | Low | `LED_STATUS0` | 状態の LED 0(前の LED の左。2026-11-30 に PC11 から) |
 | PC12 | GPIO_Output | Low | なし | Low | `LED_STATUS1` | 状態の LED 1(前の LED の右) |
 | PD12 | GPIO_Output | Low | なし | Low | `LED_NUM0` | No. の 1(2026-11-27 に PA3 から) |
 | PD11 | GPIO_Output | Low | なし | Low | `LED_NUM1` | No. の 2(2026-11-27 に PB10 から) |
@@ -157,10 +157,10 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 
 | ADC | Rank | チャンネル | ピン | 信号 | Sampling Time |
 |---|---|---|---|---|---|
-| ADC1 | 1 | IN10 | PC0 | WALL_FL | 12.5 cycles |
+| ADC1 | 1 | IN13 | PC3 | WALL_FL | 12.5 cycles |
 | ADC1 | 2 | IN11 | PC1 | WALL_L | 12.5 cycles |
 | ADC1 | 3 | IN12 | PC2 | WALL_R | 12.5 cycles |
-| ADC1 | 4 | IN13 | PC3 | WALL_FR | 12.5 cycles |
+| ADC1 | 4 | IN10 | PC0 | WALL_FR | 12.5 cycles |
 | ADC1 | 5 | IN9 | PB0 | FAN_ISENSE | 12.5 cycles |
 | ADC2 | 1 | IN4 | PC4 | MOT_L_I | 12.5 cycles |
 | ADC2 | 2 | IN18 | PA4 | MOT_R_I | 12.5 cycles |

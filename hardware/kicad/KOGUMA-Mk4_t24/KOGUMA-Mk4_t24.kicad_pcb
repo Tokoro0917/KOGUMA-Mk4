@@ -1314,7 +1314,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5p C0G"
+		(property "Value" "2.2p C0G"
 			(at 0 1.16 90)
 			(layer "F.Fab")
 			(uuid "067e6d76-6ae8-49af-9c36-d324408d5391")
@@ -10952,7 +10952,7 @@
 				)
 			)
 		)
-		(property "Value" "47"
+		(property "Value" "470"
 			(at 0 1.17 180)
 			(layer "F.Fab")
 			(uuid "1e62a375-d00e-4aaf-a5de-2ad8c9db88fc")
@@ -12022,7 +12022,7 @@
 				)
 			)
 		)
-		(property "Value" "47"
+		(property "Value" "470"
 			(at 0 1.17 180)
 			(layer "F.Fab")
 			(uuid "7326fcd0-7fc2-4c22-9579-a53146dddb57")
@@ -14655,7 +14655,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5p C0G"
+		(property "Value" "2.2p C0G"
 			(at 0 1.16 270)
 			(layer "F.Fab")
 			(uuid "5087340f-a22b-4946-a05a-615db7a0b144")
@@ -18828,7 +18828,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "10k"
 			(at 0 1.17 180)
 			(layer "F.Fab")
 			(uuid "58778678-ea9c-4f4b-a028-6387ad664970")
@@ -19106,7 +19106,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "10k"
 			(at 0 1.17 0)
 			(layer "F.Fab")
 			(uuid "aa373abc-14df-4303-9063-f12166379efb")
@@ -22569,7 +22569,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5p C0G"
+		(property "Value" "2.2p C0G"
 			(at 0 1.16 270)
 			(layer "F.Fab")
 			(uuid "899bc470-92a7-4580-81fd-9b02714c7cb5")
@@ -27139,7 +27139,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5p C0G"
+		(property "Value" "2.2p C0G"
 			(at 0 1.16 90)
 			(layer "F.Fab")
 			(uuid "74f57399-0a76-4a6a-a273-73fdf131ee48")
@@ -27805,7 +27805,7 @@
 			(size 0.925 0.25)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net 112 "WALL_FL")
+			(net 113 "WALL_FR")
 			(uuid "234734b5-d0a9-495e-9cd8-81ce260ddc3a")
 		)
 		(pad "9" smd roundrect
@@ -27829,7 +27829,7 @@
 			(size 0.925 0.25)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net 113 "WALL_FR")
+			(net 112 "WALL_FL")
 			(uuid "717113db-71dc-4f84-ac82-ae23692560ea")
 		)
 		(pad "12" smd roundrect
@@ -27869,7 +27869,7 @@
 			(size 0.925 0.25)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net 52 "LED_WALL_R")
+			(net 47 "LED_STATUS0")
 			(uuid "c24f775c-fdf4-4501-8c66-b6f353009754")
 		)
 		(pad "17" smd roundrect
@@ -28181,7 +28181,7 @@
 			(size 0.25 0.925)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net 47 "LED_STATUS0")
+			(net 52 "LED_WALL_R")
 			(uuid "c6f2795a-7490-4691-85a4-fa42b6dae902")
 		)
 		(pad "56" smd roundrect

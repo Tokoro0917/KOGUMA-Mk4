@@ -9,7 +9,7 @@ KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
 | `KOGUMA-Mk4.kicad_sch` | 一番上のシート。下のシートを並べる |
 | `power.kicad_sch` | 電源(電池 → 電源スイッチ → VBAT → 3.3V、電池の電圧の分圧) |
 | `motor.kicad_sch` | モーター(MP6551 × 2、モーターの電流は 5mΩ のシャント + INA241A3(2026-11-23))と吸引ファン(IRLML6344、0.1Ω のシャント) |
-| `sensor.kicad_sch` | センサ(A3): 壁センサの発光 4ch(OPV332 + NJU6080)、受光 4ch(SFH 229 FA + OPA2354、820kΩ ∥ 0.5pF)、PD_BIAS、IMU(LSM6DSR)、エンコーダの基板(MT6835)とのつなぎ(J5・J6、メイン基板の穴とパッド7つ) |
+| `sensor.kicad_sch` | センサ(A3): 壁センサの発光 4ch(OPV332 + NJU6080)、受光 4ch(SFH 229 FA + OPA2354、820kΩ ∥ 2.2pF。2026-11-30 に 0.5pF から)、PD_BIAS(10k + 470Ω、2026-11-30 に 1k + 47Ω から)、IMU(LSM6DSR)、エンコーダの基板(MT6835)とのつなぎ(J5・J6、メイン基板の穴とパッド7つ) |
 | `ui.kicad_sch` | 表示・入力・通信(A3): LED 7個と前の LED(D98、PB3)、ブザー、スイッチ、デバッグの端子(J7、ToraNeko.Mk3 の J6 と同じ並び)、UART_RX のテストパッド、**BLE モジュール HY0020(U5、2026-11-23)** |
 | `mcu.kicad_sch` | MCU(STM32H562RGVx。2026-11-26 に STM32H725RGVx から。LDO だけなので VCAP に 2.2µF × 2)、発振子(10MHz、CSTNE10M0G52A000R0。2026-11-26 に Z から替えた)、パスコン、BOOT0・NRST。ピンは `docs/pinmap.md` のネット名のグローバルラベルでほかのシートとつなぐ |
 | `KOGUMA-Mk4.kicad_sym` | このプロジェクト用の記号: STM32H562RGVx(2026-11-26。H725 の記号のピンの位置のまま、番号・名前を DS14258 に)、AO4407A、LXDC55FAAA-203、MP6551GQB、IRLML6344、NJU6080、OPA2354、LSM6DSR(標準の LSM6DS3 を写し、SDX を passive に)、STM32H725RGVx(標準の記号を写し、VLXSMPS を power_out、VCAP の49・66番を passive に直した)、片方向のTVS(D_TVS_Uni)、電源記号 VBAT |
@@ -74,7 +74,7 @@ KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
 | U4 MCU | 抵抗: R50(BOOT0)、R101・D100(UART_RX のプルアップと有線のダイオード、PB7 61。2026-11-26 に H562 の番号へ)、R40(nFAULT)、R81・R82(壁センサの発光のプルダウン)、R83・R84(エンコーダの CS)、R4・R5(電池の分圧)・R44(ファンの RC)・R23・R33(モーターの電流の RC の 100Ω)・R24・R25・R34・R35(CM の終端)を、それぞれの MCU のピンのそばに。コンデンサ: Y1 発振子(PH0・PH1、2.4mm)、C53 220pF(VLXSMPS 5)・L1、C50 10µF(VDDSMPS 6)、C54・C65 10µF(VFBSMPS 7、2個目は AN5419)、C57〜C61 100nF(VDD 9・22・35・51・68)、C55・C56 100nF(VCAP 33・49)、C52 100nF・C51 4.7µF・FB1・R51(VDDA 16)、C64(VBAT 1)、C63(NRST)、C62 4.7µF、ADC のフィルタ C9・C40・C23・C33(それぞれの ADC のピン) |
 | U1 DC-DC | C6 100nF・C5 10µF(VIN)、C7・C8 22µF(VOUT)、R3(FB)、**NT1(C7 の PGND のパッドのとなり)** |
 | U2・U3 MP6551 | C21・C31 100nF と C22・C32 10µF(VIN 2番)、R21・R31(SR) |
-| U74・U75 受光アンプ | C83・C84 100nF と C78・C79 10µF(V+ 8番)、帰還の 820k・0.5pF(出力と − 入力の間に、辺に沿って)。U74 に PD_BIAS_L(C80・R78・R79)。U75 の PD_BIAS_R(C88・R85・R86、2026-11-30)は t24 では `place_main_t24.py` で U74 の組と左右対称に置く |
+| U74・U75 受光アンプ | C83・C84 100nF と C78・C79 10µF(V+ 8番)、帰還の 820k・2.2pF(出力と − 入力の間に、辺に沿って)。U74 に PD_BIAS_L(C80・R78・R79)。U75 の PD_BIAS_R(C88・R85・R86、2026-11-30)は t24 では `place_main_t24.py` で U74 の組と左右対称に置く |
 | U70〜U73 NJU6080 | 100nF(VDD 6番)、Rs(3番) |
 | U76 IMU | C81(VDDIO)、C82(VDD) |
 | Q1 電源スイッチ | C1・C10・R1・R2(ゲート)、D1 TVS、C2・C3 22µF・C4 100µF(VBAT) |

@@ -5414,7 +5414,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5p C0G"
+		(property "Value" "2.2p C0G"
 			(at 63.5 125.73 90)
 			(effects
 				(font
@@ -5940,7 +5940,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5p C0G"
+		(property "Value" "2.2p C0G"
 			(at 157.48 125.73 90)
 			(effects
 				(font
@@ -6466,7 +6466,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5p C0G"
+		(property "Value" "2.2p C0G"
 			(at 251.46 125.73 90)
 			(effects
 				(font
@@ -6992,7 +6992,7 @@
 				)
 			)
 		)
-		(property "Value" "0.5p C0G"
+		(property "Value" "2.2p C0G"
 			(at 345.44 125.73 90)
 			(effects
 				(font
@@ -8270,7 +8270,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "10k"
 			(at 375.92 210.82 0)
 			(effects
 				(font
@@ -8339,7 +8339,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "47"
+		(property "Value" "470"
 			(at 375.92 218.44 0)
 			(effects
 				(font
@@ -10294,7 +10294,7 @@
 		)
 		(uuid "f778d028-1ba1-4753-bf42-96ef736e6f8b")
 	)
-	(text "受光: SFH 229 FA を OPA2354(100MHz)で電流-電圧変換(820kΩ ∥ 0.5pF C0G、帯域 約390kHz、1% まで 約1.9µs)。+ 入力に PD_BIAS(約0.148V)。MK3 は AD8606 + 2.2pF で 約8µs。\n0.5pF は浮遊容量が効くので実機で波形を見て決める。アンプとフォトダイオードはモーター・SMPS の電流の通り道から離し、GND は1点でつなぐ。"
+	(text "受光: SFH 229 FA を OPA2354(100MHz)で電流-電圧変換(820kΩ ∥ 2.2pF C0G、帯域 約88kHz、MK3 と同じ)。+ 入力に PD_BIAS(約0.148V)。\n2026-11-30 に 0.5pF から戻した(SFH 229 FA の tr・tf は 6µs で、アンプだけ速くしても読む時刻は変わらず、ノイズのゲインが 35 → 約9倍)。アンプとフォトダイオードはモーター・SMPS の電流の通り道から離し、GND は1点でつなぐ。"
 		(exclude_from_sim no)
 		(at 25.4 110.49 0)
 		(effects
@@ -10305,7 +10305,7 @@
 		)
 		(uuid "12e7b321-c439-4dd0-84ae-7f04a34eaa25")
 	)
-	(text "OPA2354 の電源(100nF + 10µF をすぐそばに)と PD_BIAS(MK3 と同じ)。\n2026-11-30: PD_BIAS は U74 用(R78・R79・C80 → PD_BIAS_L)と U75 用(R85・R86・C88 → PD_BIAS_R)を別々に作る。\n1つを左右で使うと、右の U75 まで約 40mm 基板の真ん中を通り、間の GND のゆれがアンプで 7〜35 倍になって出るため。それぞれアンプのそばに置き、GND はそのアンプの受光の GND と同じ所へ"
+	(text "OPA2354 の電源(100nF + 10µF をすぐそばに)と PD_BIAS(10k + 470Ω で 0.148V。2026-11-30 に MK3 の 1k + 47Ω から。+ 入力には電流がほぼ流れないので、流れっぱなしの電流を 1/10 に)。\n2026-11-30: PD_BIAS は U74 用(R78・R79・C80 → PD_BIAS_L)と U75 用(R85・R86・C88 → PD_BIAS_R)を別々に作る。\n1つを左右で使うと、右の U75 まで約 40mm 基板の真ん中を通り、間の GND のゆれがアンプで 7〜35 倍になって出るため。それぞれアンプのそばに置き、GND はそのアンプの受光の GND と同じ所へ"
 		(exclude_from_sim no)
 		(at 299.72 172.72 0)
 		(effects
@@ -12006,7 +12006,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "10k"
 			(at 375.92 236.22 0)
 			(effects
 				(font
@@ -12075,7 +12075,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "47"
+		(property "Value" "470"
 			(at 375.92 243.84 0)
 			(effects
 				(font

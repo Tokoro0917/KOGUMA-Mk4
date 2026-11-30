@@ -95,10 +95,10 @@ void MX_ADC1_Init(void)
 {
   adc_common_init(&hadc1, ADC1);
   regular_channel(&hadc1, ADC_CHANNEL_9, ADC_SAMPLETIME_12CYCLES_5);   /* PB0 FAN_ISENSE */
-  injected_channel(&hadc1, ADC_CHANNEL_10, ADC_INJECTED_RANK_1);        /* PC0 WALL_FL */
+  injected_channel(&hadc1, ADC_CHANNEL_13, ADC_INJECTED_RANK_1);        /* PC3 WALL_FL(2026-11-30 に PC0 から) */
   injected_channel(&hadc1, ADC_CHANNEL_11, ADC_INJECTED_RANK_2);        /* PC1 WALL_L */
   injected_channel(&hadc1, ADC_CHANNEL_12, ADC_INJECTED_RANK_3);        /* PC2 WALL_R */
-  injected_channel(&hadc1, ADC_CHANNEL_13, ADC_INJECTED_RANK_4);        /* PC3 WALL_FR */
+  injected_channel(&hadc1, ADC_CHANNEL_10, ADC_INJECTED_RANK_4);        /* PC0 WALL_FR(2026-11-30 に PC3 から) */
 }
 
 /* ADC2: injected = 左右のモーターの電流・CMS、regular = 電池の電圧 */
