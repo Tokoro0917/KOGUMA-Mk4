@@ -3,3 +3,9 @@ __pycache__/
 docs/calc/frame/results/pocket_*.npy
 *.kicad_prl
 node_modules/
+# KiCad が作るファイル(2026-11-30): ローカルの履歴(KiCad 10)、ファイルを開いている印、フットプリントの一覧のキャッシュ、バックアップ、自動保存
+.history/
+*.lck
+fp-info-cache
+*-backups/
+_autosave-*
