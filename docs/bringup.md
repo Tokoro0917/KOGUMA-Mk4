@@ -261,8 +261,13 @@ STLINK の仮想 COM の送る側の線を **TP1** につなぐ(ダイオード 
 探索のターン(モード2)、最短走行のターン(モード3)を、PC から値を変えてくり返す(`software/main-controller/README.md` のモード一覧の 2・3)。
 
 ```bash
-python tools/mouse.py run turn_test 1 turn.big90.post_mm=2.5
+python tools/tune.py --port COM5 big90         ← 大回り 90° を、ずれが 1mm より小さくなるまでくり返す(6 回まで)
+python tools/tune.py --port COM5 big90 --save  ← 合ったら set と save で機体に残す
+python tools/mouse.py run turn_test 1 turn.big90.post_mm=2.5   ← 1 回だけ、値を決めて走らせる
 ```
+
+`tune.py` は 1 回ごとに「機体を置いて、前センサに手をかざして離す」と出すので、そのとおりに置き直す。合わせられるのは
+`big90`・`big180`・`out45`・`out135`(斜めの上で止まる `in45`・`in135`・`v90` は、モード3 で走らせてログで見る)。
 
 走り終わると届くログと、出口のずれ(`#BEGIN TURN_EXIT`。`logs/…_turn_exit.txt`)が `logs/` に保存される。
 大回り 90°・180°、斜め出 45°・135°(No.1・2・5・6)は、**止まる区画の左・右・前に壁を置く**(どこで止まるかは `App/sys/turn_test.c` の「置き方」)。

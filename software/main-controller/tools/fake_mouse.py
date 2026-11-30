@@ -6,13 +6,21 @@ TCP の 5000 番で待ち、走るプログラムとブートローダのふり�
     python tools/mouse.py --port socket://localhost:5000 status
     python tools/mouse.py --port socket://localhost:5000 run turn_test right90
     python tools/mouse.py --port socket://localhost:5000 fw some.bin
+    python tools/tune.py --port socket://localhost:5000 big90      ← ターンの調整(TURN_EXIT を返す)
 --drop 30 を付けると、書き込みの 30 行目を落とす(送り直しを試す)。
 """
 import argparse
 import base64
 import math
+import random
 import socket
 import zlib
+
+# turn_test の No. → (ターンの名前, 曲がる角度 [deg])。tools/tune.py と同じ
+TURN_OF_NUMBER = {1: ('big90', 90.0), 2: ('big180', 180.0), 5: ('out45', 45.0), 6: ('out135', 135.0)}
+# にせの機体の「正しい値」(前距離・後距離に足すと、ずれが 0 になる値 [mm])。tune.py がここに近づけば合っている
+TRUE_PRE_MM = 3.0
+TRUE_POST_MM = -2.0
 
 
 def sample_log(kind):
@@ -38,6 +46,9 @@ class FakeMouse:
     def __init__(self, drop_line):
         self.in_boot = False
         self.params = {'turn90.entry_acc': '0.65'}
+        for name, _angle in TURN_OF_NUMBER.values():
+            self.params[f'turn.{name}.pre_mm'] = '0'
+            self.params[f'turn.{name}.post_mm'] = '0'
         self.drop_line = drop_line
         self.line_count = 0
         self.image = bytearray()
@@ -55,6 +66,8 @@ class FakeMouse:
             words = line.split()
             self.params[words[1]] = words[2]
             return ['#OK set ' + words[1]]
+        if line == 'save':
+            return ['#OK save']
         if line == 'get params':
             result = []
             for name in self.params:
@@ -62,12 +75,44 @@ class FakeMouse:
             return result + ['#OK get params']
         if line.startswith('get log'):
             return sample_log('run')
+        if line.startswith('run turn_test '):
+            return self.turn_test(line)
         if line.startswith('run '):
             return ['#OK run', '#EVENT run_done'] + sample_log('tune')
         if line.startswith('fw begin '):
             self.in_boot = True            # 印を書いてリセットしたふり
             return ['#BOOT ready']
         return ['#ERR unknown command: ' + line]
+
+    def turn_test(self, line):
+        """run turn_test <No.> 名前=値 …: 前距離・後距離から出口のずれを作って、TURN_EXIT を返す(App/sys/turn_test.c と同じ形)。
+        ずれの作り方は tools/tune.py の先頭のコメントの式(前距離を d 長くすると、前へ d × cosθ、左へ −d × sinθ)"""
+        words = line.split()
+        number = int(words[2])
+        if number not in TURN_OF_NUMBER:
+            return [f'#OK run 3 {number}', '#EVENT run_done'] + sample_log('tune')
+        name, angle_deg = TURN_OF_NUMBER[number]
+        pre_mm = float(self.params[f'turn.{name}.pre_mm'])
+        post_mm = float(self.params[f'turn.{name}.post_mm'])
+        for word in words[3:]:                    # その 1 回だけの値
+            key, value = word.split('=')
+            if key == f'turn.{name}.pre_mm':
+                pre_mm = float(value)
+            if key == f'turn.{name}.post_mm':
+                post_mm = float(value)
+        sin_value = math.sin(math.radians(angle_deg))
+        cos_value = math.cos(math.radians(angle_deg))
+        gap_mm = (TRUE_PRE_MM - pre_mm) * cos_value + (TRUE_POST_MM - post_mm) + random.uniform(-0.2, 0.2)
+        shift_mm = (TRUE_PRE_MM - pre_mm) * sin_value + random.uniform(-0.2, 0.2)
+        left_mm = 84.0 - shift_mm
+        right_mm = 84.0 + shift_mm
+        front_mm = 84.0 + gap_mm
+        return [f'#OK run 3 {number}',
+                f'#BEGIN TURN_EXIT no={number} set=1 diag=0',
+                'left_shift_mm,front_gap_mm,wall_angle_deg,imu_angle_error_deg,wall_L,wall_R,wall_F,'
+                'left_mm,right_mm,front_left_mm,front_right_mm',
+                f'{shift_mm:.1f},{gap_mm:.1f},0.30,0.05,1,1,1,{left_mm:.1f},{right_mm:.1f},{front_mm:.1f},{front_mm:.1f}',
+                '#END TURN_EXIT']
 
     def handle_boot(self, line):
         """ブートローダのふり(software/bootloader/App/boot_lines.c と同じ返事)"""

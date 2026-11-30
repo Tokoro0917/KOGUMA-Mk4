@@ -10,6 +10,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 - 無線(BLE)とブートローダ: [../../docs/ble.md](../../docs/ble.md)。ブートローダは [../bootloader/](../bootloader/README.md)、HY0020 は [../ble/](../ble/README.md)、無線で書き込む道具は [tools/fw.py](tools/fw.py)
 - ビューア(ログを見る・コマンドを送る・書き込む。Chrome・Edge で開く): [../viewer/](../viewer/README.md)
 - 壁までの距離の表を作る道具: [tools/wall_table.py](tools/wall_table.py)(`docs/bringup.md` の 8 章で保存したファイルから、`ctrl/wall_dist.c` に貼る行を出す)
+- ターンの前距離・後距離を合わせる道具: [tools/tune.py](tools/tune.py)(`run turn_test` で走らせ、届いた `TURN_EXIT` から次の値を計算してくり返す。2026-11-30)
 - コマンドで動かす道具: [tools/mouse.py](tools/mouse.py)(状態・コマンド・走らせてログを取る・書き込み・ログのまとめ。Claude が作者の PC の上で動かせるように作った)。試すときは、にせの機体 [tools/fake_mouse.py](tools/fake_mouse.py) を相手にする
 - コードの書き方: リポジトリの一番上の [CLAUDE.md](../../CLAUDE.md)(ToraNeko と同じ)
 - **実機の立ち上げの手順**: [../../docs/bringup.md](../../docs/bringup.md)(基板ができたら、上から順に。2026-11-30)
@@ -117,7 +118,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | 9 | 探索走行、モード、ログ、フェイルセーフ、保存 | 書いた | 16 × 16 で通す。電源を切っても迷路が残る |
 | 10 | コマンドと値の保存 | 書いた(`get params` で一覧) | `set` → `save` → 入れ直しても残る |
 | 11 | BLE | `@link` を見て状態の LED 0 に出す。走り終わりに自動で送る | 無線で同じことができる |
-| 12 | ターンの自動調整 | `run turn_test <No.> turn.<ターン>.pre_mm=… post_mm=…` で走り、ログが戻る | PC から値を変えてくり返す |
+| 12 | ターンの自動調整 | `run turn_test <No.> turn.<ターン>.pre_mm=… post_mm=…` で走り、ログと出口のずれ(`TURN_EXIT`)が戻る。PC の `tools/tune.py` が次の値を計算してくり返す(にせの機体で試した) | `tune.py` で、ずれが 1mm より小さくなる |
 | 13 | ブートローダと無線の書き込み | 走るプログラムの側(0x08010000、`fw begin` で印を書いてリセット、起動の `#STATUS`)も書いた | `fw.py`・ビューアで書ける |
 
 2026-11-29 に足したもの: 探索の判断のログ(`get explore`)、ログを Flash に残す(走り終わりに自動。電源を入れ直しても `get log`・`get explore` で出せる)、ターンの前距離・後距離を `set` で変える(`turn.*`)、電池の電流の見張り(7.5A)・モーターの温度の見張り(I²t)・回生の制限(`ctrl/current_ctrl.c`)、速さのフィードバックに加速度を使う切り替え(`set ctrl.use_accel 1`)、吸引探索(モード0 No.7・8)。
