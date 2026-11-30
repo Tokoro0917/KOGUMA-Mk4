@@ -4,7 +4,7 @@
 
 ケースは [mechanical/charger_case/](../../../mechanical/charger_case/README.md)。
 
-KiCad 9 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。回路図は KiCad 7 の形式で作ったので、初めて開くと新しい形式に変換される。**基板(`.kicad_pcb`)は 2026-11-30 に J1 を替えたとき KiCad 10 で保存したので、KiCad 10 の形式**(KiCad 9 では開けないことがある。そのときは KiCad 10 を入れる)。
+KiCad 10 で開く(`KOGUMA-Mk4_Charger.kicad_pro`)。回路図は KiCad 7 の形式で作ったので、初めて開くと新しい形式に変換される。**基板(`.kicad_pcb`)は 2026-11-30 に J1 を替えたとき KiCad 10 で保存したので、KiCad 10 の形式**(KiCad 9 では開けない)。
 
 **J1(USB-C)は 2026-11-30 に CUI UJC-HP-3-SMT-TR(電源だけの 6 ピン、20V 3A、秋月 116438)に替えた**(前は HRO の TYPE-C-31-M-12、16 ピン)。この充電器は D+・D−・SBU を使わないので 6 ピンで足りる。J1 は LCSC にないので、作者が秋月で買って手ではんだ付けする(JLC の BOM・CPL には入れない)。替えたとき: 回路図は `gen_charger_sch.py` で作り直し(J1 のほかは変わらないことを差分で確かめた)、基板は J1 の足の形を入れ替えて、J1 から出る線(CC1・CC2・VBUS・GND)だけを引き直した。ERC エラー 0、DRC エラー 0・つながっていないもの 0・回路図との食い違い 0、`check_charger_net.py` は一致。
 
