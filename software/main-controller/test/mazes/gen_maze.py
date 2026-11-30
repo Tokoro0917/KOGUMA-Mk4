@@ -149,8 +149,10 @@ def to_text(north, east, in_goal):
     return "\n".join(lines) + "\n"
 
 
-for name, seed, gx, gy, gw, gh, ratio in MAZES:
-    north, east, in_goal = make_maze(seed, gx, gy, gw, gh, ratio)
-    with open(name, "w") as f:
-        f.write(to_text(north, east, in_goal))
-    print("wrote", name)
+# 走らせたときだけ書く(tools/sim_maze_sweep.py が make_maze()・to_text() を使うために読み込んだときは書かない)
+if __name__ == "__main__":
+    for name, seed, gx, gy, gw, gh, ratio in MAZES:
+        north, east, in_goal = make_maze(seed, gx, gy, gw, gh, ratio)
+        with open(name, "w") as f:
+            f.write(to_text(north, east, in_goal))
+        print("wrote", name)

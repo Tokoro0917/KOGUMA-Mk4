@@ -75,7 +75,7 @@ typedef struct {
 static const turn_shape_t TURNS[TURN_COUNT] = {
   {"大回り 90°", "BIG90", 90.0f, CELL_MM, CELL_MM, BIG90_SPEED_MM_S, BIG90_ALPHA_DEG_S2, TURN_MARGIN_MM},
   /* 大回り 180° の幅は、実機で内側を走る分（BIG180_WIDTH_ADJUST_MM）だけ広く計算する（config/turn_params.h） */
-  {"大回り 180°", "BIG180", 180.0f, CELL_MM + BIG180_WIDTH_ADJUST_MM, 0.0f, BIG180_SPEED_MM_S, BIG180_ALPHA_DEG_S2, TURN_MARGIN_MM},
+  {"大回り 180°", "BIG180", 180.0f, CELL_MM + BIG180_WIDTH_ADJUST_MM, 0.0f, BIG180_SPEED_MM_S, BIG180_ALPHA_DEG_S2, BIG180_STRAIGHT_MIN_MM},
   {"斜め入り 45°", "IN45", 45.0f, HALF_CELL_MM, CELL_MM, IN45_SPEED_MM_S, IN45_ALPHA_DEG_S2, TURN_MARGIN_MM},
   {"斜め入り 135°", "IN135", 135.0f, CELL_MM, HALF_CELL_MM, IN135_SPEED_MM_S, IN135_ALPHA_DEG_S2, TURN_MARGIN_MM},
   {"斜め出 45°", "OUT45", 45.0f, HALF_CELL_MM / SQRT2_F, 3.0f * HALF_CELL_MM / SQRT2_F, OUT45_SPEED_MM_S, OUT45_ALPHA_DEG_S2, OUT45_STRAIGHT_MIN_MM},
@@ -86,7 +86,7 @@ static const turn_shape_t TURNS[TURN_COUNT] = {
 /* 組 2（7 つとも 1000mm/s。config/turn_params.h の T1000_…）。形の決め方は組 1 と同じ */
 static const turn_shape_t TURNS_1000[TURN_COUNT] = {
   {"大回り 90°", "T1000_BIG90", 90.0f, CELL_MM, CELL_MM, T1000_BIG90_SPEED_MM_S, T1000_BIG90_ALPHA_DEG_S2, TURN_MARGIN_MM},
-  {"大回り 180°", "T1000_BIG180", 180.0f, CELL_MM + T1000_BIG180_WIDTH_ADJUST_MM, 0.0f, T1000_BIG180_SPEED_MM_S, T1000_BIG180_ALPHA_DEG_S2, TURN_MARGIN_MM},
+  {"大回り 180°", "T1000_BIG180", 180.0f, CELL_MM + T1000_BIG180_WIDTH_ADJUST_MM, 0.0f, T1000_BIG180_SPEED_MM_S, T1000_BIG180_ALPHA_DEG_S2, BIG180_STRAIGHT_MIN_MM},
   {"斜め入り 45°", "T1000_IN45", 45.0f, HALF_CELL_MM, CELL_MM, T1000_IN45_SPEED_MM_S, T1000_IN45_ALPHA_DEG_S2, TURN_MARGIN_MM},
   {"斜め入り 135°", "T1000_IN135", 135.0f, CELL_MM, HALF_CELL_MM, T1000_IN135_SPEED_MM_S, T1000_IN135_ALPHA_DEG_S2, TURN_MARGIN_MM},
   {"斜め出 45°", "T1000_OUT45", 45.0f, HALF_CELL_MM / SQRT2_F, 3.0f * HALF_CELL_MM / SQRT2_F, T1000_OUT45_SPEED_MM_S, T1000_OUT45_ALPHA_DEG_S2, T1000_OUT45_STRAIGHT_MIN_MM},
@@ -97,7 +97,7 @@ static const turn_shape_t TURNS_1000[TURN_COUNT] = {
 /* 組 5（ゆるいターン 1300mm/s・きついターン 1100mm/s。config/turn_params.h の T1300_…。2026-11-21）。形の決め方は組 1 と同じ */
 static const turn_shape_t TURNS_1300[TURN_COUNT] = {
   {"大回り 90°", "T1300_BIG90", 90.0f, CELL_MM, CELL_MM, T1300_BIG90_SPEED_MM_S, T1300_BIG90_ALPHA_DEG_S2, TURN_MARGIN_MM},
-  {"大回り 180°", "T1300_BIG180", 180.0f, CELL_MM + T1300_BIG180_WIDTH_ADJUST_MM, 0.0f, T1300_BIG180_SPEED_MM_S, T1300_BIG180_ALPHA_DEG_S2, TURN_MARGIN_MM},
+  {"大回り 180°", "T1300_BIG180", 180.0f, CELL_MM + T1300_BIG180_WIDTH_ADJUST_MM, 0.0f, T1300_BIG180_SPEED_MM_S, T1300_BIG180_ALPHA_DEG_S2, BIG180_STRAIGHT_MIN_MM},
   {"斜め入り 45°", "T1300_IN45", 45.0f, HALF_CELL_MM, CELL_MM, T1300_IN45_SPEED_MM_S, T1300_IN45_ALPHA_DEG_S2, TURN_MARGIN_MM},
   {"斜め入り 135°", "T1300_IN135", 135.0f, CELL_MM, HALF_CELL_MM, T1300_IN135_SPEED_MM_S, T1300_IN135_ALPHA_DEG_S2, TURN_MARGIN_MM},
   {"斜め出 45°", "T1300_OUT45", 45.0f, HALF_CELL_MM / SQRT2_F, 3.0f * HALF_CELL_MM / SQRT2_F, T1300_OUT45_SPEED_MM_S, T1300_OUT45_ALPHA_DEG_S2, T1300_OUT45_STRAIGHT_MIN_MM},
@@ -108,7 +108,7 @@ static const turn_shape_t TURNS_1300[TURN_COUNT] = {
 /* 組 6（ゆるいターン 1400mm/s・きついターン 1200mm/s。config/turn_params.h の T1400_…。2026-11-21）。形の決め方は組 1 と同じ */
 static const turn_shape_t TURNS_1400[TURN_COUNT] = {
   {"大回り 90°", "T1400_BIG90", 90.0f, CELL_MM, CELL_MM, T1400_BIG90_SPEED_MM_S, T1400_BIG90_ALPHA_DEG_S2, TURN_MARGIN_MM},
-  {"大回り 180°", "T1400_BIG180", 180.0f, CELL_MM + T1400_BIG180_WIDTH_ADJUST_MM, 0.0f, T1400_BIG180_SPEED_MM_S, T1400_BIG180_ALPHA_DEG_S2, TURN_MARGIN_MM},
+  {"大回り 180°", "T1400_BIG180", 180.0f, CELL_MM + T1400_BIG180_WIDTH_ADJUST_MM, 0.0f, T1400_BIG180_SPEED_MM_S, T1400_BIG180_ALPHA_DEG_S2, BIG180_STRAIGHT_MIN_MM},
   {"斜め入り 45°", "T1400_IN45", 45.0f, HALF_CELL_MM, CELL_MM, T1400_IN45_SPEED_MM_S, T1400_IN45_ALPHA_DEG_S2, TURN_MARGIN_MM},
   {"斜め入り 135°", "T1400_IN135", 135.0f, CELL_MM, HALF_CELL_MM, T1400_IN135_SPEED_MM_S, T1400_IN135_ALPHA_DEG_S2, TURN_MARGIN_MM},
   {"斜め出 45°", "T1400_OUT45", 45.0f, HALF_CELL_MM / SQRT2_F, 3.0f * HALF_CELL_MM / SQRT2_F, T1400_OUT45_SPEED_MM_S, T1400_OUT45_ALPHA_DEG_S2, T1400_OUT45_STRAIGHT_MIN_MM},
@@ -241,6 +241,112 @@ static int calculate(void)
   return 0;
 }
 
+/* ---------------------------------------------------------------------------
+ * 柱とのすきま(2026-11-29。test/sim_maze.c で、大回り 180° が柱に当たったのを見て足した)
+ * 前距離 → スラローム → 後距離の理想の通り道を 1 周期ずつたどり、機体の四角と、まわりの柱(12mm 角)の
+ * いちばん近いすきまを求める。柱の並び(始めた位置と向きから見て、前へ・左へ):
+ *   - 区画のまん中から始めるターン(大回り・斜め入り): 柱は (±90 + 180i, ±90 + 180j)
+ *   - 壁の辺のまん中から斜めに始めるターン(斜め出・V90): 壁の辺に沿った向きを X・Y とすると、柱は (X, Y) = (180i, 90 + 180j)。
+ *     機体はこの辺を 45° で横切っているので、前へ = (X + Y)/√2、左へ = (−X + Y)/√2
+ * 壁は見ていない(通り道の区画には、ターンの決まりで壁がない。外側の壁までの余裕は sim_maze で見る)
+ * ------------------------------------------------------------------------- */
+
+#define BODY_FRONT_MM 42.0f        /* 機体の四角(タイヤの軸から前へ。test/sim_maze.c と同じ) */
+#define BODY_BACK_MM 49.0f
+#define BODY_HALF_WIDTH_MM 33.3f
+#define POST_HALF_MM 6.0f          /* 柱の半分の大きさ */
+#define POST_GAP_MIN_MM 10.0f      /* 理想の通り道で、柱とのすきまがこれより小さければ失敗(実機は制御のずれで内側・外側へ数 mm ずれる) */
+
+/* 機体から見た点 (forward, left) と、機体の四角とのあいだの距離(中なら 0) */
+static float distance_to_body(float forward_mm, float left_mm)
+{
+  float out_forward = 0.0f;
+  if (forward_mm > BODY_FRONT_MM) {
+    out_forward = forward_mm - BODY_FRONT_MM;
+  } else if (forward_mm < -BODY_BACK_MM) {
+    out_forward = -BODY_BACK_MM - forward_mm;
+  }
+  float out_left = 0.0f;
+  if (left_mm > BODY_HALF_WIDTH_MM) {
+    out_left = left_mm - BODY_HALF_WIDTH_MM;
+  } else if (left_mm < -BODY_HALF_WIDTH_MM) {
+    out_left = -BODY_HALF_WIDTH_MM - left_mm;
+  }
+  return sqrtf(out_forward * out_forward + out_left * out_left);
+}
+
+/* 機体が (x, y)・向き heading_rad(始めた位置・向きから見て。x が前、y が左)にいるとき、まわりの柱とのいちばん近いすきま */
+static float post_gap_at(float x_mm, float y_mm, float heading_rad, bool diagonal_start)
+{
+  float smallest = 1000.0f;
+  for (int i = -3; i <= 3; i++) {
+    for (int j = -3; j <= 3; j++) {
+      float post_forward = 0.0f;
+      float post_left = 0.0f;
+      if (diagonal_start) {
+        float post_x = i * CELL_MM;
+        float post_y = HALF_CELL_MM + j * CELL_MM;
+        post_forward = (post_x + post_y) / SQRT2_F;
+        post_left = (-post_x + post_y) / SQRT2_F;
+      } else {
+        post_forward = HALF_CELL_MM + i * CELL_MM;
+        post_left = HALF_CELL_MM + j * CELL_MM;
+      }
+      /* 柱の中心を、機体から見た位置に直す(機体の位置を引いて、向きの分だけ逆に回す) */
+      float dx = post_forward - x_mm;
+      float dy = post_left - y_mm;
+      float body_forward = dx * cosf(heading_rad) + dy * sinf(heading_rad);
+      float body_left = -dx * sinf(heading_rad) + dy * cosf(heading_rad);
+      float gap = distance_to_body(body_forward, body_left) - POST_HALF_MM;
+      if (gap < smallest) {
+        smallest = gap;
+      }
+    }
+  }
+  return smallest;
+}
+
+/* ターンを前距離 → スラローム → 後距離の順にたどり、柱とのいちばん近いすきま [mm] を返す */
+static float turn_post_gap(const turn_shape_t *turn, float omega_deg_s, float pre_mm, float post_mm, bool diagonal_start)
+{
+  float smallest = 1000.0f;
+  float step_mm = 1.0f;
+  /* 1. 前距離(まっすぐ前へ) */
+  for (float s = 0.0f; s <= pre_mm; s = s + step_mm) {
+    float gap = post_gap_at(s, 0.0f, 0.0f, diagonal_start);
+    if (gap < smallest) {
+      smallest = gap;
+    }
+  }
+  /* 2. スラローム(trajectory.c で 1 周期ずつ) */
+  float x_mm = pre_mm;
+  float y_mm = 0.0f;
+  trajectory_reset();
+  trajectory_start_slalom(turn->angle_deg, turn->speed_mm_s, omega_deg_s, turn->alpha_deg_s2);
+  int steps = 0;
+  do {
+    trajectory_update();
+    float heading_rad = trajectory_get_angle_deg() * PI_F / 180.0f;
+    x_mm = x_mm + trajectory_get_speed_mm_s() * cosf(heading_rad) * CTRL_PERIOD_S;
+    y_mm = y_mm + trajectory_get_speed_mm_s() * sinf(heading_rad) * CTRL_PERIOD_S;
+    float gap = post_gap_at(x_mm, y_mm, heading_rad, diagonal_start);
+    if (gap < smallest) {
+      smallest = gap;
+    }
+    steps = steps + 1;
+  } while (!trajectory_is_done() && steps < MAX_STEPS);
+  /* 3. 後距離(曲がり終わった向きにまっすぐ) */
+  float end_heading_rad = turn->angle_deg * PI_F / 180.0f;
+  for (float s = 0.0f; s <= post_mm; s = s + step_mm) {
+    float gap = post_gap_at(x_mm + s * cosf(end_heading_rad), y_mm + s * sinf(end_heading_rad), end_heading_rad,
+                            diagonal_start);
+    if (gap < smallest) {
+      smallest = gap;
+    }
+  }
+  return smallest;
+}
+
 /* config/turn_params.h の値で、ターンが決めた位置・向きで終わるかを調べる（ずれ 0.5mm まで） */
 static void check_turn(const turn_shape_t *turn, float omega_deg_s, float pre_mm, float post_mm)
 {
@@ -255,6 +361,11 @@ static void check_turn(const turn_shape_t *turn, float omega_deg_s, float pre_mm
          turn->target_left_mm, turn->target_forward_mm);
   check(fabsf(error_left_mm) < 0.5f && fabsf(error_forward_mm) < 0.5f, "決めた位置で終わる（±0.5mm）");
   check(pre_mm >= 0.0f && post_mm >= 0.0f, "前距離・後距離が 0 以上");
+  /* 斜め出・V90 は、壁の辺のまん中から斜めに始まる(柱の並びが違う) */
+  bool diagonal_start = strstr(turn->name, "斜め出") != NULL || strstr(turn->name, "V90") != NULL;
+  float gap_mm = turn_post_gap(turn, omega_deg_s, pre_mm, post_mm, diagonal_start);
+  printf("  %-16s 柱とのすきま(理想の通り道) %.1f mm\n", "", gap_mm);
+  check(gap_mm >= POST_GAP_MIN_MM, "理想の通り道で、柱から 10mm 以上離れている(制御のずれの分の余裕)");
   check(fabsf(trajectory_get_angle_deg() - turn->angle_deg) < 0.01f, "ちょうど決めた角度だけ曲がる");
 }
 

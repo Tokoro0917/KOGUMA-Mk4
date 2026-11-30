@@ -34,7 +34,7 @@
 | ビルド | `cmake --preset Debug && cmake --build --preset Debug`(CubeMX が作る `CMakePresets.json`)。成果物は `build/Debug/KOGUMA-Mk4.elf` |
 | ライブラリ | STM32 HAL。20kHz の割り込みの中で重い所は、必要になったら LL・レジスタに置き換える |
 | 書き込み・デバッグ | STLINK-V3MODS(J7、ToraNeko の J6 と同じ並び)。printf とログは UART → STLINK の仮想 COM ポート |
-| CI | ToraNeko と同じ 2 つ: **firmware-build**(ARM のビルド、警告が 1 つでもあれば失敗、プログラムの大きさが Flash のセクタ 1〜3(384KB)に収まるか)と **maze-test**(PC のテスト、12章) |
+| CI | `.github/workflows/firmware-build.yml`。ToraNeko と同じ **build**(ARM のビルド、警告が 1 つでもあれば失敗、プログラムが 0x08010000 からの 448KB に収まるか)と **maze-test**(PC のテスト、12章)に、MK4 で **bootloader**(ブートローダのビルドと PC のテスト)と **viewer-test**(ビューアの試験、`BRINGUP.md` の PC の命令)を足した(2026-11-30 に直した) |
 | push の前 | 必ずビルドを通す(`App/` は `-Wall -Wextra` で警告なし) |
 
 ## 2. フォルダ(ToraNeko と同じ形)
@@ -270,7 +270,7 @@ ToraNeko は 2kHz の割り込み 1 つで制御を回す。MK4 は電流の制�
 
 ## 10. 通信
 
-`docs/ble.md` のとおり。UART は 1Mbaud。受けた行は割り込みの中では処理せず、メインのループで `sys/cmd.c` が読む。大きなログは 4KB ずつ `DMA_BUF` の送り口に写して送る。有線と無線はどちらも同じ UART に見えるので、区別しない。
+`docs/ble.md` のとおり。UART は 1Mbaud(2026-11-29 時点では、まず動かすため 115200。`docs/ble.md` の「まだ決めていないこと」)。受けた行は割り込みの中では処理せず、メインのループで `sys/cmd.c` が読む。大きなログは 4KB ずつ `DMA_BUF` の送り口に写して送る。有線と無線はどちらも同じ UART に見えるので、区別しない。
 
 ## 11. ブートローダと書き込み
 
@@ -288,9 +288,14 @@ ToraNeko は 2kHz の割り込み 1 つで制御を回す。MK4 は電流の制�
 | `test_flash.c` | 保存(Flash の代わりに配列。壊れた保存を読まないか) | ToraNeko から。レコードの形に合わせる |
 | `test_trajectory.c`・`test_turn.c` | 軌道、ターンの終わりの位置・向き | ToraNeko から |
 | `test_wall_dist.c` | 壁センサの値を距離に直す | ToraNeko から |
+| `test_control.c`・`test_wall_ctrl.c` | フェイルセーフ・斜めの補正・向きを戻す、壁の終わりの見分け | ToraNeko から |
 | `test_current.c`(新) | 電流の制御(モーターのモデル R・L・Ke と電池の内部抵抗を PC で動かす。追いつくか、3A で頭打ちか、回生で電圧が上がりすぎないか) | 新しい |
-| `test_odometry.c`(新) | 速度の推定(作った加速度とエンコーダの値から、速度が正しく出るか) | 新しい |
 | `test_cmd.c`(新) | コマンドの読み取り、`set` の範囲、CRC32 | 新しい |
+| `test_uart.c`(新) | 本物の `drv/uart.c`(`#END` の確かめの数、送る順番、XON・XOFF、`stop` の行) | 新しい(2026-11-29) |
+| `sim_control.c`・`sim_maze.c`(新) | 機体のモデルで 1 つの動き・迷路を通しで走らせる(速度の推定 `odometry.c` もここで動く。初めに考えた `test_odometry.c` は作っていない) | 新しい(2026-11-29) |
+| `test_wall_table.py`・`check_bringup_commands.py`(新) | 壁までの距離の表を作る道具・`mouse.py`、`BRINGUP.md` の PC の命令 | 新しい(2026-11-29) |
+
+ブートローダのテストは `software/bootloader/test/`(`make`。書き込みの流れ・本物の `tools/fw.py` で書く・起動の判断。`software/bootloader/README.md` の「PC で試す」)。
 
 ## 13. 作る順(ToraNeko のステップに合わせる)
 

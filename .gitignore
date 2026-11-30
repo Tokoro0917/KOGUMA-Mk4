@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 docs/calc/frame/results/pocket_*.npy
 *.kicad_prl
+node_modules/

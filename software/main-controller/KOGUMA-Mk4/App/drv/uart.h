@@ -12,6 +12,9 @@
 
 void uart_init(void);
 void uart_write(const uint8_t *data, uint32_t len);
+/* #BEGIN 〜 #END のかたまりの確かめの数(uart.c の先頭のコメント) */
+void uart_crc_start(void);
+uint32_t uart_crc_finish(uint32_t *length);
 void uart_wait_free(uint32_t count);
 uint32_t uart_get_dropped_count(void);
 

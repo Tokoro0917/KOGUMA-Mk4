@@ -51,6 +51,9 @@ void boot_uart_init(void)
 	huart1.Init.ClockPrescaler = UART_PRESCALER_DIV1;
 	huart1.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
 	HAL_UART_Init(&huart1);
+	/* 受けの FIFO(8 文字)を使う。Flash に書いているあいだ(1 回 最大 100µs)は CPU が止まり、割り込みも遅れるので、
+	 * 1 文字(87µs)ずつでは取りこぼすことがある。FIFO にためておけば取りこぼさない(2026-11-29) */
+	HAL_UARTEx_EnableFifoMode(&huart1);
 	HAL_UART_Receive_IT(&huart1, &rx_byte, 1);   /* 1 文字受けたら HAL_UART_RxCpltCallback */
 }
 

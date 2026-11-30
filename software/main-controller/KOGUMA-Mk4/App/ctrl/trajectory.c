@@ -51,6 +51,13 @@
 #include "config/robot_params.h"
 
 #define MIN_DISTANCE_MM 0.01f  /* 直進の距離のいちばん小さい値 [mm]（あいだに進んだ分を引いて 0 以下になったとき） */
+#define DECEL_SHORT_RATIO 1.2f  /* 要る減速度が、決めた加速度のこれだけ倍を超えたら「止まりきれない」とする(ふつうの減速の終わりの丸めは数 % なので、それより大きく) */
+#define DECEL_SHORT_MIN_STEPS 10.0f /* 止まりきれるかを見るのは、速さが「1 周期で落とす量」のこれだけ倍より大きいあいだだけ。
+                                       減速の終わりの数周期は、速さが小さいので丸めで落とす量が大きく見え、止まりきれないと
+                                       まちがえる(ターンの角度の終わり方が変わる。test_turn。2026-11-29) */
+#define DECEL_SHORT_MAX_RATIO 3.0f  /* 止まりきれないときの減速度の上限(決めた加速度のこれだけ倍)。残りがほとんど 0 のとき(距離を
+                                       MIN_DISTANCE_MM まで縮めたときなど)に、減速度が何百万 mm/s² にもなって、電流の先回りの分と
+                                       ログが極端な値になるのを防ぐ。上限で止まりきれなければ、着いたときに終わりの速さにそろえる(2026-11-29) */
 #define REACH_STEP_MM   1.0f   /* 上げられる速さを出すときに、1 回に進める距離 [mm]（trajectory_reachable_speed_mm_s()） */
 
 /* 割り込みの中で書き換える（volatile の理由は sys/scheduler.c の先頭のコメント） */
@@ -62,6 +69,7 @@ static volatile float s_speed = 0.0f;      /* 今の目標の速さ（直進は 
 static volatile float s_accel = 0.0f;      /* 今の目標の加速度（加速中 +、減速中 -、それ以外 0） */
 static volatile float s_amount = 0.0f;     /* この動きで進んだ量（直進は mm、旋回は deg。いつも + ） */
 static volatile float s_overrun_mm = 0.0f; /* 動きが終わってから、次の動きを始めるまでに進んだ距離 [mm] */
+static volatile float s_short_decel = 0.0f;   /* 止まりきれないときの減速度(+。0 なら決めた加速度で減速する。update_speed()) */
 
 /* 動きの決まり（trajectory_start_*() で決める） */
 static volatile float s_goal_amount = 0.0f;
@@ -79,6 +87,7 @@ void trajectory_reset(void)
   s_speed = 0.0f;
   s_accel = 0.0f;
   s_amount = 0.0f;
+  s_short_decel = 0.0f;
   s_overrun_mm = 0.0f;
 }
 
@@ -101,6 +110,7 @@ void trajectory_start_straight(float distance_mm, float max_speed_mm_s, float en
   s_end_speed = end_speed_mm_s;
   s_accel_limit = accel_mm_s2;
   s_amount = 0.0f;
+  s_short_decel = 0.0f;
   s_running = true;   /* 最後に、動いているにする */
 }
 
@@ -121,6 +131,7 @@ void trajectory_start_straight_back(float distance_mm, float max_speed_mm_s, flo
   s_end_speed = 0.0f;
   s_accel_limit = accel_mm_s2;
   s_amount = 0.0f;
+  s_short_decel = 0.0f;
   s_running = true;   /* 最後に、動いているにする */
 }
 
@@ -144,6 +155,7 @@ void trajectory_start_pivot(float angle_deg, float max_omega_deg_s, float alpha_
   s_end_speed = 0.0f;
   s_accel_limit = alpha_deg_s2;
   s_amount = 0.0f;
+  s_short_decel = 0.0f;
   s_running = true;   /* 最後に、動いているにする */
 }
 
@@ -168,6 +180,7 @@ void trajectory_start_slalom(float angle_deg, float speed_mm_s, float max_omega_
   s_end_speed = 0.0f;
   s_accel_limit = alpha_deg_s2;
   s_amount = 0.0f;
+  s_short_decel = 0.0f;
   s_running = true;   /* 最後に、動いているにする */
 }
 
@@ -249,6 +262,17 @@ float trajectory_reachable_speed_mm_s(float start_mm_s, float distance_mm, float
   return sqrtf(speed_mm2_s2);
 }
 
+/* 残りの量 remaining で、今の速さから終わりの速さにちょうど下げるのに要る減速度(+ の数)。
+ * 速さ² の差 ÷ (2 × 残り)。残りが 0 以下のときは、決めた加速度にする(0 で割らないため) */
+static float needed_decel(float remaining)
+{
+  if (remaining <= 0.0f) {
+    return s_accel_limit;
+  }
+  float end = s_end_speed;
+  return (s_speed * s_speed - end * end) / (2.0f * remaining);
+}
+
 /* 今の動きで、1 周期のあいだに速くする加速度。直進は速さで変わる（先頭のコメント）。旋回・スラロームは決めた値のまま */
 static float accel_now(void)
 {
@@ -266,10 +290,34 @@ static void update_speed(void)
   float step = accel * CTRL_PERIOD_S;    /* 1 周期で速くする速さ */
 
   if (remaining <= braking_amount(s_speed)) {
-    /* 減速：残りの量でちょうど終わりの速さになる速さにする（決めた加速度のまま） */
     float end = s_end_speed;
-    s_speed = sqrtf(end * end + 2.0f * s_accel_limit * remaining);
-    s_accel = -s_accel_limit;
+    if (s_short_decel <= 0.0f) {
+      /* 決めた加速度で止まりきれるかを見る。残りが短すぎる(短い動き・前の動きで進みすぎた・前壁や壁切れで距離を縮めた)と、
+       * 下の「ちょうど終わりの速さになる速さ」の式では、速さを 1 回で大きく下げてしまう(加速度が無限大に近くなり、
+       * 電流の先回りの分とも合わない)。1 周期で下げる量が、決めた加速度で下げる量の DECEL_SHORT_RATIO 倍を超えるときは、
+       * 残りでちょうど終わりの速さになる減速度(決めたものより大きい。上限 DECEL_SHORT_MAX_RATIO 倍)で、なめらかに下げる。
+       * 毎周期見るので、減速を始めたあとに距離を縮めたときも見直す。ただし減速の終わり(DECEL_SHORT_MIN_STEPS)は見ない(2026-11-29) */
+      float normal_speed = sqrtf(end * end + 2.0f * s_accel_limit * remaining);
+      float normal_drop = s_speed - normal_speed;
+      float one_step = s_accel_limit * CTRL_PERIOD_S;   /* 決めた加速度で 1 周期に落とす量 */
+      if (normal_drop > one_step * DECEL_SHORT_RATIO && s_speed > one_step * DECEL_SHORT_MIN_STEPS) {
+        s_short_decel = needed_decel(remaining);
+        if (s_short_decel > s_accel_limit * DECEL_SHORT_MAX_RATIO) {
+          s_short_decel = s_accel_limit * DECEL_SHORT_MAX_RATIO;
+        }
+      }
+    }
+    if (s_short_decel > 0.0f) {
+      s_speed = s_speed - s_short_decel * CTRL_PERIOD_S;
+      if (s_speed < end) {
+        s_speed = end;
+      }
+      s_accel = -s_short_decel;
+    } else {
+      /* 減速：残りの量でちょうど終わりの速さになる速さにする（決めた加速度のまま） */
+      s_speed = sqrtf(end * end + 2.0f * s_accel_limit * remaining);
+      s_accel = -s_accel_limit;
+    }
   } else if (s_speed + step <= s_max_speed) {
     /* 加速 */
     s_speed = s_speed + step;
@@ -292,7 +340,9 @@ void trajectory_update(void)
   update_speed();
   s_amount = s_amount + s_speed * CTRL_PERIOD_S;
 
-  if (s_amount >= s_goal_amount) {
+  /* 加速度か最高速が 0 以下(値の入れ間違いなど)だと、いつまでも着かず、走る手順が待ち続ける。そのときは終わりにする */
+  bool cannot_move = s_accel_limit <= 0.0f || s_max_speed <= 0.0f;
+  if (s_amount >= s_goal_amount || cannot_move) {
     /* 着いた。このあとは、終わりの速さのまま（止まるなら 0 のまま） */
     s_amount = s_goal_amount;
     s_speed = s_end_speed;
@@ -377,6 +427,9 @@ void trajectory_add_distance(float delta_mm)
     goal = s_amount + MIN_DISTANCE_MM;
   }
   s_goal_amount = goal;
+  /* 「止まりきれないときの減速度」を決め直す(距離が延びたら、もう要らないこともある。update_speed() が次の周期で見直す)。
+   * 割り込みのあいだにここが動いても、1 周期ずれるだけ(2026-11-29) */
+  s_short_decel = 0.0f;
 }
 
 /* 今の動きが終わってから、まだ次の動きを頼まれていないあいだに進んだ距離 [mm]（次の直進から引く分）。

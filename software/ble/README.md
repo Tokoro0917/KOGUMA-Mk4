@@ -30,7 +30,7 @@ HY0020 の中は nRF52832 で、UART のピン(送る P0.06・受ける P0.08)�
 | `@quiet on`・`@quiet off` | STM32 → nRF | 電波を止める・戻す |
 | `@reset` | PC → nRF | STM32 の NRST を 10ms L |
 | `@flash` | PC → nRF | STM32 をブートローダの書き込みの待ちに入れる |
-| `@name <名前>` | PC → nRF | アドバタイズの名前を変えて Flash に残す(29 文字まで) |
+| `@name <名前>` | PC → nRF | アドバタイズの名前を変えて Flash に残す(26 文字まで。長いとアドバタイズに入りきらず、PC が名前で見つけられないので、変えずに `#ERR @name: 1〜26 文字` を返す。名前を変えたら、`fw.py`・`mouse.py` は `--ble <名前>` で探す) |
 
 PC からの `@` の行には `#OK @…` か `#ERR unknown @ command` を返します。
 

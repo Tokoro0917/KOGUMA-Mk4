@@ -2,7 +2,7 @@
 
 使い方(software/main-controller で):
     (cd test && make sim_control && ./sim_control --csv /tmp/sim)
-    python3 tools/sim_plot.py /tmp/sim docs/img/sim_control.png
+    python3 tools/sim_plot.py /tmp/sim ../../docs/img/sim_control.png
 動きごとに 1 段: 速さ(目標と本当)、角速度、左右の電流(目標と本当)、位置のずれ。
 いるもの: matplotlib
 """

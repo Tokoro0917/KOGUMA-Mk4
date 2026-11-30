@@ -59,8 +59,8 @@
 #define SPEED_WINDOW_S (SPEED_WINDOW_COUNT * CTRL_PERIOD_S)
 
 /* 割り込みの中で書き換える（volatile の理由は sys/scheduler.c の先頭のコメント） */
-static volatile int32_t s_last_left_count = 0;   /* 1 回前の左のカウント（走った距離に使う） */
-static volatile int32_t s_last_right_count = 0;
+static volatile int32_t s_start_left_count = 0;  /* odometry_init() のときの左のカウント（走った距離に使う） */
+static volatile int32_t s_start_right_count = 0;
 static volatile int32_t s_left_history[SPEED_WINDOW_COUNT];   /* 最近 4 回分の左のカウント（速さに使う） */
 static volatile int32_t s_right_history[SPEED_WINDOW_COUNT];
 static volatile int s_history_index = 0;  /* s_*_history の中で、いちばん古い（4 回前の）カウントがある場所 */
@@ -81,8 +81,8 @@ void odometry_init(void)
   int32_t left_count = encoder_get_left_total();
   int32_t right_count = encoder_get_right_total();
 
-  s_last_left_count = left_count;
-  s_last_right_count = right_count;
+  s_start_left_count = left_count;
+  s_start_right_count = right_count;
   for (int i = 0; i < SPEED_WINDOW_COUNT; i++) {
     s_left_history[i] = left_count;
     s_right_history[i] = right_count;
@@ -94,15 +94,15 @@ void odometry_init(void)
   s_estimated_speed_mm_s = 0.0f;
 }
 
-/* 1 回前からの差で、走った距離を足す */
+/* 走った距離を、始めのカウントからの差(整数)で求める。
+ * 前は 1 回ごとの差を float に足していたが、100m を超えると float の 1 目盛りが 0.008mm になり、
+ * ゆっくり動く(前壁合わせ)ときの 1 回分が丸めで消えていた。整数で数えておけば丸めがたまらない(2026-11-29)。
+ * int32_t のカウントは、24mm のタイヤで約 2.4km 分まで数えられる */
 static void update_distance(int32_t left_count, int32_t right_count)
 {
-  float left_moved_mm = (left_count - s_last_left_count) * MM_PER_COUNT;
-  float right_moved_mm = (right_count - s_last_right_count) * MM_PER_COUNT;
-  s_last_left_count = left_count;
-  s_last_right_count = right_count;
-
-  s_distance_mm = s_distance_mm + (left_moved_mm + right_moved_mm) / 2.0f;
+  int32_t left_moved_count = left_count - s_start_left_count;
+  int32_t right_moved_count = right_count - s_start_right_count;
+  s_distance_mm = (left_moved_count + right_moved_count) * MM_PER_COUNT / 2.0f;
 }
 
 /* 4 回前からの差で、左右の速さを求め、今のカウントを覚える（先頭のコメントの「4 回前のカウントの覚え方」） */

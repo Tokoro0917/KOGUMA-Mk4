@@ -611,6 +611,7 @@ static void test_heading_hold(void)
   tick(trajectory_get_speed_mm_s());
   float auto_reset = control_get_heading_hold_omega_deg_s();
   check(nearly_equal(auto_reset, 0.0f), "両側の壁で 180mm より長く走ったら、そのときの向き(2°)を迷路の向きとみなす");
+  check(control_get_heading_auto_reset_count() == 1, "両側の壁で 200mm 走ったら、リセットは 1 回(数えた回数が sim_maze に出る)");
   s_fake_angle_deg = 0.0f;
   control_set_wall_control(false);
 }

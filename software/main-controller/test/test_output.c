@@ -10,6 +10,11 @@
  *   ビューアで保存したファイル（または Tera Term のログ）を読み込み、迷路を作り直して、PC で計算した最短経路が
  *   実機の出した最短経路（DIJK_PATH）と同じかを表示する。同じなら 0、違えば 1 を返す。
  *
+ * ■ ビューアの試験の見本を作る(2026-11-29)
+ *   ./test_output --samples ファイル
+ *   モード7 No.1(ログ出力)と同じ output_all() の出力(迷路 → 探索の判断 → 走行ログ → #DONE)を、本物のコードのまま
+ *   ファイルに書く。software/viewer/test/test.js が読んで、ビューアが実機の形を読めるか確かめる
+ *
  * ■ しくみ
  * 出力は printf で出るので、テストのあいだだけ画面ではなく一時ファイルに書かせ（標準出力の付け替え）、
  * あとでそのファイルを 1 行ずつ読み直して調べる。
@@ -65,6 +70,51 @@ void uart_wait_free(uint32_t count)
   (void)count;
 }
 
+/* かたまりの確かめの数(drv/uart.c の代わり)。PC では printf が一時ファイルへ行くので、uart_crc_start() のときの
+ * ファイルの位置を覚え、uart_crc_finish() で、そこからあとに書かれた文字の CRC32 を数える('\r' は数えない。drv/uart.c と同じ) */
+static long s_crc_begin_pos = 0;
+
+/* CRC32(zlib と同じ)に 1 文字足す(drv/uart.c と同じ式) */
+static uint32_t crc32_add(uint32_t crc, uint8_t byte)
+{
+  crc = crc ^ byte;
+  for (int i = 0; i < 8; i++) {
+    if ((crc & 1U) != 0U) {
+      crc = (crc >> 1) ^ 0xEDB88320U;
+    } else {
+      crc = crc >> 1;
+    }
+  }
+  return crc;
+}
+
+void uart_crc_start(void)
+{
+  fflush(stdout);
+  s_crc_begin_pos = lseek(fileno(stdout), 0, SEEK_CUR);
+}
+
+uint32_t uart_crc_finish(uint32_t *length)
+{
+  fflush(stdout);
+  long end_pos = lseek(fileno(stdout), 0, SEEK_CUR);
+  uint32_t crc = 0xFFFFFFFFU;
+  uint32_t count = 0;
+  for (long pos = s_crc_begin_pos; pos < end_pos; pos++) {
+    uint8_t byte = 0;
+    if (pread(fileno(stdout), &byte, 1, pos) != 1) {
+      break;
+    }
+    if (byte != '\r') {
+      crc = crc32_add(crc, byte);
+      count = count + 1;
+    }
+  }
+  *length = count;
+  return crc ^ 0xFFFFFFFFU;
+}
+
+
 /* ---------------------------------------------------------------------------
  * 出力を一時ファイルに受け取って、1 行ずつ読み直す
  * ------------------------------------------------------------------------- */
@@ -106,6 +156,27 @@ static void end_capture(void)
     s_line_count = s_line_count + 1;
   }
   fclose(s_capture_file);
+}
+
+/* s_lines の begin 行目(#BEGIN)と end 行目(#END)のあいだの行から、PC と同じやり方(行 + '\n')で CRC32 と長さを求め、
+ * #END の行の crc=・len= と合うかを返す(PC の mouse.py・ビューアが確かめるのと同じ) */
+static bool block_crc_matches(int begin, int end)
+{
+  uint32_t crc = 0xFFFFFFFFU;
+  unsigned long count = 0;
+  for (int line = begin + 1; line < end; line++) {
+    for (size_t i = 0; s_lines[line][i] != '\0'; i++) {
+      crc = crc32_add(crc, (uint8_t)s_lines[line][i]);
+      count = count + 1;
+    }
+    crc = crc32_add(crc, '\n');
+    count = count + 1;
+  }
+  crc = crc ^ 0xFFFFFFFFU;
+  unsigned long expected_crc = crc;
+  char expected[80];
+  snprintf(expected, sizeof(expected), "crc=%08lx len=%lu", expected_crc, count);
+  return strstr(s_lines[end], expected) != NULL;
 }
 
 /* text で始まる最初の行の番号。なければ -1 */
@@ -379,6 +450,46 @@ static int run_dump(const char *path)
  * 1・2. 迷路
  * ------------------------------------------------------------------------- */
 
+/* 出力の DIJK_CELLS の行を全部読み、通る区画の並びが正しいか調べる(ゴールは左下 (goal_x, goal_y) の 2×2) */
+static void check_route_cells(int goal_x, int goal_y)
+{
+  int cell_x[ROUTE_CELL_MAX];
+  int cell_y[ROUTE_CELL_MAX];
+  int count = 0;
+  bool short_lines = true;  /* どの行も CELLS_PER_LINE(16)区画以下か */
+  for (int i = 0; i < s_line_count; i++) {
+    if (strncmp(s_lines[i], "DIJK_CELLS:", 11) != 0) {
+      continue;
+    }
+    int in_line = 0;
+    char *word = strtok(s_lines[i] + 11, " \r\n");
+    while (word != NULL && count < ROUTE_CELL_MAX) {
+      sscanf(word, "%d,%d", &cell_x[count], &cell_y[count]);
+      count = count + 1;
+      in_line = in_line + 1;
+      word = strtok(NULL, " \r\n");
+    }
+    if (in_line > 16) {
+      short_lines = false;
+    }
+  }
+  check(count == dijkstra_get_route_length(), "DIJK_CELLS の区画の数が、ダイクストラの道の長さと同じ");
+  check(count >= 2 && cell_x[0] == 0 && cell_y[0] == 0 && cell_x[1] == 0 && cell_y[1] == 1,
+        "DIJK_CELLS は、スタート (0,0) → (0,1) から始まる");
+  bool neighbors = true;  /* となりの区画へ 1 つずつ進んでいるか */
+  for (int i = 1; i < count; i++) {
+    int step = abs(cell_x[i] - cell_x[i - 1]) + abs(cell_y[i] - cell_y[i - 1]);
+    if (step != 1) {
+      neighbors = false;
+    }
+  }
+  check(neighbors, "DIJK_CELLS は、となりの区画へ 1 つずつ進む");
+  bool in_goal = count > 0 && cell_x[count - 1] >= goal_x && cell_x[count - 1] < goal_x + 2
+                 && cell_y[count - 1] >= goal_y && cell_y[count - 1] < goal_y + 2;
+  check(in_goal, "DIJK_CELLS は、ゴールの区画で終わる");
+  check(short_lines && count > 16, "DIJK_CELLS は 1 行に 16 区画までで、続きは次の行に書く");
+}
+
 static void test_maze_output(void)
 {
   printf("[1] 迷路：出力を読み直すと、元の迷路と同じになる\n");
@@ -462,6 +573,16 @@ static void test_maze_output(void)
   }
   check(!check_dump(false), "実機の最短経路が PC と違えば、違うと言う");
 
+  /* 通る区画の並び(DIJK_CELLS。ビューアが線を描く)。同じ迷路で、遠いゴール (12,12) にして、
+   * 道が 16 区画より長くなり、行が分かれるようにして調べる */
+  s_random_seed = 8;
+  make_random_map(100, 15);
+  begin_capture();
+  output_maze(12, 12);
+  end_capture();
+  check(find_line("DIJK_PATH:") >= 0, "壁が全部わかっていて少ない迷路には、遠いゴール (12,12) への最短経路もある");
+  check_route_cells(12, 12);
+
   /* ./test_output --dump と同じ：出力をファイルに保存して、そのファイルを確かめる */
   s_random_seed = 8;
   make_random_map(100, 15);
@@ -489,6 +610,8 @@ static void test_maze_output(void)
   output_maze(10, 3);
   end_capture();
   check(find_line("#BEGIN MAZE size=16 goal_x=10 goal_y=3") >= 0, "#BEGIN MAZE の行に、ゴールの左下の位置を書く");
+  check(find_line("#END MAZE crc=") >= 0 && block_crc_matches(find_line("#BEGIN MAZE"), find_line("#END MAZE")),
+        "#END MAZE の crc=・len= が、あいだの行と合う");
   check(find_line("NO PATH") >= 0, "何も見ていない迷路では、最短経路がない（まだ見ていない壁は「あり」とみなす）");
 }
 
@@ -617,6 +740,8 @@ static void test_log(void)
         "2 行目は docs/log.md の 2 章の列名");
   int end = find_line("#END LOG");
   check(end - begin - 2 == 150, "値の行が 150 行");
+  check(end >= 0 && strncmp(s_lines[end], "#END LOG crc=", 13) == 0, "#END LOG に crc= と len= が付く");
+  check(end >= 0 && block_crc_matches(begin, end), "#END LOG の crc=・len= が、あいだの行(行 + \\n)と合う");
 
   /* 1 行目は最初に呼んだときの値(i = 0)。11 行目は i = 40 */
   const char *row_rest = "500,-9810,6000,498,502,12.3,-45.7,90.0,91.3,812,-100,790,-95,45.7,-10.0,11.823,"
@@ -695,6 +820,8 @@ static void test_log(void)
   check(begin >= 0 && strcmp(s_lines[begin + 2], "180,0,1,0,0,1,0,300,1200,34,310,0,120,500") == 0, "1 行目の値(時刻は探索の始めから)");
   check(begin >= 0 && strcmp(s_lines[begin + 3], "360,0,2,1,1,0,1,300,1200,34,310,2,65535,500") == 0, "計算の時間は 65535µs で頭打ち");
   check(find_line("#END EXPLORE") == begin + 4, "最後は #END EXPLORE");
+  check(find_line("#END EXPLORE") >= 0 && block_crc_matches(begin, find_line("#END EXPLORE")),
+        "#END EXPLORE の crc=・len= が、あいだの行と合う");
 
   printf("[4c] Flash に残して、戻す\n");
   flash_memory_erase_block(FLASH_BLOCK_LOG);
@@ -777,10 +904,56 @@ static void test_output_all(void)
  * main
  * ------------------------------------------------------------------------- */
 
+/* ./test_output --samples ファイル:モード7 No.1 と同じ出力(output_all())を、ファイルに書く(ビューアの試験の見本) */
+static int write_samples(const char *path)
+{
+  /* 迷路:壁が全部わかっていて少ない迷路(最短経路がある。上の test_maze_output() と同じ種) */
+  s_random_seed = 8;
+  make_random_map(100, 15);
+
+  /* 探索の判断:スタートから北へ 10 区画、毎回「直進」を選んだことにする */
+  log_explore_start();
+  for (int i = 0; i < 10; i++) {
+    s_fake_ms = (uint32_t)(i * 360);
+    log_record_explore(0, i, 0, false, true, true, 0, 50 + i);
+  }
+
+  /* 走行ログ:1ms おきに 300 行(0.3 秒)。値は make_values() から、速さと向きを少しずつ変える */
+  log_set_kind(LOG_KIND_RUN);
+  log_start(1);
+  for (int i = 0; i < 1200; i++) {
+    log_values_t values = make_values(i);
+    values.speed_mm_s = i * 0.5f;
+    values.angle_deg = i * 0.05f;
+    values.angle_target_deg = i * 0.05f + 0.5f;
+    log_record(values);
+  }
+  log_stop();
+
+  FILE *file = fopen(path, "w+");  /* 読み書き:#END の確かめの数を、書いた文字を読み直して数える(上の uart_crc_finish) */
+  if (file == NULL) {
+    printf("書けない: %s\n", path);
+    return 1;
+  }
+  fflush(stdout);
+  int saved = dup(fileno(stdout));
+  dup2(fileno(file), fileno(stdout));
+  output_all(7, 7);
+  fflush(stdout);
+  dup2(saved, fileno(stdout));
+  close(saved);
+  fclose(file);
+  printf("書きました: %s\n", path);
+  return 0;
+}
+
 int main(int argc, char **argv)
 {
   if (argc == 3 && strcmp(argv[1], "--dump") == 0) {
     return run_dump(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--samples") == 0) {
+    return write_samples(argv[2]);
   }
 
   test_maze_output();

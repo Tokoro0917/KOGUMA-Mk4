@@ -33,6 +33,8 @@ LOG_MODULE_REGISTER(stm32_uart, LOG_LEVEL_INF);
 #define XOFF_CHAR 0x13               /* 送るのを止めて */
 #define XOFF_FILL_PERCENT 75         /* PC へ送る待ちの列がこれを超えたら XOFF */
 #define XON_FILL_PERCENT 25          /* これを下回ったら XON */
+#define XOFF_REPEAT_MS 500           /* XOFF のあいだは、これごとに XOFF を送り直す(STM32 は最後の XOFF から 2 秒で勝手に続けるため) */
+#define XON_REPEAT_MS 1000           /* 列が空いているあいだは、これごとに XON を送り直す(XON が 1 文字消えても、STM32 が止まったままにならないように) */
 #define LINE_MAX 600                 /* 1 行の長さの上限(fw の行は約 270 文字)。超えたらそこで区切る */
 #define WIRED_IDLE_US 100            /* 有線が送っていないとみなす、UART_RX が H のままの時間 */
 #define RX_DMA_SIZE 256              /* DMA で受ける 1 回分の大きさ(2 つを交互に使う) */
@@ -61,7 +63,11 @@ static K_SEM_DEFINE(tx_work_sem, 0, 1);      /* 送るものがある */
 static K_SEM_DEFINE(tx_done_sem, 0, 1);      /* 1 回の送信が終わった */
 static K_SEM_DEFINE(rx_disabled_sem, 0, 1);  /* 受けるのが止まった */
 
-static bool xoff_sent = false;               /* STM32 に XOFF を送ってある(XON をまだ送っていない) */
+/* STM32 に XOFF を送ってある(XON をまだ送っていない)。起動したときは true にしておき、最初に XON を送る
+ * (nRF52832 が XOFF を送ったあとでリセットされても、STM32 が止まったままにならないように。2026-11-29) */
+static bool xoff_sent = true;
+static uint32_t last_flow_ms = 0;            /* 最後に XON・XOFF を送った時刻 [ms] */
+static volatile bool discard_partial_line = false;   /* 受けている途中の行を捨てる(受けるのを止めた・止まったあと) */
 
 /* リングバッファに入れる(spinlock の中で)。入った大きさを返す */
 static uint32_t ring_put(struct ring_buf *ring, const uint8_t *data, uint32_t length)
@@ -104,6 +110,9 @@ static void uart_event(const struct device *dev, struct uart_event *evt, void *u
 		if (rx_dma_next >= 2) {
 			rx_dma_next = 0;
 		}
+	} else if (evt->type == UART_RX_STOPPED) {
+		/* 受けるときの誤り(ノイズ、STM32 のリセット中の線のゆれ)。受けている途中の行は壊れているので捨てる */
+		discard_partial_line = true;
 	} else if (evt->type == UART_RX_DISABLED) {
 		/* 受けるのが止まった。わざと止めたのでなければ(ノイズで止まったなど)、すぐ受け直す */
 		if (rx_stopping) {
@@ -166,22 +175,40 @@ static void wait_wired_idle(void)
 	}
 }
 
-/* PC へ送る待ちの列の埋まり方を見て、STM32 に XOFF・XON を送る */
-static void update_flow_control(void)
+/* XON か XOFF を 1 文字送り、送った時刻を覚える */
+static void send_flow_char(uint8_t flow)
 {
 	static uint8_t flow_char;   /* DMA で送るので、送り終わるまで残る所に置く */
-	int fill = ble_link_queue_fill_percent();
 
-	if (!xoff_sent && fill > XOFF_FILL_PERCENT) {
-		flow_char = XOFF_CHAR;
-		wait_wired_idle();
-		send_and_wait(&flow_char, 1);
-		xoff_sent = true;
-	} else if (xoff_sent && fill < XON_FILL_PERCENT) {
-		flow_char = XON_CHAR;
-		wait_wired_idle();
-		send_and_wait(&flow_char, 1);
-		xoff_sent = false;
+	flow_char = flow;
+	wait_wired_idle();
+	send_and_wait(&flow_char, 1);
+	last_flow_ms = k_uptime_get_32();
+}
+
+/* PC へ送る待ちの列の埋まり方を見て、STM32 に XOFF・XON を送る。
+ * 1 文字は消えることがある(STM32 の受けの取りこぼし、nRF52832 のリセット)ので、状態が同じでも時々送り直す(2026-11-29):
+ *   - 列が XOFF_FILL_PERCENT を超えている、または XOFF のあと まだ XON_FILL_PERCENT まで減っていない: XOFF_REPEAT_MS ごとに XOFF
+ *   - 列が XON_FILL_PERCENT より少ない: XOFF のあとならすぐ XON。XON の送り直し(XON_REPEAT_MS ごと)は、PC と BLE で
+ *     つながっているあいだだけ。つながっていないときに送ると、有線(TP1)で PC が送っている文字と UART_RX の上でぶつかって、
+ *     文字が化けることがある(UART_RX はダイオードで nRF52832 と有線の両方から L に引ける。2026-11-29) */
+static void update_flow_control(void)
+{
+	int fill = ble_link_queue_fill_percent();
+	uint32_t since_ms = k_uptime_get_32() - last_flow_ms;
+
+	if (fill > XOFF_FILL_PERCENT) {
+		if (!xoff_sent || since_ms >= XOFF_REPEAT_MS) {
+			send_flow_char(XOFF_CHAR);
+			xoff_sent = true;
+		}
+	} else if (fill < XON_FILL_PERCENT) {
+		if (xoff_sent || (since_ms >= XON_REPEAT_MS && ble_link_is_connected())) {
+			send_flow_char(XON_CHAR);
+			xoff_sent = false;
+		}
+	} else if (xoff_sent && since_ms >= XOFF_REPEAT_MS) {
+		send_flow_char(XOFF_CHAR);   /* まだ減りきっていない。止めたままにする */
 	}
 }
 
@@ -195,8 +222,12 @@ static void rx_thread(void *p1, void *p2, void *p3)
 	while (true) {
 		k_sem_take(&rx_data_sem, K_FOREVER);
 		while (ring_get_byte(&from_stm32_raw, &byte)) {
-			if (byte == XON_CHAR || byte == XOFF_CHAR) {
-				continue;   /* 流れの制御の文字はテキストには出てこない。捨てる */
+			if (discard_partial_line) {
+				discard_partial_line = false;
+				line_length = 0;
+			}
+			if (byte == XON_CHAR || byte == XOFF_CHAR || byte == 0) {
+				continue;   /* 流れの制御の文字と 0(STM32 のリセット中に線が L になったときに入る)は、テキストには出てこない。捨てる */
 			}
 			line[line_length] = (char)byte;
 			line_length = line_length + 1;
@@ -313,15 +344,24 @@ void stm32_reset(void)
  *   ブートローダは、起動して 1ms の間 UART_RX が L なら書き込みの待ちに入る。
  * UART_RX を L にするには、UART の送る端子(P0.06)を UART から外して、ふつうの出力の L にする。
  * この関数は送るスレッドから呼ばれる(PC からの @flash の行)ので、送っている途中ではない */
-void stm32_enter_bootloader(void)
+int stm32_enter_bootloader(void)
 {
 	/* 1. 受けるのを止める(止まったという知らせを待つ) */
 	rx_stopping = true;
 	uart_rx_disable(uart_dev);
-	k_sem_take(&rx_disabled_sem, K_MSEC(100));
+	if (k_sem_take(&rx_disabled_sem, K_MSEC(100)) != 0) {
+		LOG_WRN("受けるのが止まらない");   /* 止まらなくても、眠らせると止まるので続ける */
+	}
 
-	/* 2. UART を眠らせる(ピンが UART から外れる)→ P0.06 をふつうの出力の L に */
-	pm_device_action_run(uart_dev, PM_DEVICE_ACTION_SUSPEND);
+	/* 2. UART を眠らせる(ピンが UART から外れる)→ P0.06 をふつうの出力の L に。
+	 * 眠らせられなかったら(ピンが UART のまま)L にできないので、やめて受け直す(2026-11-29) */
+	if (pm_device_action_run(uart_dev, PM_DEVICE_ACTION_SUSPEND) != 0) {
+		LOG_ERR("UART を眠らせられない");
+		rx_stopping = false;
+		discard_partial_line = true;
+		start_receiving();
+		return -1;
+	}
 	gpio_pin_configure_dt(&uart_tx_pin, GPIO_OUTPUT_LOW);
 
 	/* 3. NRST を 10ms L → 放す。ブートローダが UART_RX の L を見る */
@@ -332,6 +372,8 @@ void stm32_enter_bootloader(void)
 	gpio_pin_configure_dt(&uart_tx_pin, GPIO_INPUT);
 	pm_device_action_run(uart_dev, PM_DEVICE_ACTION_RESUME);
 	rx_stopping = false;
+	discard_partial_line = true;   /* 止める前に受けていた途中の行は捨てる(#BOOT ready の前にくっつかないように) */
 	start_receiving();
 	LOG_INF("STM32 をブートローダの書き込みの待ちに入れた");
+	return 0;
 }
