@@ -1040,7 +1040,9 @@ def usbc_footprint_text():
       パッドの高さ 1.15mm。幅は GND 0.90・VBUS 0.80・CC 0.70mm。中心の間は GND 5.50・VBUS 3.04・CC 1.00mm
       シェルの足の穴: パッド 1.00 × 1.70mm、穴 0.50 × 1.20mm(長穴)、左右 8.64mm、前後 3.80mm。後ろの穴はパッドと同じ列
       本体の前の面から前の足まで 2.60mm(横から見た図)、本体の奥行き 6.90mm、幅 8.94mm
-    座標の決め方は前の HRO の足の形と同じ(前の面が y = 3.65。基板の縁から口が 0.4mm 出る位置のまま)"""
+    座標の決め方は前の HRO の足の形と同じ(前の面が y = 3.65。基板の縁から口が 0.4mm 出る位置のまま)。
+    手ではんだ付けするので、信号のパッドは後ろ(−y、足の先の側)へ 0.6mm 延ばして 1.75mm にした(前の端は推奨のまま)。
+    推奨のままだと、足の先からパッドが 0.1mm しか出ず、こてを当てられない(2026-11-30 のレビュー)"""
     name = FP_USBC.split(":")[1]
     pad_y = 3.65 - 2.60 - 3.80     # パッドと後ろの足の列(−2.75)
     front_y = 3.65 - 2.60          # 前の足の列(1.05)
@@ -1053,14 +1055,16 @@ def usbc_footprint_text():
     text += f'  (fp_text value "{name}" (at 0 5.1) (layer "F.Fab") hide (effects (font (size 1 1) (thickness 0.15))))\n'
     # 本体の外形(組み立て図)、部品の場所(courtyard)、シルク(左右の縁。足の穴の間だけ)
     text += '  (fp_rect (start -4.47 -3.25) (end 4.47 3.65) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))\n'
-    text += '  (fp_rect (start -5.1 -3.85) (end 5.1 3.9) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))\n'
-    text += '  (fp_line (start -4.7 -1.7) (end -4.7 0) (stroke (width 0.15) (type default)) (layer "F.SilkS"))\n'
-    text += '  (fp_line (start 4.7 -1.7) (end 4.7 0) (stroke (width 0.15) (type default)) (layer "F.SilkS"))\n'
+    text += '  (fp_rect (start -5.1 -4.2) (end 5.1 3.9) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))\n'
+    text += '  (fp_line (start -4.7 -1.55) (end -4.7 -0.15) (stroke (width 0.15) (type default)) (layer "F.SilkS"))\n'
+    text += '  (fp_line (start 4.7 -1.55) (end 4.7 -0.15) (stroke (width 0.15) (type default)) (layer "F.SilkS"))\n'
     # 信号のパッド(左から B12・B9・A5・B5・A9・A12。上から見て、口を手前にしたとき)
     pads = [("B12", -2.75, 0.90), ("B9", -1.52, 0.80), ("A5", -0.50, 0.70),
             ("B5", 0.50, 0.70), ("A9", 1.52, 0.80), ("A12", 2.75, 0.90)]
+    # パッドの中心: 推奨の中心(pad_y)から後ろへ 0.3mm(長さを 1.15 → 1.75mm にした分の半分)
+    signal_pad_y = pad_y - 0.30
     for number, x, width in pads:
-        text += (f'  (pad "{number}" smd rect (at {x} {pad_y:.2f}) (size {width} 1.15) '
+        text += (f'  (pad "{number}" smd rect (at {x} {signal_pad_y:.2f}) (size {width} 1.75) '
                  '(layers "F.Cu" "F.Paste" "F.Mask"))\n')
     # シェルの足(GND)。長穴は縦長(y の向き)
     for x in [-4.32, 4.32]:
