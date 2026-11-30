@@ -1,6 +1,6 @@
 """t24 のメイン基板の配置図に、IC などの名前(何の部品か)を書き込む(2026-11-24)
-使い方(リポジトリの一番上で): /usr/bin/python3.12 hardware/kicad/draw_labeled_t24.py
-  → hardware/kicad/KOGUMA-Mk4_t24/floorplan_labeled.png(place_main_t24.py で置き直したら、もう一度走らせる)"""
+使い方(リポジトリの一番上で): /usr/bin/python3.12 hardware/kicad/draw_labeled.py
+  → hardware/kicad/KOGUMA-Mk4/floorplan_labeled.png(place_main.py で置き直したら、もう一度走らせる)"""
 import sys, pcbnew
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -9,8 +9,8 @@ plt.rcParams['font.family'] = 'WenQuanYi Zen Hei'; plt.rcParams['axes.unicode_mi
 import logging; logging.getLogger('matplotlib.font_manager').setLevel(logging.ERROR)
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
-b = pcbnew.LoadBoard(os.path.join(HERE, 'KOGUMA-Mk4_t24/KOGUMA-Mk4_t24.kicad_pcb'))
-out = os.path.join(HERE, 'KOGUMA-Mk4_t24/floorplan_labeled.png')
+b = pcbnew.LoadBoard(os.path.join(HERE, 'KOGUMA-Mk4/KOGUMA-Mk4.kicad_pcb'))
+out = os.path.join(HERE, 'KOGUMA-Mk4/floorplan_labeled.png')
 X = lambda v: pcbnew.ToMM(v) - 150; Y = lambda v: 100 - pcbnew.ToMM(v)
 # 名前: ref → (名前, 色)
 C_MCU, C_MOT, C_PWR, C_SEN, C_UI, C_FAN = '#4c78a8', '#e45756', '#f58518', '#54a24b', '#b279a2', '#9d755d'

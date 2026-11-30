@@ -1,6 +1,6 @@
-"""タイヤ24mm 用のエンコーダ基板(KOGUMA-Mk4_Encoder_t24)の絵: チップの面(F)と裏の面(B)。
+"""タイヤ24mm 用のエンコーダ基板(KOGUMA-Mk4_Encoder)の絵: チップの面(F)と裏の面(B)。
 パッド・配線・ビアは /usr/bin/python3.12 の pcbnew で読み(KiCad 9 の Python は 3.12 向け)、matplotlib で描く。
-使い方(リポジトリの一番上で): python3 hardware/kicad/draw_encoder_t24.py → hardware/kicad/KOGUMA-Mk4_Encoder_t24/encoder_t24.png"""
+使い方(リポジトリの一番上で): python3 hardware/kicad/draw_encoder.py → hardware/kicad/KOGUMA-Mk4_Encoder/encoder.png"""
 import json, os, subprocess
 import matplotlib
 matplotlib.use('Agg')
@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Circle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PCB = os.path.join(HERE, 'KOGUMA-Mk4_Encoder_t24', 'KOGUMA-Mk4_Encoder_t24.kicad_pcb')
+PCB = os.path.join(HERE, 'KOGUMA-Mk4_Encoder', 'KOGUMA-Mk4_Encoder.kicad_pcb')
 DUMP = r'''
 import json, sys, pcbnew
 b = pcbnew.LoadBoard(sys.argv[1])
@@ -56,5 +56,5 @@ for ax, side, title, mir in ((axs[0], 'F', 'チップの面(F、外側・磁石�
     ax.set_title(title, fontsize=10); ax.set_facecolor('#1d2530'); ax.set_xticks([]); ax.set_yticks([])
 fig.suptitle('タイヤ24mm 用のエンコーダ基板 t24(6.0 × 8.75 × 0.6mm)。赤 = F、青 = B、黄 = ビア。薄い色は反対の面', fontsize=11)
 fig.tight_layout()
-out = os.path.join(HERE, 'KOGUMA-Mk4_Encoder_t24', 'encoder_t24.png')
+out = os.path.join(HERE, 'KOGUMA-Mk4_Encoder', 'encoder.png')
 fig.savefig(out, dpi=110); print(out)

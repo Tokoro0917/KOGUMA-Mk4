@@ -92,7 +92,7 @@
 	(net 12 "unconnected-(U1-Z-Pad14)")
 	(net 13 "unconnected-(U1-B-Pad15)")
 	(net 14 "unconnected-(U1-A-Pad16)")
-	(footprint "KOGUMA-Mk4_Encoder:ENC_Edge_T24"
+	(footprint "KOGUMA-Mk4_Encoder:ENC_Edge"
 		(layer "F.Cu")
 		(uuid "f6d1dc99-30e9-4978-a1ad-0e13ed9d54e6")
 		(at 100 100)

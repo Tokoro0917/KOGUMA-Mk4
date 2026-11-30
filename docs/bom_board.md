@@ -1,8 +1,8 @@
 # メイン基板 t24 の部品表(タイヤ24mm、2026-11-23)
 
-ブランチ `claude/trusting-dirac-1tdt54` のメイン基板 `hardware/kicad/KOGUMA-Mk4_t24` の部品。回路と、決めた理由は `docs/bom.md`(main と同じ回路)。ここは t24 で**大きさを変えたもの**と、**受動部品の品番**(JLCPCB・LCSC で買える品)を決めたもの。
+ブランチ `claude/trusting-dirac-1tdt54` のメイン基板 `hardware/kicad/KOGUMA-Mk4` の部品。回路と、決めた理由は `docs/bom.md`(main と同じ回路)。ここは t24 で**大きさを変えたもの**と、**受動部品の品番**(JLCPCB・LCSC で買える品)を決めたもの。
 
-- 作り方: `/usr/bin/python3.12 hardware/kicad/bom_t24.py` → この下の「部品の一覧」と、JLCPCB に出す BOM `hardware/kicad/KOGUMA-Mk4_t24/bom_t24.csv`(Comment, Designator, Footprint, LCSC Part #。線のパッド・壁センサ・テストパッドは入れない)
+- 作り方: `/usr/bin/python3.12 hardware/kicad/bom.py` → この下の「部品の一覧」と、JLCPCB に出す BOM `hardware/kicad/KOGUMA-Mk4/bom.csv`(Comment, Designator, Footprint, LCSC Part #。線のパッド・壁センサ・テストパッドは入れない)
 - 品番は (値, フットプリント) で引く。**LCSC の番号・定格・パッケージは LCSC の製品ページ、コンデンサの厚さは Samsung の製品ページで確かめた**(2026-11-23)。在庫は注文のときに JLCPCB の BOM ツールで確かめる。IC など品番が前から決まっている部品の LCSC の番号はまだ入れていない
 - **高さ**: 電池の下(上の面、x −16.25〜6.25、y ±16)は 1.2mm まで。電池の下に入る IC はデータシートで確かめた: STM32H562(VFQFPN68、2026-11-26 に H725 から)最大 1.00、MP6551 最大 1.00、CSTNE 0.90±0.10、LSM6DSR 最大 0.86、DFE201610E 1.0
 - 層: **2層・0.6mm**(JLCPCB は 4層を 0.6mm で作らない。2026-11-23)。配線はユーザーがする
@@ -78,7 +78,7 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 | JLC(グローバルソーシング、または自分で送る) | **MP6551GQB**、NJW4615A、SMT-0540-S-R、**HY0020** |
 | 自分ではんだ付け | **U1 LXDC55FAAA-203**(上の面。電極が下にあるのでホットエアかホットプレート。2026-11-26 から)、**裏の面の C4(100µF)・Q1(AO4407A)**(JLC を上の面だけの組み立てにするため。どちらも大きい部品)、壁センサ OPV332・SFH 229 FA(穴、ホルダに入れてから)、J7(手持ちのヘッダ)、線(電池・モーター・ファン)、エンコーダ基板 |
 
-- `bom_t24.csv`・`cpl_t24.csv` には、JLC に載せてもらう上の面の部品だけを入れる(U1 LXDC55、裏の C4・Q1、穴の部品、線のパッド、テストパッドは入れない。自分ではんだ付けする上の面の部品は `bom_t24.py` の `HAND_SOLDER`)
+- `bom.csv`・`cpl.csv` には、JLC に載せてもらう上の面の部品だけを入れる(U1 LXDC55、裏の C4・Q1、穴の部品、線のパッド、テストパッドは入れない。自分ではんだ付けする上の面の部品は `bom.py` の `HAND_SOLDER`)
 - 在庫は JLC の画面で、注文するときに確かめる(LCSC の在庫と JLC の組み立ての在庫は別)
 - 生産終了・在庫の少ない部品(SFH 229 FA、LXDC55、STM32H562)は早めに確保する。**STM32H562RGV6 は JLC の事前購入で 4〜5 個**(2 台 + 予備)
 
@@ -90,7 +90,7 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 
 モータードライバ MP6551(電池の下)は、MOSFET 1つで 15mΩ(標準、データシート)。電流の通り道は MOSFET 2つ + シャント 5mΩ で約 35mΩ。ふだんの 1.5A(実効値)で1個あたり約 0.07W、θJA 65°C/W で約 +5°C。5A は加速の短い間だけ(1個 約 0.75W)なので、電池(LiPo)を温めるほどではない。DC-DC(LXDC55)は電池の外
 
-## エンコーダ基板(`hardware/kicad/KOGUMA-Mk4_Encoder_t24`、左右で同じ、2枚 + 予備)
+## エンコーダ基板(`hardware/kicad/KOGUMA-Mk4_Encoder`、左右で同じ、2枚 + 予備)
 
 | 部品 | 数(1枚) | 面 | 品番 | LCSC | メモ |
 |---|---|---|---|---|---|

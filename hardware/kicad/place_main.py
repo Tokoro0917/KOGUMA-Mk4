@@ -1,8 +1,8 @@
-"""タイヤ24mm 用のメイン基板(KOGUMA-Mk4_t24)の部品を基板に置く(仮の配置、2026-11-23、ブランチ claude/trusting-dirac-1tdt54)
+"""タイヤ24mm 用のメイン基板(KOGUMA-Mk4)の部品を基板に置く(仮の配置、2026-11-23、ブランチ claude/trusting-dirac-1tdt54)
 使い方(リポジトリの一番上で。KiCad 9 の Python 3.12 に shapely・numpy・scipy・matplotlib が要る):
-  1. /usr/bin/python3.12 hardware/kicad/make_main_t24.py          … 基板の土台(機構で決まる部品だけ置く)
-  2. (cd hardware/kicad/KOGUMA-Mk4 && /usr/bin/python3.12 place_caps.py t24)   … IC ごとにコンデンサ・抵抗を近くに並べたグループ(基板の外)
-  3. /usr/bin/python3.12 hardware/kicad/place_main_t24.py         … グループと残りの部品を基板に置き、基板のファイルに書く(place.json・floorplan.png も)
+  1. /usr/bin/python3.12 hardware/kicad/make_main.py          … 基板の土台(機構で決まる部品だけ置く)
+  2. (cd hardware/kicad/KOGUMA-Mk4 && /usr/bin/python3.12 place_caps.py)   … IC ごとにコンデンサ・抵抗を近くに並べたグループ(基板の外)
+  3. /usr/bin/python3.12 hardware/kicad/place_main.py         … グループと残りの部品を基板に置き、基板のファイルに書く(place.json・floorplan.png も)
 決め方:
   - グループ(place_caps.py の IC ごとの塊)は、中の並びを変えずに塊のまま動かす(回すのは 90° おき、上の面だけ)
   - 要の部品・グループは FIXED に手で置く(下の説明)。ほかのグループと部品は、つながる先の近くへ1つずつ置く(グループから、つながりの多いものから)。
@@ -20,8 +20,8 @@ from shapely import affinity
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(ROOT, '../..')
-DST = os.path.join(ROOT, 'KOGUMA-Mk4_t24')
-PCB = os.path.join(DST, 'KOGUMA-Mk4_t24.kicad_pcb')
+DST = os.path.join(ROOT, 'KOGUMA-Mk4')
+PCB = os.path.join(DST, 'KOGUMA-Mk4.kicad_pcb')
 # KiCad の pcbnew が入った Python。Windows の KiCad 10 では環境変数 KICAD_PYTHON で渡す(2026-11-30)
 PY = os.environ.get('KICAD_PYTHON', '/usr/bin/python3.12')
 sys.path.insert(0, os.path.join(REPO, 'mechanical/vehicle')); sys.path.insert(0, os.path.join(REPO, 'docs/calc/frame'))
@@ -44,7 +44,7 @@ FIXED = {
     # 電池の線(高さのある穴のパッド)は後ろの左。すぐ後ろの角にファンの部品(VBAT がそのまま届く)
     'J1': (-20.0, 12.0, [90], 'T', 3, False),
     # 電源スイッチ SW1(つまみ +Y = 機体の -y が 0°)は**上の面の後ろの真ん中**、V 字の切り欠きの先の縁に、つまみを後ろ(−x、270°)へ出す(2026-11-24、ユーザー: 電源スイッチは後ろに置きたい)。
-    # そのために V 字の先のモードの LED 3個を 3.5mm 前へ動かした(mechanical/vehicle/pcb_t24.py)。LED の抵抗はここに置かない(place_caps.py t24)
+    # そのために V 字の先のモードの LED 3個を 3.5mm 前へ動かした(mechanical/vehicle/pcb_t24.py)。LED の抵抗はここに置かない(place_caps.py)
     'SW1': (-24.1, 0.0, [270], 'T', 2, 'SW1'),
     # デバッグの端子 J7(1.27mm 2 × 3 の足を通すヘッダ)は**後ろの右、電池の右の外**(2026-11-25、ユーザー: 6ピンは後ろに。足は切る)。
     # 有線でコマンドを送る TP1(UART_RX)と BOOT0 の TP4 を J7 の右に並べ、ケーブルの線を1か所にまとめる。
@@ -323,7 +323,7 @@ def plan():
     board = ps.outline()
     board = unary_union([Polygon(g.exterior, g.interiors) for g in getattr(board, 'geoms', [board])])
     board = board.difference(unary_union([ps.slot(k) for k in ps.SENS]))       # ほぞの穴
-    onboard = {r for r, d in F.items() if -40 < d['x'] < 50 and abs(d['y']) < 40}   # 機構で決まる部品・LED とその抵抗・C86・C87(make_main_t24・place_caps が置いた)
+    onboard = {r for r, d in F.items() if -40 < d['x'] < 50 and abs(d['y']) < 40}   # 機構で決まる部品・LED とその抵抗・C86・C87(make_main・place_caps が置いた)
     units, unit_of = [], {}
     for name, refs in G:
         if any(r in onboard for r in refs):
@@ -601,7 +601,7 @@ def draw(F, G, board, placed, path):
         ax.set_xlabel('x [mm](前 →)'); ax.set_ylabel('y [mm](左 ↑)'); ax.grid(alpha=0.15)
     hs = [plt.Rectangle((0, 0), 1, 1, color=c, alpha=0.6) for c in colors.values()]
     fig.legend(hs + [plt.Line2D([], [], color='#555', ls=':')], [s.strip('/') for s in colors] + ['IC ごとのグループ'], loc='upper center', ncol=6, fontsize=10, bbox_to_anchor=(0.5, 0.96))
-    fig.suptitle('KOGUMA-Mk4_t24 メイン基板の仮の配置(hardware/kicad/place_main_t24.py)', fontsize=13)
+    fig.suptitle('KOGUMA-Mk4 メイン基板の仮の配置(hardware/kicad/place_main.py)', fontsize=13)
     fig.subplots_adjust(left=0.04, right=0.99, bottom=0.07, top=0.9, wspace=0.08)
     fig.savefig(path, dpi=90)
 

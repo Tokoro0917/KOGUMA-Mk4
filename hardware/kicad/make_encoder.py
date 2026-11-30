@@ -1,6 +1,6 @@
-"""タイヤ24mm 用のエンコーダ基板(KOGUMA-Mk4_Encoder_t24、2026-11-21、ブランチ claude/trusting-dirac-1tdt54)を作る。
-KiCad 9 の pcbnew で動かす(Ubuntu 24.04 の KiCad は Python 3.12 向けなので /usr/bin/python3.12。3.13 では落ちる)。使い方(リポジトリの一番上で): /usr/bin/python3.12 hardware/kicad/make_encoder_t24.py
-KOGUMA-Mk4_Encoder_t24 の回路図(MT6835・C1・J1 のパッド7つ)と基板から、部品の位置・外形・配線を作り直す(2026-11-30 までは 15mm のエンコーダ基板 KOGUMA-Mk4_Encoder を写してから作っていた):
+"""タイヤ24mm 用のエンコーダ基板(KOGUMA-Mk4_Encoder、2026-11-21、ブランチ claude/trusting-dirac-1tdt54)を作る。
+KiCad 9 の pcbnew で動かす(Ubuntu 24.04 の KiCad は Python 3.12 向けなので /usr/bin/python3.12。3.13 では落ちる)。使い方(リポジトリの一番上で): /usr/bin/python3.12 hardware/kicad/make_encoder.py
+KOGUMA-Mk4_Encoder の回路図(MT6835・C1・J1 のパッド7つ)と基板から、部品の位置・外形・配線を作り直す(2026-11-30 までは 15mm のエンコーダ基板 KOGUMA-Mk4_Encoder を写してから作っていた):
   - 基板 6.0 × 8.75 × 0.6mm。機体では z 8.15〜16.9(MT6835 の中心 = 車軸 z 12.0)。メイン基板(z 13.6〜14.2)の切り欠きの縁に沿って立て、上へ出す
   - J1 のパッド7つは**裏の面(B、内側。メイン基板の側)**に、ピッチ 0.8mm。**上の段(z 14.4〜16.0)と下の段(z 12.4〜13.4)の2段**。
     2026-11-25(ユーザー: 表裏どちらでもはんだで固定できるように、同じ基板で): メイン基板の上の面の上に上の段、裏の面の下に下の段。
@@ -9,14 +9,14 @@ KOGUMA-Mk4_Encoder_t24 の回路図(MT6835・C1・J1 のパッド7つ)と基板�
     エンコーダ基板とメイン基板の距離が変わる)。上の段と下の段は、レジストでおおった細い線(0.2mm)でつなぐ(はんだはレジストの上に流れない)
     並び(チップの面から見て左から): CS・SCK・MOSI・MISO・CAL・GND・3V3。信号はチップの面(F)のピンから斜めに上へ出し、パッドの真上のビアで裏へ
   - 3V3・GND は、チップの下の段のピン(9・11〜13)からビアで裏へ移り、C1(0402、裏)を通って、3V3 は右の縁に沿って、GND はパッドの下の端の下を横に通ってパッドへ
-  - メイン基板の側のフットプリント ENC_Base_Edge_T24(KOGUMA-Mk4.pretty)も作る
+  - メイン基板の側のフットプリント ENC_Base_Edge(KOGUMA-Mk4.pretty)も作る
 座標は KiCad の基板の座標(y は下向き)。チップの面(F)から見て、+x が右、上の辺が y 100.0"""
 import os, math
 import pcbnew
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DST = os.path.join(ROOT, 'KOGUMA-Mk4_Encoder_t24')
-NAME = 'KOGUMA-Mk4_Encoder_t24'
+DST = os.path.join(ROOT, 'KOGUMA-Mk4_Encoder')
+NAME = 'KOGUMA-Mk4_Encoder'
 MM = pcbnew.FromMM
 
 # ---- 寸法(チップの中心からの y、下が +)----
@@ -33,19 +33,19 @@ PAD_X = {n: round(100.0 + PITCH * (i - 3), 4) for i, n in enumerate(ORDER)}
 SIG = {'2': 4, '3': 5, '4': 6, '5': 7, '6': 8}  # J1 のピン → MT6835 のピン(CAL, MISO, MOSI, SCK, CS)
 
 def ensure_project():
-    """作り直すのに要るファイルが KOGUMA-Mk4_Encoder_t24 にそろっているか確かめる。
+    """作り直すのに要るファイルが KOGUMA-Mk4_Encoder にそろっているか確かめる。
     2026-11-30 まではタイヤ15mm のエンコーダ基板(KOGUMA-Mk4_Encoder)を毎回ここへ写してから作り直していたが、
     15mm の基板を片付けたので、今の t24 のプロジェクト(回路図・基板・ライブラリ)をそのまま使う。
-    回路図はここの KOGUMA-Mk4_Encoder_t24.kicad_sch が元(J1 のフットプリントは ENC_Edge_T24)"""
+    回路図はここの KOGUMA-Mk4_Encoder.kicad_sch が元(J1 のフットプリントは ENC_Edge)"""
     for fn in (NAME + '.kicad_pro', NAME + '.kicad_sch', NAME + '.kicad_pcb', 'KOGUMA-Mk4_Encoder.kicad_sym', 'KOGUMA-Mk4_Encoder.pretty'):
         assert os.path.exists(os.path.join(DST, fn)), fn
     t = open(os.path.join(DST, NAME + '.kicad_sch'), encoding='utf-8').read()
-    assert t.count('"KOGUMA-Mk4_Encoder:ENC_Edge_T24"') == 1
+    assert t.count('"KOGUMA-Mk4_Encoder:ENC_Edge"') == 1
 
 def edge_pad_fp():
     """エンコーダ基板の J1(裏のパッド7つ)"""
     fp = pcbnew.FOOTPRINT(None)
-    fp.SetFPID(pcbnew.LIB_ID('KOGUMA-Mk4_Encoder', 'ENC_Edge_T24'))
+    fp.SetFPID(pcbnew.LIB_ID('KOGUMA-Mk4_Encoder', 'ENC_Edge'))
     fp.SetLibDescription('KOGUMA MK4 encoder board for tire 24mm (6.0x8.75x0.6): 7 pads x 2 rows on the BACK (B, toward the main board), '
                          'pitch 0.8, upper row 0.5x1.6mm at 0.9-2.5mm and lower row 0.5x1.0mm at 3.5-4.5mm from the top edge '
                          '(main board top face at 2.7mm, bottom face at 3.3mm; no copper between, so solder does not flow into the gap): '
@@ -71,7 +71,7 @@ def base_fp():
     回転 0 = チップの面(縁の外)が画面の上 = 左のエンコーダ(J5)。右(J6)は 180°。
     原点は縁の上の、エンコーダ基板の真ん中(機体の x 0)。エンコーダ基板の裏の面は縁にぴったり(local Y 0。2026-11-24 にすき間 0.2mm をやめた。ユーザー)"""
     fp = pcbnew.FOOTPRINT(None)
-    fp.SetFPID(pcbnew.LIB_ID('KOGUMA-Mk4', 'ENC_Base_Edge_T24'))
+    fp.SetFPID(pcbnew.LIB_ID('KOGUMA-Mk4', 'ENC_Base_Edge'))
     fp.SetLibDescription('KOGUMA MK4 main board for tire 24mm: solder pads on BOTH the top and the bottom side along the cutout edge (local Y=0) for the encoder board '
                          'standing right at the edge (back face at Y=0, chip face at Y=-0.6). Pads 0.5x0.8 from Y=0.2 to 1.0, pitch 0.8. '
                          'Rotation 0 = chip side toward the top of the screen (left encoder J5, edge at robot y +16.9); rotate 180deg for the right encoder J6 (y -16.9)')
@@ -110,8 +110,8 @@ def via(b, net, x, y):
 def build():
     ensure_project()
     lib = os.path.join(DST, 'KOGUMA-Mk4_Encoder.pretty')
-    save_fp(edge_pad_fp(), lib, 'ENC_Edge_T24')
-    save_fp(base_fp(), os.path.join(ROOT, 'KOGUMA-Mk4', 'KOGUMA-Mk4.pretty'), 'ENC_Base_Edge_T24')
+    save_fp(edge_pad_fp(), lib, 'ENC_Edge')
+    save_fp(base_fp(), os.path.join(ROOT, 'KOGUMA-Mk4', 'KOGUMA-Mk4.pretty'), 'ENC_Base_Edge')
     path = os.path.join(DST, NAME + '.kicad_pcb')
     # 古い配線(segment・via)・外形・文字(gr_*)は、読み込む前にファイルの文字の上で消す
     # (KiCad 9.0.9 の Python では、GetDrawings() が使えず、Remove() でトラックを消すと GetFootprints() が壊れるため)

@@ -148,7 +148,7 @@
     (component "KOGUMA-Mk4:LXDC55FAAA-203"
       (place U1 1270000 -1085000 front 90)
     )
-    (component "KOGUMA-Mk4:ENC_Base_Edge_T24"
+    (component "KOGUMA-Mk4:ENC_Base_Edge"
       (place J6 1500000 -1169000 front 180)
       (place J5 1500000 -831000 front 0)
     )

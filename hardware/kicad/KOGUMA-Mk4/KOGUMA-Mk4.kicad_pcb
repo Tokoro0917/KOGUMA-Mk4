@@ -1756,7 +1756,7 @@
 			)
 		)
 	)
-	(footprint "KOGUMA-Mk4:ENC_Base_Edge_T24"
+	(footprint "KOGUMA-Mk4:ENC_Base_Edge"
 		(layer "F.Cu")
 		(uuid "15263141-9af8-445c-aae4-4d32667a15dc")
 		(at 150 83.1)
@@ -25909,7 +25909,7 @@
 			)
 		)
 	)
-	(footprint "KOGUMA-Mk4:ENC_Base_Edge_T24"
+	(footprint "KOGUMA-Mk4:ENC_Base_Edge"
 		(layer "F.Cu")
 		(uuid "df2e11bb-c419-4884-889a-94549caf9f40")
 		(at 150 116.9 180)

@@ -1,8 +1,10 @@
-"""タイヤ24mm 用のメイン基板の土台(KOGUMA-Mk4_t24、2026-11-21、ブランチ claude/trusting-dirac-1tdt54)を作る。
-KiCad 9 の pcbnew で動かす(Ubuntu 24.04 の KiCad は Python 3.12 向け): /usr/bin/python3.12 hardware/kicad/make_main_t24.py
+"""メイン基板(タイヤ24mm)の土台を、回路図から作る(KOGUMA-Mk4/KOGUMA-Mk4.kicad_pcb。2026-11-21 に作り始めた)。
+KiCad 9 の pcbnew で動かす(Ubuntu 24.04 の KiCad は Python 3.12 向け): /usr/bin/python3.12 hardware/kicad/make_main.py
 標準のフットプリント(/usr/share/kicad/footprints、パッケージ kicad-footprints)を使う。
 
-  1. main の回路図(KOGUMA-Mk4)を KOGUMA-Mk4_t24 に写す。J5・J6 のフットプリントを ENC_Base_Edge_T24 に替える(回路は同じ)
+  1. モーターの線のパッドのフットプリント(MotorWire_SMD_1x02_P3.2mm)を書く。
+     回路図は同じフォルダの KOGUMA-Mk4.kicad_sch をそのまま使う(2026-11-30 までは、ここの回路図を別のフォルダ(KOGUMA-Mk4 の後ろに _t24 を付けた名前)に写して、
+     0603 → 1005・エンコーダのパッド・モーターの線のパッドのフットプリントを替えていた。今は回路図にそれが入っている)
   2. 回路図からネットリストを出し(kicad-cli)、部品とネットをすべて基板に読み込む(回路図とのつながり = KIID のパスも付ける)
   3. 外形: mechanical/vehicle/pcb_t24.py の外形(t24v6。2026-11-23 にマウントのねじを (6.8, ±18.4)・(-21, ±18.4) にそろえた)を Edge.Cuts に。壁センサのホルダのほぞの穴はフットプリントに入っている
   4. 機構で位置が決まる部品を置く: エンコーダのパッド J5・J6、壁センサのホルダ D70〜D77(裏)、UI の LED D90〜D96、ねじの穴 4つ(基板だけの部品)。
@@ -10,14 +12,13 @@ KiCad 9 の pcbnew で動かす(Ubuntu 24.04 の KiCad は Python 3.12 向け): 
   5. 置いた壁センサの足の穴が pcb_shape.pads() と合っているか確かめる
 座標: KiCad の X = 150 + x、Y = 100 − y(x は機体の前、y は左。画面の上が機体の左)
 """
-import os, re, shutil, subprocess, sys, math
+import os, re, subprocess, sys, math
 import pcbnew
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(ROOT, '../..')
-SRC = os.path.join(ROOT, 'KOGUMA-Mk4')
-NAME = 'KOGUMA-Mk4_t24'
-DST = os.path.join(ROOT, NAME)
+NAME = 'KOGUMA-Mk4'
+DST = os.path.join(ROOT, NAME)      # 回路図と基板のフォルダ
 # 標準のフットプリントの場所。Windows の KiCad 10 では環境変数 KICAD_FOOTPRINTS で渡す(2026-11-30)
 STD = os.environ.get('KICAD_FOOTPRINTS', '/usr/share/kicad/footprints')
 OX, OY = 150.0, 100.0
@@ -58,37 +59,9 @@ SENSORS = {'FL': ('D70', 'D74'), 'L': ('D71', 'D77'), 'R': ('D72', 'D75'), 'FR':
 
 # ---- 1. プロジェクト ----
 def ensure_project():
-    os.makedirs(DST, exist_ok=True)
-    for fn in os.listdir(SRC):
-        if not fn.endswith('.kicad_sch') and fn != 'KOGUMA-Mk4.kicad_pro':
-            continue
-        d = os.path.join(DST, fn.replace('KOGUMA-Mk4.', NAME + '.') if fn.startswith('KOGUMA-Mk4.') else fn)
-        t = open(os.path.join(SRC, fn)).read()
-        t = t.replace('(project "KOGUMA-Mk4"', f'(project "{NAME}"')          # 記号の番号はプロジェクトの名前ごとに持っている
-        # UI の LED は回路図のまま 1608(2026-11-23、ユーザーの決定)。1.9mm おきの並び(pcb_shape.LEDS)に、長い方を x(前後)に向けて置く
-        if fn == 'sensor.kicad_sch':
-            assert t.count('"KOGUMA-Mk4:ENC_Base_Butt"') == 2      # main(タイヤ15mm)はエンコーダ基板 v2 を裏に突き当てる形(2026-11-02)
-            t = t.replace('"KOGUMA-Mk4:ENC_Base_Butt"', '"KOGUMA-Mk4:ENC_Base_Edge_T24"')
-            t = t.replace('を小さな基板(6.0 × 10.3mm、左右で同じ、hardware/kicad/KOGUMA-Mk4_Encoder)に載せる。\\nエンコーダの基板はメイン基板の裏に突き当て(2026-11-02、穴はなし)、裏のパッド(ENC_Base_Butt、エンコーダ基板の両側に7つずつ)と両面ではんだ付けする(線は使わない)。',
-                          'を小さな基板(6.0 × 8.75mm、左右で同じ、hardware/kicad/KOGUMA-Mk4_Encoder_t24)に載せる。\\nエンコーダの基板はメイン基板の切り欠きの縁に沿って立て、パッド7つ(ENC_Base_Edge_T24、上の面と裏の面の両方。2026-11-25)の、上・裏のどちらか(または両方)にはんだ付けする(線は使わない)。')
-        t = to_1005(t)
-        open(d, 'w').write(t)
-    # モーターの線のパッド J2・J3: 穴のパッド → 裏の面の SMD のパッド2つ(MotorWire_SMD_1x02_P3.2mm、2026-11-23)。
-    # モーターの端子 (-12, ±1.5) から線を前へ出し、モーターとファンの囲いの間(裏 x -6.9〜-3.3)ではんだ付けする。上の面が空くので、MCU のグループを電池の下の真ん中に置ける
+    """基板を作る前の準備: モーターの線(J2・J3)とファンの線(J4)の SMD のパッドのフットプリントを書く。
+    回路図・設計ルール(.kicad_dru)・ライブラリの表は、このフォルダのものをそのまま使う"""
     write_motor_wire_fp()
-    t = open(os.path.join(DST, 'motor.kicad_sch')).read()
-    # 2026-11-24: ファンの線のパッド J4 も裏の面の SMD のパッドに(ユーザー: ファンの線は裏側でいい)
-    for ref in ('J2', 'J3', 'J4'):
-        i = t.index(f'(property "Reference" "{ref}"')
-        j = t.index('"Connector_Wire:SolderWire-0.25sqmm_1x02_P4.2mm_D0.65mm_OD1.7mm"', i)
-        t = t[:j] + '"KOGUMA-Mk4:MotorWire_SMD_1x02_P3.2mm"' + t[j + len('"Connector_Wire:SolderWire-0.25sqmm_1x02_P4.2mm_D0.65mm_OD1.7mm"'):]
-    open(os.path.join(DST, 'motor.kicad_sch'), 'w').write(t)
-    # 細かいピッチの IC(U4・U74・U75・U76)のパッドの間だけ 0.14mm まで許す設計ルール(main と同じ)
-    shutil.copy(os.path.join(SRC, 'KOGUMA-Mk4.kicad_dru'), os.path.join(DST, NAME + '.kicad_dru'))
-    open(os.path.join(DST, 'fp-lib-table'), 'w').write(
-        '(fp_lib_table\n\t(version 7)\n\t(lib (name "KOGUMA-Mk4")(type "KiCad")(uri "${KIPRJMOD}/../KOGUMA-Mk4/KOGUMA-Mk4.pretty")(options "")(descr "MK4 project footprints"))\n)\n')
-    open(os.path.join(DST, 'sym-lib-table'), 'w').write(
-        '(sym_lib_table\n\t(version 7)\n\t(lib (name "KOGUMA-Mk4")(type "KiCad")(uri "${KIPRJMOD}/../KOGUMA-Mk4/KOGUMA-Mk4.kicad_sym")(options "")(descr "MK4 project symbols"))\n)\n')
 
 def write_motor_wire_fp():
     """モーターの線をはんだ付けする SMD のパッド2つ(1.6 × 2.6mm、間 3.2mm)。裏の面に置く"""
@@ -96,9 +69,9 @@ def write_motor_wire_fp():
 	(pad "{n}" smd roundrect (at {x} 0) (size 1.6 2.6) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.15))""" for n, x in (('1', -1.6), ('2', 1.6)))
     txt = f"""(footprint "MotorWire_SMD_1x02_P3.2mm"
 	(version 20241229)
-	(generator "make_main_t24.py")
+	(generator "make_main.py")
 	(layer "F.Cu")
-	(descr "Two SMD pads 1.6x2.6mm, pitch 3.2mm, to solder motor wires (0.25sqmm) on the bottom of the KOGUMA-Mk4 t24 main board")
+	(descr "Two SMD pads 1.6x2.6mm, pitch 3.2mm, to solder motor wires (0.25sqmm) on the bottom of the KOGUMA-Mk4 main board")
 	(tags "wire pad SMD motor")
 	(property "Reference" "REF**" (at 0 -2.2 0) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))
 	(property "Value" "MotorWire_SMD_1x02_P3.2mm" (at 0 2.2 0) (layer "F.Fab") (effects (font (size 0.8 0.8) (thickness 0.12))))
@@ -107,25 +80,10 @@ def write_motor_wire_fp():
 	(fp_rect (start -2.4 -1.3) (end 2.4 1.3) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab")){pads}
 )
 """
-    open(os.path.join(SRC, 'KOGUMA-Mk4.pretty', 'MotorWire_SMD_1x02_P3.2mm.kicad_mod'), 'w').write(txt)
+    open(os.path.join(DST, 'KOGUMA-Mk4.pretty', 'MotorWire_SMD_1x02_P3.2mm.kicad_mod'), 'w').write(txt)
 
-# 0603 のコンデンサ・抵抗を 1005 に(2026-11-23、ユーザーの決定)。実装する面積を空け、パスコンを IC のピンに近づける。
-# 3.3V にかかる 10µF・4.7µF だけ 0603 のまま(1005 は耐圧 6.3・10V の品しかなく、3.3V で実際の容量が大きく減る)
+# 0603 のコンデンサ・抵抗を 1005 にしたのは回路図に入っている(2026-11-23、ユーザーの決定。3.3V にかかる 10µF・4.7µF だけ 0603)
 FIDUCIALS = [(30.75, -15.25), (-15.25, 19.25), (-24.5, -15.5)]     # フィデューシャルの位置(機体の座標、上の面。2026-11-30。JLC: 縁から 3.35mm 以上)
-KEEP_0603 = {'C51', 'C62', 'C78', 'C79', 'C80', 'C85', 'C88', 'C91'}     # C88: 右の受光アンプ用の PD_BIAS_R の 10µF(2026-11-30。C80 と同じ)
-SMALL = {'"Capacitor_SMD:C_0603_1608Metric"': '"Capacitor_SMD:C_0402_1005Metric"',
-         '"Resistor_SMD:R_0603_1608Metric"': '"Resistor_SMD:R_0402_1005Metric"'}
-def to_1005(t):
-    if os.environ.get('T24_SMALL') == '0':     # 比べるため: 0603 のまま(T24_SMALL=0)
-        return t
-    out, i = [], 0
-    for m in re.finditer('|'.join(re.escape(k) for k in SMALL), t):
-        j = t.rfind('(property "Reference" "', 0, m.start())
-        ref = t[j + len('(property "Reference" "'):t.index('"', j + len('(property "Reference" "'))] if j >= 0 else ''
-        out.append(t[i:m.start()]); out.append(m.group(0) if ref in KEEP_0603 else SMALL[m.group(0)]); i = m.end()
-    out.append(t[i:])
-    return ''.join(out)
-
 # ネットクラス(配線の初期値。2026-11-23)。配線はユーザーがするので、太さは目安
 NETCLASSES = [
     # 名前, 線の太さ, すき間, ビアの径, ビアの穴, ネットの名前のパターン
@@ -331,7 +289,7 @@ def build():
             if x > x0 + 70:
                 x = x0; y += 6
         y += 10
-    note(b, 'KOGUMA MK4 main board for tire 24mm (t24): outline ' + ps.VER + ' (mechanical/pcb/pcb_outline_' + ps.VER + '.dxf), 0.6mm. '
+    note(b, 'KOGUMA MK4 main board for tire 24mm: outline ' + ps.VER + ' (mechanical/pcb/pcb_outline_' + ps.VER + '.dxf), 0.6mm. '
             'Fixed by mechanics: J5/J6 encoder pads, D70-D77 wall sensor holders (bottom), D90-D96 UI LEDs (1608, same assignment as ToraNeko.Mk3), D98 front LED, H1-H4 M2 posts. Others: not placed yet', OX - 50, OY - 42, 1.0)
     note(b, 'No footprint in the schematic yet (not on this board): ' + ', '.join(no_fp), OX - 50, OY - 39, 1.0)
     path = os.path.join(DST, NAME + '.kicad_pcb')

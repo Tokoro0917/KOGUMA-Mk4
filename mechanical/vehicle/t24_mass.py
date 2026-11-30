@@ -86,7 +86,7 @@ right['spur71'] = (ycyl(10.65, -24.8, -22.8, ax, az).cut(ycyl(4.0, -24.9, -22.7,
 right['motor'] = (ycyl(4.3, P['motor_face'], P['motor_face'] + 20.0, mx, mz).union(ycyl(1.2, P['motor_face'] - 0.3, P['motor_face'], mx, mz)).val(), 'motor')
 right['shaft'] = (ycyl(0.6, P['motor_face'] - 0.3, -24.4, mx, mz).val(), 'steel')
 right['pinion'] = (ycyl(2.25, -22.4, -24.4, mx, mz).cut(ycyl(0.6, -22.3, -24.5, mx, mz)).val(), 'brass')
-right['enc_board'] = (cq.Solid.makeBox(6.0, 0.6, 8.75, cq.Vector(-3.0, -17.5, 8.15)), 'fr4')   # hardware/kicad/KOGUMA-Mk4_Encoder_t24
+right['enc_board'] = (cq.Solid.makeBox(6.0, 0.6, 8.75, cq.Vector(-3.0, -17.5, 8.15)), 'fr4')   # hardware/kicad/KOGUMA-Mk4_Encoder
 right['mt6835'] = (cq.Solid.makeBox(4.4, 1.2, 5.0, cq.Vector(-2.2, -18.7, 9.5)), 'resin')
 for r in rows_v:      # 平行ピン・軸受・磁石は main のものを動かす
     for k in ('pin', 'brg_out', 'brg_in', 'magnet'):

@@ -1,7 +1,7 @@
-"""タイヤ24mm のメイン基板(KOGUMA-Mk4_t24)の、電池の電圧の部分(BAT+・VBAT・PGND)を配線する(2026-11-25、ユーザー: 全部の配線はしない。電池の電圧の部分を引いて)。
-2026-11-26: 作者が配線を全部やることになったので、作り直す順には入れていない(参考に残す)。使うなら place_main_t24.py のあとに走らせる。使い方(リポジトリの一番上で):
-    /usr/bin/python3.12 hardware/kicad/route_power_t24.py            → 保存してある配線(KOGUMA-Mk4_t24/power_route.ses)を入れる
-    /usr/bin/python3.12 hardware/kicad/route_power_t24.py reroute    → 自動配線をやり直してから入れる(部品の位置を変えたとき)
+"""タイヤ24mm のメイン基板(KOGUMA-Mk4)の、電池の電圧の部分(BAT+・VBAT・PGND)を配線する(2026-11-25、ユーザー: 全部の配線はしない。電池の電圧の部分を引いて)。
+2026-11-26: 作者が配線を全部やることになったので、作り直す順には入れていない(参考に残す)。使うなら place_main.py のあとに走らせる。使い方(リポジトリの一番上で):
+    /usr/bin/python3.12 hardware/kicad/route_power.py            → 保存してある配線(KOGUMA-Mk4/power_route.ses)を入れる
+    /usr/bin/python3.12 hardware/kicad/route_power.py reroute    → 自動配線をやり直してから入れる(部品の位置を変えたとき)
 
 やること(順に):
   1. 裏の面の後ろ(x ≤ −9)に PGND のベタを入れる。モーター・ファンの大きい電流が戻る道を太く短くし、マイコンの GND とは NT1 の1点でつなぐ
@@ -17,8 +17,8 @@ import os, re, sys, subprocess
 import pcbnew
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-PCB = os.path.join(ROOT, 'KOGUMA-Mk4_t24', 'KOGUMA-Mk4_t24.kicad_pcb')
-SES = os.path.join(ROOT, 'KOGUMA-Mk4_t24', 'power_route.ses')
+PCB = os.path.join(ROOT, 'KOGUMA-Mk4', 'KOGUMA-Mk4.kicad_pcb')
+SES = os.path.join(ROOT, 'KOGUMA-Mk4', 'power_route.ses')
 POWER_NETS = ('/電源/BAT+', 'VBAT', 'PGND')
 MM = pcbnew.FromMM
 OX, OY = 150.0, 100.0          # 機体の (x, y) → KiCad の (OX + x, OY − y)
@@ -50,7 +50,7 @@ def add_pgnd_zone(b):
 
 def reroute(b):
     """DSN を書き出し、電池の電圧の3本だけを残して Freerouting にかけ、SES を作り直す"""
-    work = os.path.join(ROOT, 'KOGUMA-Mk4_t24', 'power_route_work')
+    work = os.path.join(ROOT, 'KOGUMA-Mk4', 'power_route_work')
     os.makedirs(work, exist_ok=True)
     dsn_all = os.path.join(work, 'all.dsn')
     dsn = os.path.join(work, 'power_only.dsn')
@@ -108,7 +108,7 @@ def fix_by_hand(b):
 def main():
     b = pcbnew.LoadBoard(PCB)
     if any(t.GetNetname() in POWER_NETS for t in b.GetTracks()):
-        sys.exit('もう電池の電圧の配線が入っている。place_main_t24.py から作り直してから走らせる')
+        sys.exit('もう電池の電圧の配線が入っている。place_main.py から作り直してから走らせる')
     add_pgnd_zone(b)
     if 'reroute' in sys.argv[1:]:
         reroute(b)

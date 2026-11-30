@@ -1,4 +1,4 @@
-(footprint "ENC_Base_Edge_T24"
+(footprint "ENC_Base_Edge"
 	(version 20241229)
 	(generator "pcbnew")
 	(generator_version "9.0")

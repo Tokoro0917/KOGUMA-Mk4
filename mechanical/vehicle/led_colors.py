@@ -2,7 +2,7 @@
 使い方(リポジトリの一番上で):
   1. T24_TMP=<一時フォルダ> python3 mechanical/vehicle/t24_mass.py   (色の図の三角と色を <一時フォルダ>/vehicle_t24_colors.npz に書き出す)
   2. T24_TMP=<一時フォルダ> python3 mechanical/vehicle/led_colors.py → mechanical/vehicle/led_colors_t24.png
-LED の位置は KiCad の基板(hardware/kicad/KOGUMA-Mk4_t24/KOGUMA-Mk4_t24.kicad_pcb)の D2・D90〜D96・D98 から読んだ値を書き写した。
+LED の位置は KiCad の基板(hardware/kicad/KOGUMA-Mk4/KOGUMA-Mk4.kicad_pcb)の D2・D90〜D96・D98 から読んだ値を書き写した。
 KiCad の座標 (X, Y) → 機体の座標 (x, y) = (X − 150, 100 − Y)(マウントのねじ H1〜H4 で合わせた)。
 光っている感じは、LED の上に、白い基板に広がる光の丸(半透明)を重ねて表す"""
 import os

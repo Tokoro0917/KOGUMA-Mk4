@@ -1,12 +1,12 @@
-"""タイヤ24mm のメイン基板(KOGUMA-Mk4_t24)の部品表を作る(2026-11-23、ブランチ claude/trusting-dirac-1tdt54)
-使い方(リポジトリの一番上で): /usr/bin/python3.12 hardware/kicad/bom_t24.py
-  → hardware/kicad/KOGUMA-Mk4_t24/bom_t24.csv(JLCPCB の BOM の形: Comment, Designator, Footprint, LCSC Part #)、cpl_t24.csv(部品の位置)と、docs/bom_t24.md の「部品の一覧」
+"""タイヤ24mm のメイン基板(KOGUMA-Mk4)の部品表を作る(2026-11-23、ブランチ claude/trusting-dirac-1tdt54)
+使い方(リポジトリの一番上で): /usr/bin/python3.12 hardware/kicad/bom.py
+  → hardware/kicad/KOGUMA-Mk4/bom.csv(JLCPCB の BOM の形: Comment, Designator, Footprint, LCSC Part #)、cpl.csv(部品の位置)と、docs/bom_board.md の「部品の一覧」
 品番は (値, フットプリント) で引く。LCSC の番号・定格・厚さは LCSC と Samsung の製品ページで確かめた(2026-11-23)。
 在庫は注文のときに JLCPCB の BOM ツールで確かめる"""
 import os, csv, collections
 import pcbnew
 ROOT = os.path.dirname(os.path.abspath(__file__))
-PCB = os.path.join(ROOT, 'KOGUMA-Mk4_t24', 'KOGUMA-Mk4_t24.kicad_pcb')
+PCB = os.path.join(ROOT, 'KOGUMA-Mk4', 'KOGUMA-Mk4.kicad_pcb')
 # (値, フットプリントの名前) → (品番, LCSC, 高さの最大[mm], メモ)
 P = {
     # ---- コンデンサ 1005 ----
@@ -118,7 +118,7 @@ def main():
         else:
             merged[k] = dict(o)
     out = list(merged.values())
-    with open(os.path.join(ROOT, 'KOGUMA-Mk4_t24', 'bom_t24.csv'), 'w', newline='') as fh:
+    with open(os.path.join(ROOT, 'KOGUMA-Mk4', 'bom.csv'), 'w', newline='') as fh:
         w = csv.writer(fh)
         w.writerow(['Comment', 'Designator', 'Footprint', 'LCSC Part #'])
         for o in out:
@@ -130,7 +130,7 @@ def main():
     md = ['| 部品 | 数 | 面 | 値 | 品番 | LCSC | 高さ[mm] | メモ |', '|---|---|---|---|---|---|---|---|']
     for o in out:
         md.append(f"| {' '.join(o['refs'])} | {len(o['refs'])} | {'裏' if o['side'] == 'B' else '上'} | {o['value'].split(' (')[0]} | {o['mpn']} | {o['lcsc']} | {'' if o['h'] is None else o['h']} | {o['memo']} |")
-    doc = os.path.join(ROOT, '../../docs/bom_t24.md')       # 「## 部品の一覧」より下を書き直す
+    doc = os.path.join(ROOT, '../../docs/bom_board.md')       # 「## 部品の一覧」より下を書き直す
     t = open(doc).read()
     i = t.index('## 部品の一覧')
     open(doc, 'w').write(t[:i] + '## 部品の一覧\n\n' + '\n'.join(md) + '\n')
@@ -143,7 +143,7 @@ def cpl():
     tmp = os.path.join(tempfile.mkdtemp(), 'pos.csv')
     subprocess.run(['kicad-cli', 'pcb', 'export', 'pos', '--format', 'csv', '--units', 'mm', '--side', 'both', '-o', tmp, PCB], check=True, capture_output=True)
     rows = list(csv.DictReader(open(tmp)))
-    out = os.path.join(ROOT, 'KOGUMA-Mk4_t24', 'cpl_t24.csv')
+    out = os.path.join(ROOT, 'KOGUMA-Mk4', 'cpl.csv')
     n = 0
     with open(out, 'w', newline='') as fh:
         w = csv.writer(fh)

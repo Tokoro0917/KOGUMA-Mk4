@@ -12,18 +12,16 @@
 - エンコーダ基板のパスコン C86・C87 は、基板の上の J5・J6 の 3.3V のパッドの内側に置く(J5・J6 は位置が決まっているため)
 - 抵抗(2026-11-06): プルアップ・プルダウン・分圧・RC の抵抗は、つながる MCU のピンのそばに(ADC の分圧と RC は ADC のピンのすぐそば)。
   LED の抵抗は、位置が決まっている LED のそばに基板の上で置く(基板の外形の内側、電池のホルダの載る所を避ける)
-使い方(このフォルダで): python3 place_caps.py t24  (タイヤ24mm の基板 ../KOGUMA-Mk4_t24。../make_main_t24.py のあとに使う)
-タイヤ15mm の基板(KOGUMA-Mk4.kicad_pcb)は 2026-11-30 に片付けたので、t24 を付けずには使えない(15mm 用の分かれ道のコードは残してある)
-t24 では電池のホルダはない(電池は 1.5mm のスペーサーで浮かせ、電池の下は高さ 1.2mm までの部品だけ)。
-エンコーダのパッド J5・J6(ENC_Base_Edge_T24)は上の面と裏の面の両方(2026-11-25)。C86・C87 は上の面の、そのパッドのそばに置く
+使い方(このフォルダで): python3 place_caps.py  (同じフォルダの KOGUMA-Mk4.kicad_pcb。../make_main.py のあとに使う)
+タイヤ24mm の基板だけ(2026-11-30 にタイヤ15mm の基板を片付けた。コードの中の T24 が偽の側は 15mm のときのもので、今は通らない)。
+タイヤ24mm では電池のホルダはない(電池は 1.5mm のスペーサーで浮かせ、電池の下は高さ 1.2mm までの部品だけ)。
+エンコーダのパッド J5・J6(ENC_Base_Edge)は上の面と裏の面の両方(2026-11-25)。C86・C87 は上の面の、そのパッドのそばに置く
 """
 import os, sys, math
 import pcbnew
 HERE = os.path.dirname(os.path.abspath(__file__))
-T24 = 't24' in sys.argv[1:]                              # python3 place_caps.py t24 → タイヤ24mm の基板(../KOGUMA-Mk4_t24、2026-11-23)
-if not T24:
-    sys.exit('タイヤ15mm の基板は 2026-11-30 に片付けた。python3 place_caps.py t24 で使う')
-PCB = os.path.join(HERE, '../KOGUMA-Mk4_t24/KOGUMA-Mk4_t24.kicad_pcb') if T24 else os.path.join(HERE, 'KOGUMA-Mk4.kicad_pcb')
+T24 = True                                               # タイヤ24mm の基板(2026-11-23)。基板はこれだけ(2026-11-30)
+PCB = os.path.join(HERE, 'KOGUMA-Mk4.kicad_pcb')
 mm, MM = pcbnew.FromMM, pcbnew.ToMM
 board = pcbnew.LoadBoard(PCB)
 FP = {f.GetReference(): f for f in board.GetFootprints()}
@@ -305,7 +303,7 @@ for r, led in sorted(LED_R.items()):
     print(f'  {r} → {led} のパッドから {d:.1f}mm')
     g = pcbnew.PCB_GROUP(board); g.SetName(f'{led} LED'); g.AddItem(FP[led]); g.AddItem(FP[r]); LED_GROUPS = globals().setdefault('LED_GROUPS', []); LED_GROUPS.append(g)
 
-if T24:   # make_main_t24.py が並べた所に書いたシートごとのメモ(未配置)は、並べ直すので消す
+if T24:   # make_main.py が並べた所に書いたシートごとのメモ(未配置)は、並べ直すので消す
     for d in list(board.Drawings()):
         if d.GetClass() == 'PCB_TEXT' and d.GetText().endswith('(未配置)'):
             board.Remove(d)

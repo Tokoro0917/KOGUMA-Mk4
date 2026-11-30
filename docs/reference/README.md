@@ -28,7 +28,7 @@
 | `OPA2354_TI_ja.pdf` | TI OPAx354(受光アンプ、日本語版 Rev.H)。ユーザーから(2026-11-23) |
 | `AN5419_STM32H72x_hardware.pdf` | ST AN5419(STM32H72x/73x のハードウェアの始め方。電源のコンデンサ)。ユーザーから(2026-11-23) |
 | `AN2606_STM32_bootloader.pdf` | ST AN2606(STM32 の書き込み用のプログラム。H72x は USART1 が PA9・PA10 だけ)。ユーザーから(2026-11-23) |
-| `OPV332_TT.pdf` | TT Electronics OPV332(壁センサの発光、VCSEL、Rev D)。足の間隔 約 1.0〜1.5mm、連続 12mA まで。ユーザーから(2026-11-23、ブランチ `claude/trusting-dirac-1tdt54`、`docs/bom_t24.md`) |
+| `OPV332_TT.pdf` | TT Electronics OPV332(壁センサの発光、VCSEL、Rev D)。足の間隔 約 1.0〜1.5mm、連続 12mA まで。ユーザーから(2026-11-23、ブランチ `claude/trusting-dirac-1tdt54`、`docs/bom_board.md`) |
 | `SFH229FA_ams-OSRAM.pdf` | ams OSRAM SFH 229 FA(壁センサの受光、Version 1.6)。**2025-11-28 に生産終了**。ユーザーから(2026-11-23) |
 | `APTD1608LSECK-J4-PF_Kingbright.pdf` | Kingbright APTD1608LSECK/J4-PF(LED、1608、高さ 0.95mm、1番がカソード)。ユーザーから(2026-11-23) |
 | `SMT-0540-S-R_PUI.pdf` | PUI Audio SMT-0540-S-R(ブザー、推奨ランド)。ユーザーから(2026-11-23) |

@@ -1891,7 +1891,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "KOGUMA-Mk4_Encoder:ENC_Edge_T24"
+		(property "Footprint" "KOGUMA-Mk4_Encoder:ENC_Edge"
 			(at 83.82 95.25 0)
 			(effects
 				(font
