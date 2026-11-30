@@ -118,7 +118,7 @@ def set_netclasses():
     d['board']['design_settings']['track_widths'] = TRACK_WIDTHS
     d['board']['design_settings']['via_dimensions'] = [dict(diameter=dia, drill=drl) for dia, drl in VIA_SIZES]
     r = d['board']['design_settings']['rules']
-    r.update(min_clearance=0.127, min_track_width=0.127, min_via_diameter=0.5, min_through_hole_diameter=0.3, min_via_annular_width=0.13,
+    r.update(min_clearance=0.127, min_track_width=0.127, min_via_diameter=0.5, min_through_hole_diameter=0.3, min_via_annular_width=0.1,
              min_copper_edge_clearance=0.2, min_hole_clearance=0.25, min_hole_to_hole=0.25)
     _j.dump(d, open(pro, 'w'), indent=2, ensure_ascii=False)
 
@@ -208,7 +208,7 @@ def build():
     # JLCPCB の2層(2026-11-23): 線・すき間 0.127mm 以上、ビアは穴 0.3mm・径 0.5mm 以上、穴のまわりの銅 0.13mm 以上。
     # 決まりの最小は JLC に合わせ、ふだんの線・すき間(ネットクラス)はそれより太くする(set_netclasses)
     ds.m_MinClearance = MM(0.127); ds.m_TrackMinWidth = MM(0.127); ds.m_ViasMinSize = MM(0.5); ds.m_MinThroughDrill = MM(0.3)
-    ds.m_ViasMinAnnularWidth = MM(0.13)
+    ds.m_ViasMinAnnularWidth = MM(0.1)       # JLC: ビアの径は穴より 0.1mm 以上大きく(輪 0.05 以上)。0.5/0.3 のビア(輪 0.1)を使えるように(2026-11-30。前は 0.13)
     ds.m_CopperEdgeClearance = MM(0.2)      # エンコーダ基板と同じ(縁まで 0.2mm)。エンコーダのパッドは切り欠きの縁から 0.2mm
     ds.SetBoardThickness(MM(0.6))
     netinfo = {}

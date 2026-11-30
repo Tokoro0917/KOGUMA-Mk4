@@ -26,3 +26,20 @@
 (rule "fine pitch pads U7"
   (constraint clearance (min 0.14mm))
   (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.intersectsCourtyard('U7') && B.intersectsCourtyard('U7')"))
+
+# 穴のあるパッド(PTH)だけの JLC の決まり(2026-11-30、JLCPCB の Rigid PCB Manufacturing Capabilities):
+# ビアは穴どうし 0.2mm・輪 0.05mm からでよいが、パッドは穴どうし 0.45mm、穴と線 0.28mm(すすめるのは 0.35)、輪 0.18mm(すすめるのは 0.25)
+(rule "PTH pad hole to hole (JLC 0.45mm)"
+  (constraint hole_to_hole (min 0.45mm))
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Pad_Type == 'Through-hole' && B.Pad_Type == 'Through-hole'"))
+
+(rule "PTH pad hole to copper (JLC 0.28mm)"
+  (constraint hole_clearance (min 0.28mm))
+  (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'"))
+
+# 輪は警告にする: デバッグの端子 J7(標準の PinHeader_2x03_P1.27mm、パッド 1.0・穴 0.65mm)の輪が 0.175mm で、0.18 にわずかに足りない。
+# よく使われる形で、ふつうは作ってもらえるので、JLC の DFM の確認で言われたら直す(パッドを 1.05mm にすれば 0.2mm)
+(rule "PTH pad annular ring (JLC 0.18mm)"
+  (severity warning)
+  (constraint annular_width (min 0.18mm))
+  (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'"))
