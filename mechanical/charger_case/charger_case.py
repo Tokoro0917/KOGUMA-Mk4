@@ -40,7 +40,8 @@ UNDER = 5.0             # 基板の下の面から底の上の面まで(J2・USB
 ABOVE = 5.0             # 基板の上の面から、ふたの裏まで(USB-C の高さ 3.2mm がいちばん高い。J2 はふたの穴から出る)
 CORNER_R = 3.0          # 外の角の丸め
 
-BOSS_R = 3.0            # 柱の半径(基板の穴のまわりの部品の外形(半径 3.45mm)の中に収まる)
+BOSS_R = 3.0            # ふたの柱の半径(基板の表の、穴のまわりの部品の外形(半径 3.45mm)の中に収まる)
+TRAY_BOSS_R = 4.0       # 下の箱の柱の半径。ねじの頭のくぼみ(φ6.5)より太くする(細いと、くぼみで柱が底から切れる)。基板の裏の穴のまわりには部品がない
 SCREW_CLEAR_D = 3.4     # 下の箱の、ねじが通る穴
 SCREW_PILOT_D = 2.5     # ふたの柱の下穴(M3 のねじを直接ねじ込む)
 HEAD_D = 6.5            # ねじの頭が入る、底の下からのくぼみ(なべ小ねじ M3 の頭 φ5.5)
@@ -181,7 +182,7 @@ def make_tray():
     for hole_x, hole_y in HOLES:
         x, y = k(hole_x, hole_y)
         # 柱(底の上から基板の下の面まで)
-        tray = tray.union(cylinder(x, y, Z_FLOOR_TOP - 0.1, 0.0, BOSS_R))
+        tray = tray.union(cylinder(x, y, Z_FLOOR_TOP - 0.1, 0.0, TRAY_BOSS_R))
         # ねじが通る穴と、底の下のねじの頭のくぼみ
         tray = tray.cut(cylinder(x, y, Z_FLOOR_BOTTOM - 1.0, 1.0, SCREW_CLEAR_D / 2))
         tray = tray.cut(cylinder(x, y, Z_FLOOR_BOTTOM - 1.0, Z_FLOOR_BOTTOM + HEAD_DEPTH, HEAD_D / 2))
