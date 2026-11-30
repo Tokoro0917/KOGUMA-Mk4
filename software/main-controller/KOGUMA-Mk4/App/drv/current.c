@@ -15,9 +15,15 @@
  *   電池: 47kΩ と 10kΩ の分圧。電池の電圧 = ADC の電圧 × 57 ÷ 10
  * 0A の値は、起動したとき(モーターを止めているとき)に 0.1 秒測って決める(current_start_zero_measure())。
  *
- * ■ 向き
- * INA241A3 は OUT1 → モーターの向きを + として測る(仮。実機で、前に回したときに + になるかを確かめる)。
- * モーターの向き(config/robot_params.h の MOTOR_*_SIGN)をかけて、機体が前に進む向きの電流を + にする。
+ * ■ 向き(2026-11-30 に回路図とデータシートで確かめた)
+ * 電流の向きは、次の 2 つをかけて決める。
+ *   1. 測る向き(CURRENT_SENSE_*_SIGN): duty を + にしたときに、読んだ値が + になるなら 1。基板で決まる
+ *      - drv/motor.c は、+ の duty で IN1 を PWM する。MP6551 は IN1 = 1 で OUT1 = H(データシートの Table 1)
+ *      - なので電流は OUT1 → シャント(R22・R32)→ モーター(J2・J3 の 1 番)と流れる
+ *      - INA241A3 の IN+ は OUT1 の側、IN− はモーターの側(motor.kicad_sch)。IN+ − IN− が + なので、出力は 1.65V より上がる
+ *      よって 1。基板の配線が回路図と違うとき(docs/bringup.md の 5 章で、速さと電流の符号が食い違ったとき)だけ −1 にする
+ *   2. モーターの向き(config/robot_params.h の MOTOR_*_SIGN): drv/motor.c で duty にかけるのと同じもの。
+ *      かけると、機体が前に進む向きの電流が + になる(モーターの線を逆につないで MOTOR_*_SIGN を変えても、測る向きは変わらない)
  */
 #include "drv/current.h"
 
@@ -32,6 +38,8 @@
 #define BATTERY_DIVIDER (57.0f / 10.0f)       /* 分圧を戻す倍率 */
 #define BATTERY_FILTER_RATIO 0.01f            /* 電池の電圧のゆれを減らす割合(1 回で新しい値に 1% 近づける。約 5ms で落ち着く) */
 #define ZERO_SAMPLE_COUNT 2000                /* 0A の値を測る回数(20kHz で 0.1 秒) */
+#define CURRENT_SENSE_LEFT_SIGN 1             /* 左の測る向き(先頭のコメントの「向き」の 1) */
+#define CURRENT_SENSE_RIGHT_SIGN 1            /* 右の測る向き */
 
 /* 割り込みの中で書き換える値(volatile の理由は sys/scheduler.c の先頭のコメント) */
 static volatile uint16_t s_left_raw = 2048;
@@ -122,14 +130,14 @@ void current_read_adc(void)
 float current_get_left_mA(void)
 {
   float mV = (s_left_raw - s_left_zero) * ADC_MV_PER_COUNT;
-  return MOTOR_LEFT_SIGN * mV / CURRENT_MV_PER_A * 1000.0f;
+  return MOTOR_LEFT_SIGN * CURRENT_SENSE_LEFT_SIGN * mV / CURRENT_MV_PER_A * 1000.0f;
 }
 
 /* 右のモーターの電流 [mA] */
 float current_get_right_mA(void)
 {
   float mV = (s_right_raw - s_right_zero) * ADC_MV_PER_COUNT;
-  return MOTOR_RIGHT_SIGN * mV / CURRENT_MV_PER_A * 1000.0f;
+  return MOTOR_RIGHT_SIGN * CURRENT_SENSE_RIGHT_SIGN * mV / CURRENT_MV_PER_A * 1000.0f;
 }
 
 /* 左の CMS [mA](向きはない。電池から出る向きが +) */

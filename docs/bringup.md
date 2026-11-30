@@ -158,7 +158,7 @@ MOTOR_ID,0.50,60.0,58.0,600.0,610.0
 |---|---|
 | 速さも電流も **+**(電圧を上げると速くなる) | 成功 |
 | 速さも電流も **−** | `App/config/robot_params.h` の `MOTOR_LEFT_SIGN`(右は `MOTOR_RIGHT_SIGN`)の符号を逆にする |
-| **速さと電流の符号がちがう** | 電流を測る向きがモーターの配線と逆。**ここで止めて Claude へ**(このまま電流の制御を使うと、電流が増える向きに働いて止まらない。直すにはコードを変える) |
+| **速さと電流の符号がちがう** | 電流を測る向きが逆(回路図どおりなら起きない。基板の配線が違う)。**このまま 7. 以降に進まない**(電流の制御が、電流が増える向きに働いて止まらない)。`App/drv/current.c` の `CURRENT_SENSE_LEFT_SIGN`(右は `CURRENT_SENSE_RIGHT_SIGN`)を −1 にして、もう一度この 5. をやる。出力は Claude にも渡す |
 | 速さが 0 のまま | モーター・MP6551 の配線。`#STATUS` の `fs=motor_fault` なら MP6551 の異常 |
 
 速さは、計算では 0.5V で約 650mm/s、2.0V で約 2700mm/s(摩擦の分だけ遅くなる)。
@@ -206,7 +206,9 @@ MOTOR_ID,0.50,60.0,58.0,600.0,610.0
 2. モード5 No.3(壁までの距離の表示)を選んで SW2(すぐ始まる)
 3. 距離ごとに `python tools/mouse.py --port COM5 listen --seconds 5 --save wall_R_64mm` のように、**名前にセンサと距離を入れて** 5 秒ずつ保存する(機体を動かしてから次の距離へ)
 4. 横は 40〜130mm、前は 30〜250mm くらいを 10mm ごと。区画のまん中は横・前とも 84mm
-5. 終わったら、`logs/` のファイルを Claude に渡す(表を作って `wall_dist.c` に入れる)
+5. 終わったら `python tools/wall_table.py` を走らせる。センサごとに、距離・平均・行の数の表と、`App/ctrl/wall_dist.c` にそのまま貼れる 3 行(`#define …_POINT_COUNT`・`…_MM`・`…_VALUE`)が出る
+6. `[注意] … の値が … より大きい` と出たら、その距離を測り直す(値は遠くなるほど小さくないと、表に使えない)。出なければ、3 行を `wall_dist.c` の同じ名前の所と入れ替える(Claude に頼んでもよい)
+7. モード5 No.3 で、ものさしの距離と `CAL,…` の後ろの 4 つ(距離 [mm])が合うことを確かめる
 
 ## 9. ステップ 7: 速度・角度の制御(床の上で初めて走る)
 
@@ -296,6 +298,7 @@ python tools/mouse.py run turn_test 1 turn.big90.post_mm=2.5
 | ジャイロの向き | 4 | `App/drv/imu.c` の `GYRO_Z_SIGN` |
 | 前後の加速度の向き | 4 | `App/ctrl/odometry.c` の `FORWARD_ACCEL_SIGN` |
 | モーターの向き | 5 | `App/config/robot_params.h` の `MOTOR_LEFT_SIGN`・`MOTOR_RIGHT_SIGN` |
+| 電流を測る向き(速さと電流の符号が食い違ったときだけ) | 5 | `App/drv/current.c` の `CURRENT_SENSE_LEFT_SIGN`・`CURRENT_SENSE_RIGHT_SIGN` |
 | モーターの R・Ke | 5 | `robot_params.h` の `MOTOR_RESISTANCE_OHM`・`MOTOR_KE_V_PER_RAD_S`・`MOTOR_KT_NM_PER_A` |
 | 電流の制御 | 7 | `App/ctrl/current_ctrl.c` の `CURRENT_KP`・`CURRENT_KI` |
 | 壁までの距離の表 | 8 | `App/ctrl/wall_dist.c` |
