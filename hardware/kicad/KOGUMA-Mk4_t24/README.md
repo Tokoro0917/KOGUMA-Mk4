@@ -1,6 +1,6 @@
 # KOGUMA-Mk4_t24(タイヤ24mm 用のメイン基板、2026-11-21。部品の仮の配置 2026-11-23)
 
-ブランチ `claude/trusting-dirac-1tdt54`(タイヤを MK3 と同じ 24mm にした機体。`docs/spec.md` の「方針の変更(2026-11-21)」)。KiCad 9.0 で開く(`KOGUMA-Mk4_t24.kicad_pro`)。
+ブランチ `claude/trusting-dirac-1tdt54`(タイヤを MK3 と同じ 24mm にした機体。`docs/spec.md` の「方針の変更(2026-11-21)」)。**KiCad 10 で開く**(`KOGUMA-Mk4_t24.kicad_pro`。2026-11-30 に KiCad 10 で作り直した)。
 
 **回路は `KOGUMA-Mk4` と同じ**(2026-11-23 にブランチ `claude/magical-einstein-bdr00d`(PR #21)の回路図を取り込んだ: PGND と GND を NT1 で1点、+3V3A、品番、回路図のレビューとノイズの評価の対策(`docs/review_2026-11-06.md`)、SW1・SW2・BZ1・U70〜U73 のフットプリント、前の LED D98、BLE モジュール HY0020(U5、2026-11-23)、モーターの電流を 5mΩ + INA241A3 で測る形(U6・U7、2026-11-23。MP6551 の CM はやめた))。`../make_main_t24.py` が main の回路図を写して作る(`/usr/bin/python3.12 hardware/kicad/make_main_t24.py`。Ubuntu 24.04 の KiCad 9 の Python は 3.12 向け。標準のフットプリントのパッケージ `kicad-footprints` が要る)。回路図で変えたのは次のとおり:
 
@@ -33,6 +33,12 @@
 | LED の抵抗 R90〜R96・R99、エンコーダのパスコン C86・C87 | LED のパッド・J5・J6 の 3.3V のパッドのそば(`../KOGUMA-Mk4/place_caps.py t24`、LED から 1.7mm、J5・J6 から 1.5mm) | |
 
 ## 部品の仮の配置(2026-11-23、配線はまだ)
+
+**2026-11-30: 回路図 Rev 1.2 から基板を作り直した(ユーザー: 一旦部品配置をしてください。基板を最新にして)**。配線はまだ(線 0)なので、CLAUDE.md の順(`make_main_t24.py` → `place_caps.py t24` → `place_main_t24.py` → `bom_t24.py`)で、Windows の KiCad 10.0.8 で作り直した。基板のファイルは KiCad 10 の形になった(KiCad 10 で開く)。
+- 配置は前と同じ: 136 個のうち 133 個は位置・向き・面がそのまま。違いはテストパッドの TP1・TP5 の向き(丸いパッドなので見た目は同じ)と TP3 の 0.25mm だけ(`place.json` で比べた)。D40 は回路図の SOD-123W で入った
+- `make_main_t24.py` で、回路図の欄(Datasheet・Note など)も基板の部品に写すようにした。KiCad 10 の DRC はこの欄も比べるため(前は U5・U6・U7・C4 で食い違いが 4 つ出ていた)
+- DRC(KiCad 10.0.8、`--schematic-parity`): **エラー 0、回路図との食い違い 0**。警告 2: SW1 のシルクが縁で欠ける(前から)、U4(KiCad 10 の QFN-68 の足)の 1 番の印のシルクが C64 のパッドにかかる(JLC はパッドの上のシルクを消すので、印が少し欠けるだけ)。ライブラリとの差の警告 7 は、KiCad 10 のライブラリから作ったので消えた。ERC 0
+- Windows で走らせるには、KiCad の Python(`C:\Program Files\KiCad.0in\python.exe`)に shapely・matplotlib・scipy・triangle・scikit-fem・ezdxf を `-m pip install --user` で入れ(入る先は `ドキュメント\KiCad.0rdparty`)、環境変数 `PYTHONUTF8=1`、`KICAD_FOOTPRINTS`(`C:/Program Files/KiCad/10.0/share/kicad/footprints`)、`PYTHON3` と `KICAD_PYTHON`(どちらも KiCad の python.exe)を付け、`PATH` に KiCad の bin を足す。出たファイルの改行は CRLF になるので LF に戻す
 
 **2026-11-30: 回路図 Rev 1.2(作者の決定、`docs/review_2026-11-30.md` の「作者の決定」)**。配置のスクリプトは Windows の KiCad 10 では動かないので、回路図の写し(`mcu`・`sensor`・`motor`)と `.kicad_pcb` を直接直した(部品の位置は同じ):
 - 値・品: C74〜C77 0.5pF → 2.2pF、R78・R85 1k → 10k、R79・R86 47 → 470Ω、R43 10mΩ → 47mΩ(PE1206FRM7W0R047L)、C54・C65(・C86・C87)を ±10% の品(`bom_t24.py`)
@@ -169,7 +175,11 @@
 - R22・R32: PMR18EZPFU5L00 → **RLM12FTCMR005**(C316225。5mΩ 1% 1W 1206、±50ppm/°C、厚さ最大 0.8mm)
 - SW2: TVAF06-A020B-R → **TS-1088-AR02016**(C720477、JLC の Basic。ランドの中心は同じ。位置決めの足がないので穴2つは使わない)
 
-## DRC(2026-11-30、回路図と配置の見直しのあと、kicad-cli 9.0.9、`--schematic-parity`)
+## DRC(2026-11-30、Rev 1.2 から作り直したあと、kicad-cli 10.0.8、`--schematic-parity`)
+
+エラー 0、回路図との食い違い 0、警告 2(SW1 のシルクが縁で欠ける・U4 の 1 番の印が C64 のパッドにかかる)、つながっていない 431(配線がまだなので)。ERC 0。下の表はその前(kicad-cli 9.0.9)のもの
+
+### 前の DRC(2026-11-30、回路図と配置の見直しのあと、kicad-cli 9.0.9)
 
 | 項目 | 数 | 中身 |
 |---|---|---|

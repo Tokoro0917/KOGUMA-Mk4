@@ -18,7 +18,8 @@ REPO = os.path.join(ROOT, '../..')
 SRC = os.path.join(ROOT, 'KOGUMA-Mk4')
 NAME = 'KOGUMA-Mk4_t24'
 DST = os.path.join(ROOT, NAME)
-STD = '/usr/share/kicad/footprints'
+# 標準のフットプリントの場所。Windows の KiCad 10 では環境変数 KICAD_FOOTPRINTS で渡す(2026-11-30)
+STD = os.environ.get('KICAD_FOOTPRINTS', '/usr/share/kicad/footprints')
 OX, OY = 150.0, 100.0
 MM = pcbnew.FromMM
 def P(x, y):
@@ -35,7 +36,7 @@ print(json.dumps(dict(rings=rings, VER=ps.VER, SENS=ps.SENS, LEDS=ps.LEDS, LED_F
                       pads={k: dict(emit=ps.pads(k, 'emit'), recv=ps.pads(k, 'recv')) for k in ps.SENS})))
 '''
 import json
-_g = json.loads(subprocess.run(['python3', '-c', GEOM], cwd=REPO, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
+_g = json.loads(subprocess.run([os.environ.get('PYTHON3', 'python3'), '-c', GEOM], cwd=REPO, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
 class ps:
     VER = _g['VER']                 # 基板の外形の版(mechanical/vehicle/pcb_t24.py)
     SENS = {k: (tuple(v[0]), v[1]) for k, v in _g['SENS'].items()}
@@ -176,14 +177,34 @@ def netlist():
     for c in find(find(n, 'components')[0], 'comp'):
         g = lambda k: find(c, k)[0][1] if find(c, k) else ''
         sp = find(c, 'sheetpath')[0]
+        # 回路図の欄(Datasheet・Note など)。Reference・Value・Footprint は別に入れるので除く(2026-11-30)
+        fields = {}
+        for fs in find(c, 'fields'):
+            for f in find(fs, 'field'):
+                name = find(f, 'name')[0][1]
+                text = ''
+                if len(f) > 2 and isinstance(f[2], str):
+                    text = f[2]
+                if name not in ('Reference', 'Value', 'Footprint'):
+                    fields[name] = text
         comps.append(dict(ref=g('ref'), value=g('value'), fp=g('footprint'), sheet=find(sp, 'names')[0][1],
-                          path=find(sp, 'tstamps')[0][1] + find(c, 'tstamps')[0][1]))
+                          path=find(sp, 'tstamps')[0][1] + find(c, 'tstamps')[0][1], fields=fields))
     nets = {}
     for net in find(find(n, 'nets')[0], 'net'):
         name = find(net, 'name')[0][1]
         for node in find(net, 'node'):
             nets[(find(node, 'ref')[0][1], find(node, 'pin')[0][1])] = name
     return comps, nets
+
+def set_field(fp, name, text):
+    """部品の欄 name を text にする。なければ見えない欄として足す(回路図と基板の欄をそろえ、DRC の食い違いを出さない。2026-11-30)"""
+    field = fp.GetField(name)
+    if field is None:
+        field = pcbnew.PCB_FIELD(fp, fp.GetNextFieldOrdinal(), name)
+        field.SetVisible(False)
+        field.SetLayer(fp.Value().GetLayer())     # 値と同じ Fab の層に
+        fp.Add(field)
+    field.SetText(text)
 
 def load_fp(fpid):
     lib, name = fpid.split(':')
@@ -230,6 +251,8 @@ def build():
     for c in comps:
         fp = load_fp(c['fp'])
         fp.SetReference(c['ref']); fp.SetValue(c['value'])
+        for name in c['fields']:
+            set_field(fp, name, c['fields'][name])
         fp.Reference().SetVisible(False)      # シルクに部品の番号を出さない(2026-11-23、ユーザー。JLC が載せるので要らない。極性の印と外形の線は残す)
         fp.SetAttributes(fp.GetAttributes() & ~pcbnew.FP_EXCLUDE_FROM_BOM)   # 回路図ではどれも部品表に入れる(ライブラリの設定を消す)
         fp.SetPath(pcbnew.KIID_PATH(c['path'])); fp.SetSheetname(c['sheet']); fp.SetSheetfile(c['sheet'].strip('/') + '.kicad_sch' if c['sheet'] != '/' else NAME + '.kicad_sch')

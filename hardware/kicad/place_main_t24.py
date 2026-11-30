@@ -22,7 +22,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(ROOT, '../..')
 DST = os.path.join(ROOT, 'KOGUMA-Mk4_t24')
 PCB = os.path.join(DST, 'KOGUMA-Mk4_t24.kicad_pcb')
-PY = '/usr/bin/python3.12'
+# KiCad の pcbnew が入った Python。Windows の KiCad 10 では環境変数 KICAD_PYTHON で渡す(2026-11-30)
+PY = os.environ.get('KICAD_PYTHON', '/usr/bin/python3.12')
 sys.path.insert(0, os.path.join(REPO, 'mechanical/vehicle')); sys.path.insert(0, os.path.join(REPO, 'docs/calc/frame'))
 cwd = os.getcwd(); os.chdir(REPO)
 import pcb_t24, pcb_shape as ps
@@ -559,7 +560,8 @@ def draw(F, G, board, placed, path):
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     import logging; logging.getLogger('matplotlib.font_manager').setLevel(logging.ERROR)
-    plt.rcParams['font.family'] = 'WenQuanYi Zen Hei'; plt.rcParams['axes.unicode_minus'] = False
+    plt.rcParams['font.family'] = ['WenQuanYi Zen Hei', 'Meiryo']   # Ubuntu のフォント、なければ Windows の Meiryo(2026-11-30)
+    plt.rcParams['axes.unicode_minus'] = False
     frame = ps.dz.outline(0)
     fig, axs = plt.subplots(1, 2, figsize=(20, 9.6))
     colors = {'/MCU/': '#4e79a7', '/センサ/': '#59a14f', '/モーター/': '#e15759', '/電源/': '#f28e2b', '/表示・通信/': '#b07aa1'}
