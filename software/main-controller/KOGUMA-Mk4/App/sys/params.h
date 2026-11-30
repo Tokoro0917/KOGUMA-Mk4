@@ -33,6 +33,8 @@ typedef enum {
   PARAM_TURN_OUT135_POST_MM, /* 斜め出 135° の後距離に足す分 [mm] */
   PARAM_TURN_V90_PRE_MM,  /* V90° の前距離に足す分 [mm] */
   PARAM_TURN_V90_POST_MM, /* V90° の後距離に足す分 [mm] */
+  PARAM_SLIP_CREEP,       /* ターンの空回りの係数(ctrl/turn_slip.c。tools/tune.py fit が決める。0 なら直さない) */
+  PARAM_SLIP_ANGLE,       /* ターンの横すべりの係数 [rad/(mm/s²)](同じ) */
   PARAM_COUNT                 /* 値の数(いちばん最後に置く) */
 } param_id_t;
 

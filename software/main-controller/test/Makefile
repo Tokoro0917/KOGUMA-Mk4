@@ -86,8 +86,8 @@ test_wall_dist: test_wall_dist.c $(APP_DIR)/ctrl/wall_dist.c $(APP_HEADERS)
 turn_slip_table: test_turn
 	./test_turn --slip-table > ../tools/turn_slip_table.py
 
-test_turn: test_turn.c $(APP_DIR)/ctrl/trajectory.c $(APP_HEADERS)
-	$(CC) $(CFLAGS) -o $@ test_turn.c $(APP_DIR)/ctrl/trajectory.c -lm
+test_turn: test_turn.c $(APP_DIR)/ctrl/trajectory.c $(APP_DIR)/ctrl/turn_slip.c $(APP_HEADERS)
+	$(CC) $(CFLAGS) -o $@ test_turn.c $(APP_DIR)/ctrl/trajectory.c $(APP_DIR)/ctrl/turn_slip.c -lm
 
 test_control: test_control.c $(APP_DIR)/ctrl/control.c $(APP_DIR)/ctrl/trajectory.c $(APP_HEADERS)
 	$(CC) $(CFLAGS) -o $@ test_control.c $(APP_DIR)/ctrl/control.c $(APP_DIR)/ctrl/trajectory.c -lm

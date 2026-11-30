@@ -17,6 +17,8 @@
  * ■ ターンの調整(docs/ble.md の 5 章)
  * turn.<ターン>.pre_mm・post_mm は、そのターンの前距離・後距離に足す(ToraNeko の *_ADJUST_MM を、ビルドし直さずに変える)。
  * 例: run turn_test 1 turn.big90.post_mm=2.5 → 大回り 90° の後距離を 2.5mm 長くして 1 回走り、ログを返す。
+ * slip.creep・slip.angle は、ターンの滑りの係数(2026-11-30)。0 でなければ、ctrl/run.c が、どの組・どの速さのターンでも
+ * 滑ってずれる分を計算して前距離・後距離に足す(ctrl/turn_slip.c)。PC の tools/tune.py fit が決めて set・save する。
  *
  * ■ その 1 回だけ変える(コマンドの run <種類> 名前=値 …。docs/ble.md の 5 章)
  * params_backup() で今の値を写しておき、走り終わったら params_restore() で戻す。
@@ -67,6 +69,8 @@ static const param_entry_t s_params[PARAM_COUNT] = {
   {"turn.out135.post_mm", 0.0f, -30.0f, 30.0f, "added to the out135 post straight [mm]"},
   {"turn.v90.pre_mm", 0.0f, -30.0f, 30.0f, "added to the v90 pre straight [mm]"},
   {"turn.v90.post_mm", 0.0f, -30.0f, 30.0f, "added to the v90 post straight [mm]"},
+  {"slip.creep", 0.0f, -0.0001f, 0.0001f, "turn creep coefficient (tools/tune.py fit)"},
+  {"slip.angle", 0.0f, -0.0001f, 0.0001f, "turn slip angle coefficient [rad/(mm/s2)] (tools/tune.py fit)"},
 };
 
 static float s_values[PARAM_COUNT];   /* 今の値 */
@@ -177,6 +181,8 @@ void params_apply(void)
   run_fast_set_turn_extra(RUN_FAST_TURN_OUT45, s_values[PARAM_TURN_OUT45_PRE_MM], s_values[PARAM_TURN_OUT45_POST_MM]);
   run_fast_set_turn_extra(RUN_FAST_TURN_OUT135, s_values[PARAM_TURN_OUT135_PRE_MM], s_values[PARAM_TURN_OUT135_POST_MM]);
   run_fast_set_turn_extra(RUN_FAST_TURN_V90, s_values[PARAM_TURN_V90_PRE_MM], s_values[PARAM_TURN_V90_POST_MM]);
+  /* ターンの滑りの係数(ctrl/run.c が、今の組の前距離・後距離に足す分を計算し直す) */
+  run_fast_set_slip(s_values[PARAM_SLIP_CREEP], s_values[PARAM_SLIP_ANGLE]);
 }
 
 /* 番号 id の今の値 */

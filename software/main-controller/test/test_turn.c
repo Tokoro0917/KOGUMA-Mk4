@@ -56,6 +56,7 @@
 #include "config/run_params.h"
 #include "config/turn_params.h"
 #include "ctrl/trajectory.h"
+#include "ctrl/turn_slip.h"
 
 /* 前距離・後距離の短いほうの長さ [mm]（--calc で最高角速度を決めるとき）。ToraNeko（ハーフ）の 3mm を、区画の大きさに合わせて 2 倍にした */
 #define TURN_MARGIN_MM 6.0f
@@ -539,6 +540,70 @@ static int slip_table(void)
   return 0;
 }
 
+/* 本物の ctrl/trajectory.c で、速さ ratio 倍(最高角速度 ratio 倍・角加速度 ratio² 倍)・滑りの係数 creep・slip で曲がったときの
+ * 出口のずれを打ち消す、前距離・後距離に足す分を求める(ctrl/turn_slip.c の 4 と同じ式) */
+static void exact_slip_offsets(const slip_entry_t *entry, float ratio, float creep, float slip, float *pre_mm, float *post_mm)
+{
+  const turn_shape_t *shape = entry->shape;
+  float speed_mm_s = shape->speed_mm_s * ratio;
+  float omega_deg_s = entry->omega_deg_s * ratio;
+  float alpha_deg_s2 = shape->alpha_deg_s2 * ratio * ratio;
+  arc_t base = simulate_arc_with_slip(shape->angle_deg, speed_mm_s, omega_deg_s, alpha_deg_s2, 0.0f, 0.0f);
+  arc_t slipped = simulate_arc_with_slip(shape->angle_deg, speed_mm_s, omega_deg_s, alpha_deg_s2, creep, slip);
+  float gap_mm;
+  float shift_mm;
+  exit_error(slipped, base, shape->angle_deg, &gap_mm, &shift_mm);
+  float angle_rad = shape->angle_deg * PI_F / 180.0f;
+  *pre_mm = 0.0f;
+  if (fabsf(sinf(angle_rad)) > 0.1f) {
+    *pre_mm = shift_mm / sinf(angle_rad);
+  }
+  *post_mm = gap_mm - *pre_mm * cosf(angle_rad);
+}
+
+/* 機体の ctrl/turn_slip.c が、本物の ctrl/trajectory.c を使った計算と同じ前距離・後距離を出すか(42 個、±0.05mm) */
+static void check_firmware_slip(void)
+{
+  float worst_mm = 0.0f;
+  for (int i = 0; i < SLIP_ENTRY_COUNT; i++) {
+    const slip_entry_t *entry = &SLIP_ENTRIES[i];
+    float exact_pre_mm;
+    float exact_post_mm;
+    float pre_mm;
+    float post_mm;
+    exact_slip_offsets(entry, 1.0f, CHECK_CREEP, CHECK_SLIP, &exact_pre_mm, &exact_post_mm);
+    turn_slip_offsets(entry->shape->angle_deg, entry->shape->speed_mm_s, entry->omega_deg_s, entry->shape->alpha_deg_s2,
+                      CHECK_CREEP, CHECK_SLIP, &pre_mm, &post_mm);
+    float miss_mm = fabsf(pre_mm - exact_pre_mm);
+    if (fabsf(post_mm - exact_post_mm) > miss_mm) {
+      miss_mm = fabsf(post_mm - exact_post_mm);
+    }
+    if (miss_mm > worst_mm) {
+      worst_mm = miss_mm;
+    }
+  }
+  printf("  42 個のターンで、ctrl/turn_slip.c と ctrl/trajectory.c の計算の差はいちばん大きくて %.3fmm\n", worst_mm);
+  check(worst_mm < 0.05f, "ctrl/turn_slip.c は ctrl/trajectory.c と同じ前距離・後距離を出す(±0.05mm)");
+}
+
+/* 遅く入ったターン(速さ ratio 倍)で、機体が表から引く足す分(ctrl/turn_slip.c の turn_slip_from_table())が合うか */
+static void check_slow_slip(const slip_entry_t *entry, float ratio)
+{
+  float exact_pre_mm;
+  float exact_post_mm;
+  exact_slip_offsets(entry, ratio, CHECK_CREEP, CHECK_SLIP, &exact_pre_mm, &exact_post_mm);
+  turn_slip_table_t table;
+  turn_slip_make_table(entry->shape->angle_deg, entry->shape->speed_mm_s, entry->omega_deg_s, entry->shape->alpha_deg_s2,
+                       CHECK_CREEP, CHECK_SLIP, &table);
+  float table_pre_mm;
+  float table_post_mm;
+  turn_slip_from_table(&table, ratio, &table_pre_mm, &table_post_mm);
+  printf("  組 %d %-7s 速さ %.2f 倍：前 %6.2f（表 %6.2f）・後 %6.2f（表 %6.2f）mm\n", entry->set, entry->key, ratio,
+         exact_pre_mm, table_pre_mm, exact_post_mm, table_post_mm);
+  check(fabsf(exact_pre_mm - table_pre_mm) < 0.2f && fabsf(exact_post_mm - table_post_mm) < 0.2f,
+        "遅く入ったターンの滑りの分を、表から引ける(±0.2mm)");
+}
+
 int main(int argc, char *argv[])
 {
   if (argc >= 2 && strcmp(argv[1], "--slip-table") == 0) {
@@ -591,6 +656,17 @@ int main(int argc, char *argv[])
   check_turn(&TURNS_1400[4], T1400_OUT45_OMEGA_DEG_S, T1400_OUT45_PRE_MM, T1400_OUT45_POST_MM);
   check_turn(&TURNS_1400[5], T1400_OUT135_OMEGA_DEG_S, T1400_OUT135_PRE_MM, T1400_OUT135_POST_MM);
   check_turn(&TURNS_1400[6], T1400_V90_OMEGA_DEG_S, T1400_V90_PRE_MM, T1400_V90_POST_MM);
+
+  printf("[1f] 機体の滑りの計算（ctrl/turn_slip.c。空回り %.0e・横すべり %.0e を入れて）\n", CHECK_CREEP, CHECK_SLIP);
+  check_firmware_slip();
+  check_slow_slip(&SLIP_ENTRIES[0], 0.75f);
+  check_slow_slip(&SLIP_ENTRIES[0], 0.5f);
+  check_slow_slip(&SLIP_ENTRIES[1], 0.5f);
+  check_slow_slip(&SLIP_ENTRIES[3], 0.6f);
+  check_slow_slip(&SLIP_ENTRIES[35], 0.5f);
+  check_slow_slip(&SLIP_ENTRIES[35], 0.3f);
+  check_slow_slip(&SLIP_ENTRIES[41], 0.8f);
+  check_slow_slip(&SLIP_ENTRIES[35], 1.0f);
 
   printf("[2] 遅く入ったターン（速さ k 倍、最高角速度 k 倍、角加速度 k² 倍）\n");
   check_slow_turn(&TURNS[0], BIG90_OMEGA_DEG_S, 0.5f);

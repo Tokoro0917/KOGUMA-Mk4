@@ -9,8 +9,8 @@ PC から `run turn_test <No.> turn.<ターン>.pre_mm=… post_mm=…` を送�
     python tools/tune.py big180 --rounds 4                ← 無線で、4 回まで
     python tools/tune.py --port COM5 out45 --set 2        ← 組 2(turn.test_set)で
     python tools/tune.py --port COM5 big90 --save         ← 合ったら set と save で機体に残す
-    python tools/tune.py --port COM5 fit                  ← 大回り 90°・180° を 2 回ずつ走らせて滑りの係数を決め、7 つのターンを計算する
-    python tools/tune.py --port COM5 fit --all-sets       ← 組 1〜6 の全部を計算する(config/turn_params.h に貼る行も出す)
+    python tools/tune.py --port COM5 fit --save           ← 大回り 90°・180° を 2 回ずつ走らせて滑りの係数を決め、機体に残す
+    python tools/tune.py --port COM5 fit --all-sets       ← 組 1〜6 の全部の計算も表に出す(見るだけ)
 合わせられるのは、区画のまん中で止まるターン(big90・big180・out45・out135。止まる区画の左・右・前に壁を置く。
 置き方は App/sys/turn_test.c の「置き方」)。斜めの上で止まるターン(in45・in135・v90)は、壁センサで測れないので合わせられない。
 
@@ -28,14 +28,16 @@ PC から `run turn_test <No.> turn.<ターン>.pre_mm=… post_mm=…` を送�
 
 走らせた結果は logs/<日時>_tune_<ターン>.txt に残す(TURN_EXIT のまとまりも 1 つずつ logs/ に保存する)。
 
-■ fit: 2 本からほかのターンを計算する(2026-11-30。ユーザー: 大回り 90° だけ合わせて、ほかも決めたい → 2 本で)
-大回り 90° と 180° を、今の値のまま --repeat 回ずつ走らせて、出口のずれを平均する。足してある分(*_ADJUST_MM と
-turn.*)の効き目を上の式で引き戻し、「何も足さないときのずれ」にしてから、tools/turn_slip.py で
-2 つの滑り(空回りと横すべり)の係数を決める。その係数で、ほかのターンの出口のずれを計算し、それを打ち消す前距離・後距離を出す。
+■ fit: 2 本から滑りの係数を決める(2026-11-30。ユーザー: 大回り 90° だけ合わせて、ほかも決めたい → 2 本で)
+大回り 90° と 180° を --repeat 回ずつ走らせて、出口のずれを平均する。このときは、その 1 回だけ slip.creep=0 slip.angle=0 にして、
+機体の滑りの補正を切って走らせる。足してある分(*_ADJUST_MM と turn.*)の効き目を上の式で引き戻し、「何も足さないときのずれ」に
+してから、tools/turn_slip.py で 2 つの滑り(空回りと横すべり)の係数を決める。
+--save なら、係数を機体の slip.creep・slip.angle に入れ、turn.* を 0 に戻して save する。そのあとは機体が、どの組・どの速さの
+ターンでも、滑ってずれる分を自分で計算して前距離・後距離に足す(App/ctrl/turn_slip.c。遅く入ったターンの分も)。
   - 4 つのずれ(2 本の前・横)を 2 つの係数で説明するので、合わない分(残り)が出る。残りが大きいときは、滑りの式が
-    この機体に合っていないので、計算した値はあてにしない(1 本ずつ合わせる)
-  - 斜めの上で止まるターン(in45・in135・v90)も計算できる(壁センサでは測れないので、ここが頼り)
-  - コマンドの turn.* は、どの組にも同じだけ足される。組ごとに変えるときは、出てくる #define の行を config/turn_params.h に入れる
+    この機体に合っていないので、係数は残さない(1 本ずつ tune.py <ターン> で合わせる)
+  - 斜めの上で止まるターン(in45・in135・v90)にも効く(壁センサでは測れないので、ここが頼り)
+  - 係数を入れたあとに tune.py <ターン> で合わせると、残ったずれの分だけが turn.* に入る(機体の補正の上に足す)
 """
 
 import argparse
@@ -261,8 +263,9 @@ async def measure_base(link, saver, name, turn_set, repeat, seconds):
     shifts = []
     side_wall = True
     for round_number in range(1, repeat + 1):
+        # 機体の滑りの補正は、この 1 回だけ切る(補正の入らないずれを測るため。先頭のコメントの「■ fit」)
         text = (f'run turn_test {number} turn.test_set={turn_set} '
-                f'turn.{name}.pre_mm={pre_mm:.1f} turn.{name}.post_mm={post_mm:.1f}')
+                f'turn.{name}.pre_mm={pre_mm:.1f} turn.{name}.post_mm={post_mm:.1f} slip.creep=0 slip.angle=0')
         if not await start_run(link, saver, text):
             return None
         print(f'{round_number} 回目: 機体を置いて、前センサに手をかざして離す')
@@ -306,31 +309,15 @@ def predict_set(turn_set, creep, slip):
 def print_prediction(turn_set, results):
     """組 turn_set の計算の表を出す"""
     print()
-    print(f'---- 組 {turn_set} の計算(足す分は、計算の前距離・後距離 *_PRE_MM・*_POST_MM に足す全部) ----')
-    print('  ターン    速さ    ずれ 前    横  →  足す分 前    後   (コマンドの turn.* は *_ADJUST_MM を引いた分)')
+    print(f'---- 組 {turn_set}: 滑ってずれる分と、機体が足す分(ターンの速さで曲がるとき) ----')
+    print('  ターン    速さ    ずれ 前    横  →  足す分 前    後')
     for result in results:
         row = result['row']
         print(f'  {row["key"]:<7} {row["speed_mm_s"]:5.0f} {result["gap"]:+8.1f} {result["shift"]:+6.1f}'
-              f'      {result["total_pre"]:+6.1f} {result["total_post"]:+6.1f}'
-              f'   ({result["command_pre"]:+.1f}・{result["command_post"]:+.1f})')
+              f'      {result["total_pre"]:+6.1f} {result["total_post"]:+6.1f}')
     big180 = results[1]
     print(f'  大回り 180° の横のずれ {big180["shift"]:+.1f}mm は前距離・後距離では直せない。'
           f'{big180["row"]["prefix"]}_WIDTH_ADJUST_MM を {big180["shift"]:+.1f}mm 変えて test_turn --calc で作り直す(Claude に頼む)')
-
-
-def print_defines(results_by_set):
-    """config/turn_params.h に貼る #define の行を出す(組 3・4 は、ほかの組と同じ名前を使うので、同じ名前は 1 回だけ)"""
-    print()
-    print('---- config/turn_params.h に貼る行(*_PRE_ADJUST_MM・*_POST_ADJUST_MM)----')
-    printed = []
-    for turn_set in sorted(results_by_set.keys()):
-        for result in results_by_set[turn_set]:
-            prefix = result['row']['prefix']
-            if prefix in printed:
-                continue
-            printed.append(prefix)
-            print(f'#define {prefix}_PRE_ADJUST_MM {result["total_pre"]:.1f}f')
-            print(f'#define {prefix}_POST_ADJUST_MM {result["total_post"]:.1f}f')
 
 
 def save_fit_summary(turn_set, measured, creep, slip, misses, results_by_set):
@@ -393,24 +380,23 @@ async def fit(args):
     for one_set in sets:
         results_by_set[one_set] = predict_set(one_set, creep, slip)
         print_prediction(one_set, results_by_set[one_set])
-    print_defines(results_by_set)
     save_fit_summary(args.set, measured, creep, slip, misses, results_by_set)
+    # 機体は *_ADJUST_MM に重ねて滑りの分を足すので、*_ADJUST_MM が 0 でないと二重に直す(2026-11-30 は全部 0)
+    for row in turn_slip.turn_slip_table.TURNS:
+        if row['pre_adjust_mm'] != 0.0 or row['post_adjust_mm'] != 0.0:
+            print(f'  [注意] 組 {row["set"]} の {row["prefix"]}_*_ADJUST_MM が 0 でない。滑りの係数を使うなら、config/turn_params.h で 0 にする')
 
     print()
-    print(f'組 {args.set} をコマンドで機体に残すときは(turn.* は、どの組にも同じだけ足される):')
-    commands = []
-    for result in results_by_set[args.set]:
-        key = result['row']['key']
-        pre_mm = clamp(result['command_pre'], OFFSET_MIN_MM, OFFSET_MAX_MM)
-        post_mm = clamp(result['command_post'], OFFSET_MIN_MM, OFFSET_MAX_MM)
-        if pre_mm != result['command_pre'] or post_mm != result['command_post']:
-            print(f'  [注意] {key} は ±{OFFSET_MAX_MM:.0f}mm を超えるので、そこで止めた')
-        commands.append(f'set turn.{key}.pre_mm {pre_mm:.1f}')
-        commands.append(f'set turn.{key}.post_mm {post_mm:.1f}')
+    print('機体に残すときは(機体が、どの組・どの速さのターンでも、上の「足す分」を自分で計算して足す。turn.* は 0 に戻す):')
+    commands = [f'set slip.creep {creep:.4e}', f'set slip.angle {slip:.4e}']
+    for key in ALL_TURNS:
+        commands.append(f'set turn.{key}.pre_mm 0')
+        commands.append(f'set turn.{key}.post_mm 0')
     for command in commands:
         print('  ' + command)
     print('  save')
-    print('そのあと、測れるターン(big90・big180・out45・out135)を tune.py <ターン> で 1 回ずつ確かめる')
+    print('そのあと、測れるターン(big90・big180・out45・out135)を tune.py <ターン> で 1 回ずつ確かめる'
+          '(残ったずれの分だけが turn.* に入る)')
     if args.save and worst_mm <= FIT_MISS_WARN_MM:
         for command in commands:
             await send_and_wait(link, saver, command, '#OK set', 3.0)
@@ -432,7 +418,7 @@ def main():
     parser.add_argument('--seconds', type=float, default=180.0, help='1 回で、置いて走り終わるまで待つ長さ(秒)')
     parser.add_argument('--save', action='store_true', help='ずれが小さくなったら set と save で機体に残す')
     parser.add_argument('--repeat', type=int, default=2, help='fit で、1 本を何回走らせて平均するか')
-    parser.add_argument('--all-sets', action='store_true', help='fit で、組 1〜6 の全部を計算する')
+    parser.add_argument('--all-sets', action='store_true', help='fit で、組 1〜6 の全部の計算も表に出す(見るだけ)')
     args = parser.parse_args()
     if args.turn == 'fit':
         asyncio.run(fit(args))

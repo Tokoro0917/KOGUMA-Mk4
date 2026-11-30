@@ -81,6 +81,7 @@
 #include "ctrl/odometry.h"
 #include "ctrl/side_edge.h"
 #include "ctrl/trajectory.h"
+#include "ctrl/turn_slip.h"
 #include "ctrl/wall_ctrl.h"
 #include "drv/imu.h"
 #include "drv/timebase.h"
@@ -1028,6 +1029,13 @@ static fast_turn_values_t fast_turn_values_of_set(run_fast_turn_t turn);
 static float s_extra_pre_mm[FAST_TURN_KIND_COUNT];
 static float s_extra_post_mm[FAST_TURN_KIND_COUNT];
 
+/* 滑りの係数(MK4。sys/params.c の slip.creep・slip.angle。ctrl/turn_slip.c の先頭のコメント)と、
+ * その係数で計算した、今の組の 7 つのターンの前距離・後距離に足す分の表(添字は上と同じ)。
+ * 計算に 100ms くらいかかるので、組を選んだとき・係数を変えたとき(どちらも止まっているとき)にまとめて作っておく */
+static float s_slip_creep = 0.0f;
+static float s_slip_angle = 0.0f;
+static turn_slip_table_t s_slip_tables[FAST_TURN_KIND_COUNT];  /* 遅く入ったときの分も引ける表(ctrl/turn_slip.c) */
+
 /* ターン turn の前距離・後距離に足す分 [mm] を決める(sys/params.c が、値を変えたときに呼ぶ) */
 void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
 {
@@ -1072,6 +1080,51 @@ static fast_turn_values_t fast_turn_values_of_set(run_fast_turn_t turn)
   return fast_turn_values_set1(turn);
 }
 
+/* 今の組の 7 つのターンについて、滑りの係数で、前距離・後距離に足す分の表を作り直す（s_slip_tables） */
+static void update_slip_offsets(void)
+{
+  for (int i = 0; i < FAST_TURN_KIND_COUNT; i++) {
+    run_fast_turn_t turn = (run_fast_turn_t)i;  /* 添字の i 番目のターン(run_fast_turn_t の順) */
+    fast_turn_values_t values = fast_turn_values_of_set(turn);
+    turn_slip_make_table(values.angle_deg, values.design_speed_mm_s, values.omega_deg_s, values.alpha_deg_s2,
+                         s_slip_creep, s_slip_angle, &s_slip_tables[i]);
+  }
+}
+
+/* 滑りの係数を決める(sys/params.c が、値を変えたときに呼ぶ)。変わったときだけ、今の組の足す分を計算し直す */
+void run_fast_set_slip(float creep, float slip_rad_per_mm_s2)
+{
+  if (creep == s_slip_creep && slip_rad_per_mm_s2 == s_slip_angle) {
+    return;
+  }
+  s_slip_creep = creep;
+  s_slip_angle = slip_rad_per_mm_s2;
+  update_slip_offsets();
+}
+
+/* ターン turn を速さ speed_mm_s で曲がるときの、滑りの分を、前距離・後距離に足す。
+ * 速さがターンの速さの k 倍のとき(遅く入ったターン)の分は、表から引く(ctrl/turn_slip.c の「■ 遅く入ったターン」)。
+ * 足したあと 0 より短くなったら 0 にする(まっすぐの距離は負にできない) */
+static void add_slip_offsets(run_fast_turn_t turn, float speed_mm_s, fast_turn_values_t *values)
+{
+  int index = (int)turn;
+  if (index < 0 || index >= FAST_TURN_KIND_COUNT || values->design_speed_mm_s <= 0.0f) {
+    return;
+  }
+  float ratio = speed_mm_s / values->design_speed_mm_s;  /* k */
+  float pre_mm;
+  float post_mm;
+  turn_slip_from_table(&s_slip_tables[index], ratio, &pre_mm, &post_mm);
+  values->pre_mm = values->pre_mm + pre_mm;
+  values->post_mm = values->post_mm + post_mm;
+  if (values->pre_mm < 0.0f) {
+    values->pre_mm = 0.0f;
+  }
+  if (values->post_mm < 0.0f) {
+    values->post_mm = 0.0f;
+  }
+}
+
 /* 大回り・斜めのターンで使う、ターンの値の組を選ぶ（1：800・600mm/s、2：7 つとも 1000mm/s、
  * 3：ゆるいターン 1200mm/s・きついターン 1000mm/s、4：ゆるいターン 1000mm/s・きついターン 600mm/s、
  * 5：ゆるいターン 1300mm/s・きついターン 1100mm/s、6：ゆるいターン 1400mm/s・きついターン 1200mm/s）。
@@ -1091,6 +1144,7 @@ void run_fast_set_turn_set(int set)
   } else {
     s_turn_set = 1;
   }
+  update_slip_offsets();  /* 組が変わると、ターンの速さ・形が変わるので、滑りの分を計算し直す(止まっているときに呼ばれる) */
 }
 
 /* 今の組の、ターン turn を曲がる速さ [mm/s]（config/turn_params.h の *_SPEED_MM_S。ターンの調整（モード3）・最短走行で使う） */
@@ -1104,7 +1158,9 @@ float run_fast_turn_speed_mm_s(run_fast_turn_t turn)
  * 始める位置と終わる位置は、config/turn_params.h の先頭のコメントと test/test_turn.c の表 */
 void run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s)
 {
-  fast_turn(speed_mm_s, fast_turn_values(turn), is_left);
+  fast_turn_values_t values = fast_turn_values(turn);
+  add_slip_offsets(turn, speed_mm_s, &values);  /* 滑りの分(MK4。係数が 0 なら何も足さない) */
+  fast_turn(speed_mm_s, values, is_left);
 }
 
 /* ターンの速さで走っている → 探索と同じスラロームで左 90° */

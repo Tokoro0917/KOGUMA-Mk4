@@ -10,7 +10,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 - 無線(BLE)とブートローダ: [../../docs/ble.md](../../docs/ble.md)。ブートローダは [../bootloader/](../bootloader/README.md)、HY0020 は [../ble/](../ble/README.md)、無線で書き込む道具は [tools/fw.py](tools/fw.py)
 - ビューア(ログを見る・コマンドを送る・書き込む。Chrome・Edge で開く): [../viewer/](../viewer/README.md)
 - 壁までの距離の表を作る道具: [tools/wall_table.py](tools/wall_table.py)(`docs/bringup.md` の 8 章で保存したファイルから、`ctrl/wall_dist.c` に貼る行を出す)
-- ターンの前距離・後距離を合わせる道具: [tools/tune.py](tools/tune.py)(`run turn_test` で走らせ、届いた `TURN_EXIT` から次の値を計算してくり返す。`fit` なら大回り 90°・180° の 2 本から滑りの係数を決め、全部のターンを計算する。計算は [tools/turn_slip.py](tools/turn_slip.py)。2026-11-30)
+- ターンの前距離・後距離を合わせる道具: [tools/tune.py](tools/tune.py)(`run turn_test` で走らせ、届いた `TURN_EXIT` から次の値を計算してくり返す。`fit` なら大回り 90°・180° の 2 本から滑りの係数を決めて機体に残す。機体はどの組・どの速さのターンでも前距離・後距離を自分で直す(`App/ctrl/turn_slip.c`)。PC の計算は [tools/turn_slip.py](tools/turn_slip.py)。2026-11-30)
 - コマンドで動かす道具: [tools/mouse.py](tools/mouse.py)(状態・コマンド・走らせてログを取る・書き込み・ログのまとめ。Claude が作者の PC の上で動かせるように作った)。試すときは、にせの機体 [tools/fake_mouse.py](tools/fake_mouse.py) を相手にする
 - コードの書き方: リポジトリの一番上の [CLAUDE.md](../../CLAUDE.md)(ToraNeko と同じ)
 - **実機の立ち上げの手順**: [../../docs/bringup.md](../../docs/bringup.md)(基板ができたら、上から順に。2026-11-30)
@@ -96,6 +96,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | `App/sys/cmd.c`・`params.c` | コマンドと、コマンドで変える値・Flash への保存 |
 | `App/sys/motor_test.c`・`encoder_cal.c` | モード4 No.14・15、モード6 No.5 |
 | `App/sys/bringup_view.c` | モード5 No.7(立ち上げの確認の表示) |
+| `App/ctrl/turn_slip.c` | ターンの滑りで出口がずれる分を打ち消す前距離・後距離の計算(`slip.creep`・`slip.angle`。`docs/control.md` の「ターン中の滑り」) |
 | `test/test_current.c`・`test_cmd.c` | 電流の制御、コマンドの PC のテスト |
 
 ## 実装の進め方

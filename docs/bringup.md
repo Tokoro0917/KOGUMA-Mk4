@@ -266,11 +266,11 @@ python tools/tune.py --port COM5 big90 --save  ← 合ったら set と save で
 python tools/mouse.py run turn_test 1 turn.big90.post_mm=2.5   ← 1 回だけ、値を決めて走らせる
 ```
 
-**まず `fit` で全部のターンの値を出すとよい**(大回り 90° と 180° を 2 回ずつ、合わせて 4 回走らせるだけで、7 つのターンの値が出る):
+**まず `fit` で滑りの係数を決めるとよい**(大回り 90° と 180° を 2 回ずつ、合わせて 4 回走らせるだけで、全部の組・全部のターンに効く):
 
 ```bash
-python tools/tune.py --port COM5 fit --save        ← 2 本から滑りの係数を決め、7 つのターンの値を機体に残す
-python tools/tune.py --port COM5 fit --all-sets    ← 組 1〜6 の全部を計算する(config/turn_params.h に貼る #define の行も出す)
+python tools/tune.py --port COM5 fit --save        ← 2 本から滑りの係数を決め、機体に残す(slip.creep・slip.angle)
+python tools/tune.py --port COM5 fit --all-sets    ← 組 1〜6 の全部で、機体が足す分を表で見る
 ```
 
 「合わない分」が 1.5mm より大きいと `[注意]` が出る(滑りの式がこの機体に合っていない)。そのときは計算した値を使わずに、下のように 1 つずつ合わせる。

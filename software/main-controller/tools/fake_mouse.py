@@ -53,6 +53,8 @@ class FakeMouse:
         for name, _angle in TURN_OF_NUMBER.values():
             self.params[f'turn.{name}.pre_mm'] = '0'
             self.params[f'turn.{name}.post_mm'] = '0'
+        self.params['slip.creep'] = '0'        # 機体の滑りの補正の係数(App/ctrl/turn_slip.c と同じに補正する)
+        self.params['slip.angle'] = '0'
         self.drop_line = drop_line
         self.line_count = 0
         self.image = bytearray()
@@ -100,6 +102,8 @@ class FakeMouse:
         pre_mm = float(self.params[f'turn.{name}.pre_mm'])
         post_mm = float(self.params[f'turn.{name}.post_mm'])
         turn_set = 1
+        robot_creep = float(self.params['slip.creep'])
+        robot_slip = float(self.params['slip.angle'])
         for word in words[3:]:                    # その 1 回だけの値
             key, value = word.split('=')
             if key == f'turn.{name}.pre_mm':
@@ -108,10 +112,17 @@ class FakeMouse:
                 post_mm = float(value)
             if key == 'turn.test_set':
                 turn_set = int(float(value))
+            if key == 'slip.creep':
+                robot_creep = float(value)
+            if key == 'slip.angle':
+                robot_slip = float(value)
         row = turn_slip.find_turn(turn_set, name)
         base_gap_mm, base_shift_mm = turn_slip.exit_error(row, TRUE_CREEP, TRUE_SLIP)
-        total_pre_mm = row['pre_adjust_mm'] + pre_mm
-        total_post_mm = row['post_adjust_mm'] + post_mm
+        # 機体の滑りの補正(App/ctrl/run.c の add_slip_offsets()。ターンの速さで曲がるので、表の 1 倍の点と同じ)
+        robot_gap_mm, robot_shift_mm = turn_slip.exit_error(row, robot_creep, robot_slip)
+        slip_pre_mm, slip_post_mm = turn_slip.offsets_to_cancel(row, robot_gap_mm, robot_shift_mm)
+        total_pre_mm = row['pre_adjust_mm'] + pre_mm + slip_pre_mm
+        total_post_mm = row['post_adjust_mm'] + post_mm + slip_post_mm
         sin_value = math.sin(math.radians(angle_deg))
         cos_value = math.cos(math.radians(angle_deg))
         gap_mm = base_gap_mm - (total_pre_mm * cos_value + total_post_mm) + random.uniform(-NOISE_MM, NOISE_MM)
