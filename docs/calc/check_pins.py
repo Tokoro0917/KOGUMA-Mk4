@@ -64,10 +64,10 @@ ASSIGN = [
     ('PA15(JTDI)', 'GPIO_Output', 'LED_MODE1', 'モード ビット1(2026-11-27 に PA1 から)'),
     ('PC10', 'GPIO_Output', 'LED_MODE2', 'モード ビット2(2026-11-27 に PA2 から)'),
     # 壁の表示 LED と状態の LED(2026-11-27、ユーザー: あまったピンを LED に)。壁の表示は前を向いた辺のピン
-    ('PA0',  'GPIO_Output', 'LED_WALL_FL', '壁の表示 FL(D110)'),
-    ('PA1',  'GPIO_Output', 'LED_WALL_L',  '壁の表示 L(D111)'),
+    ('PA0',  'GPIO_Output', 'SPARE_PA0', '使わない(2026-11-30 に壁の表示 LED をやめた)'),
+    ('PA1',  'GPIO_Output', 'LED_STATUS1', '状態の LED 1(D115。2026-11-30 に PC12 から)'),
     ('PA2',  'GPIO_Output', 'LED_WALL_R',  '壁の表示 R(D112)'),
-    ('PC13', 'GPIO_Output', 'LED_WALL_FR', '壁の表示 FR(D113)。PC13 は 3mA・2MHz まで(LED は 1kΩ で約 1mA なので足りる)'),
+    ('PC13', 'GPIO_Output', 'SPARE_PC13', '使わない(2026-11-30 に壁の表示 LED をやめた)'),
     ('PC11', 'GPIO_Output', 'LED_STATUS0', '状態の LED 0(D114、前の LED の左)'),
     ('PC12', 'GPIO_Output', 'WALL_LED_FR', '壁センサの発光 FR(2026-11-30 に状態の LED 1 から)'),
     ('PD12', 'GPIO_Output', 'LED_NUM0',  'ナンバー ビット0(2026-11-27 に PA3 から。LED のある後ろを向いた辺のピン)'),

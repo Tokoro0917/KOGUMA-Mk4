@@ -611,12 +611,9 @@ void led_set_front(bool on)
 {
   (void)on;
 }
-void led_set_wall(bool front_left, bool left, bool right, bool front_right)
+void led_set_status1(bool on)
 {
-  (void)front_left;
-  (void)left;
-  (void)right;
-  (void)front_right;
+  (void)on;
 }
 bool wall_ctrl_has_wall_front(void)
 {

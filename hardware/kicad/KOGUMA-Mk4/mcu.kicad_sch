@@ -3265,7 +3265,7 @@
 		)
 		(uuid "bc3950ea-6977-4ca2-9dc6-f7b7499a54a0")
 	)
-	(text "ピンの割り当ては docs/pinmap.md。ラベルはほかのシートとつながる(MCU から見た向き)。PC15 はエンコーダの校正(ENC_CAL)。IMU は SPI1(PA5・PA6・PA7)、CS は PB10、INT1 は PB11(2026-11-27。IMU のほうを向いた辺のピンにして、線が MCU を回り込まないように)。PE0 は前の LED(LED_FRONT)。\n壁センサ FR・R・FL は PC0・PC2・PC3、MOT_R_CMS は PA3、LED_NUM0・1 は PD12・PD11(2026-11-27)。あまったピンは LED に: モードの LED を PC8・PA15・PC10、壁の表示 LED を PA0・PA1・PC11・PC13、状態の LED を PA2(2026-11-30 に WALL_FL ↔ FR、LED_WALL_R ↔ STATUS0 を入れかえ)。2026-11-30: 壁センサの発光を 1 個ずつにし、PC12(状態の LED 1 をやめた)・PB3(空いていた)も使う。ソフトで出力の L にしておく。PH0・PH1 は水晶(HSE)。"
+	(text "ピンの割り当ては docs/pinmap.md。ラベルはほかのシートとつながる(MCU から見た向き)。PC15 はエンコーダの校正(ENC_CAL)。IMU は SPI1(PA5・PA6・PA7)、CS は PB10、INT1 は PB11(2026-11-27。IMU のほうを向いた辺のピンにして、線が MCU を回り込まないように)。PE0 は前の LED(LED_FRONT)。\n壁センサ FR・R・FL は PC0・PC2・PC3、MOT_R_CMS は PA3、LED_NUM0・1 は PD12・PD11(2026-11-27)。あまったピンは LED に: モードの LED を PC8・PA15・PC10、状態の LED を PA2・PA1(壁の表示 LED は 2026-11-30 にやめ、PA0・PC11・PC13 は ×、PA1 は状態の LED 1 に。2026-11-30 に WALL_FL ↔ FR、LED_WALL_R ↔ STATUS0 を入れかえ)。2026-11-30: 壁センサの発光を 1 個ずつにし、PC12(状態の LED 1 をやめた)・PB3(空いていた)も使う。ソフトで出力の L にしておく。PH0・PH1 は水晶(HSE)。"
 		(exclude_from_sim no)
 		(at 25.4 25.4 0)
 		(effects
@@ -3512,16 +3512,7 @@
 		)
 		(uuid "2e1f1c4e-1cf0-448e-9f59-0b343e7d9b86")
 	)
-	(wire
-		(pts
-			(xy 124.46 119.38) (xy 119.38 119.38)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3164527e-2aa6-455c-a16d-383bd6b17ae0")
-	)
+	
 	(wire
 		(pts
 			(xy 180.34 132.08) (xy 185.42 132.08)
@@ -3712,16 +3703,7 @@
 		)
 		(uuid "61d89424-2a54-475b-bc4a-6b2d2e8ccdcf")
 	)
-	(wire
-		(pts
-			(xy 180.34 66.04) (xy 185.42 66.04)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "639a8289-1506-4d9c-80a8-54c84262a71f")
-	)
+	
 	(wire
 		(pts
 			(xy 124.46 147.32) (xy 119.38 147.32)
@@ -4002,16 +3984,7 @@
 		)
 		(uuid "b98dd9fc-8425-4a73-8801-5b0655606cfc")
 	)
-	(wire
-		(pts
-			(xy 124.46 76.2) (xy 119.38 76.2)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "bdb98cc3-51f7-48cc-9da3-07c05b537371")
-	)
+	
 	(wire
 		(pts
 			(xy 119.38 109.22) (xy 124.46 109.22)
@@ -4526,51 +4499,15 @@
 			)
 		)
 	)
-	(global_label "LED_WALL_FL"
-		(shape output)
-		(at 185.42 66.04 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "28420c4b-002c-44c3-bdb1-40d80f221477")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 185.42 66.04 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
+	
+	(no_connect
+		(at 180.34 66.04)
+		(uuid "d0cbebb8-93ba-496a-a7ea-01158769ee40")
 	)
-	(global_label "LED_WALL_R"
-		(shape output)
-		(at 119.38 119.38 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "299fd6e5-9062-41f6-a52b-158642268b09")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 119.38 119.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
+	
+	(no_connect
+		(at 124.46 119.38)
+		(uuid "71e9f6f5-6227-40f0-8876-410ea938bd8e")
 	)
 	(global_label "ENC_R_CS"
 		(shape output)
@@ -4687,28 +4624,10 @@
 			)
 		)
 	)
-	(global_label "LED_WALL_FR"
-		(shape output)
-		(at 119.38 76.2 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "41ed8503-d20c-4bf7-a55c-afffcdad4a18")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 119.38 76.2 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
+	
+	(no_connect
+		(at 124.46 76.2)
+		(uuid "dbfa7c11-9338-4886-b0d5-c44f2ffed4db")
 	)
 	(global_label "ENC_MOSI"
 		(shape output)
@@ -4848,7 +4767,7 @@
 			)
 		)
 	)
-	(global_label "LED_WALL_L"
+	(global_label "LED_STATUS1"
 		(shape output)
 		(at 185.42 68.58 0)
 		(fields_autoplaced yes)

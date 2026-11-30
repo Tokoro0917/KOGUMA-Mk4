@@ -77,10 +77,10 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | PC8 | GPIO_Output | Low | なし | Low | `LED_MODE0` | モードの 1(2026-11-27 に PA0 から) |
 | PA15 | GPIO_Output | Low | なし | Low | `LED_MODE1` | モードの 2(2026-11-27 に PA1 から) |
 | PC10 | GPIO_Output | Low | なし | Low | `LED_MODE2` | モードの 4(2026-11-27 に PA2 から) |
-| PA0 | GPIO_Output | Low | なし | Low | `LED_WALL_FL` | 壁の表示 FL(2026-11-27) |
-| PA1 | GPIO_Output | Low | なし | Low | `LED_WALL_L` | 壁の表示 L |
-| PC11 | GPIO_Output | Low | なし | Low | `LED_WALL_R` | 壁の表示 R(2026-11-30 に PA2 から。基板の線が交差しないように LED_STATUS0 と入れかえ) |
-| PC13 | GPIO_Output | **High** | なし | **Low**(PC13〜15 は 2MHz 以下) | `LED_WALL_FR` | 壁の表示 FR。**L で点く**(LED のアノードが +3V3。PC13〜15 は電流を出すのに使えないので、吸う向きにした。2026-11-29) |
+| PA0 | GPIO_Output | Low | なし | Low | `SPARE_PA0` | 使わない(2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)) |
+| PA1 | GPIO_Output | Low | なし | Low | `LED_STATUS1` | 状態の LED 1(前の LED の右。2026-11-30 に PC12 から) |
+| PC11 | GPIO_Output | Low | なし | Low | `SPARE_PC11` | 使わない(2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)) |
+| PC13 | GPIO_Output | Low | なし | **Low**(PC13〜15 は 2MHz 以下) | `SPARE_PC13` | 使わない(2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)) |
 | PA2 | GPIO_Output | Low | なし | Low | `LED_STATUS0` | 状態の LED 0(前の LED の左。2026-11-30 に PC11 から) |
 | PC12 | GPIO_Output | Low | なし | **High** | `WALL_LED_FR` | 壁センサの発光 FR(2026-11-30 に状態の LED 1 から) |
 | PD12 | GPIO_Output | Low | なし | Low | `LED_NUM0` | No. の 1(2026-11-27 に PA3 から) |

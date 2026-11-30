@@ -27,8 +27,9 @@ extern "C" {
 void Error_Handler(void);
 
 /* ピンの名前(docs/pinmap.md の割り当て表) */
-#define LED_WALL_FR_Pin GPIO_PIN_13
-#define LED_WALL_FR_GPIO_Port GPIOC
+/* 使わないピン(2026-11-30 に壁の表示 LED をやめて空いた。浮かせないように出力の L) */
+#define SPARE_PC13_Pin GPIO_PIN_13
+#define SPARE_PC13_GPIO_Port GPIOC
 #define SW_Pin GPIO_PIN_14
 #define SW_GPIO_Port GPIOC
 #define ENC_CAL_Pin GPIO_PIN_15
@@ -41,12 +42,12 @@ void Error_Handler(void);
 #define WALL_R_GPIO_Port GPIOC
 #define WALL_FR_Pin GPIO_PIN_0
 #define WALL_FR_GPIO_Port GPIOC
-#define LED_WALL_FL_Pin GPIO_PIN_0
-#define LED_WALL_FL_GPIO_Port GPIOA
-#define LED_WALL_L_Pin GPIO_PIN_1
-#define LED_WALL_L_GPIO_Port GPIOA
-#define LED_WALL_R_Pin GPIO_PIN_11
-#define LED_WALL_R_GPIO_Port GPIOC
+#define SPARE_PA0_Pin GPIO_PIN_0
+#define SPARE_PA0_GPIO_Port GPIOA
+#define LED_STATUS1_Pin GPIO_PIN_1
+#define LED_STATUS1_GPIO_Port GPIOA
+#define SPARE_PC11_Pin GPIO_PIN_11
+#define SPARE_PC11_GPIO_Port GPIOC
 #define MOT_R_CMS_Pin GPIO_PIN_3
 #define MOT_R_CMS_GPIO_Port GPIOA
 #define MOT_R_I_Pin GPIO_PIN_4

@@ -23,7 +23,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 
 | ピン番号 | ピン | 機能 | ネット名 | 用途 |
 |---|---|---|---|---|
-| 2 | PC13 | GPIO_Output | LED_WALL_FR | 壁の表示 FR(D113、前の右の角。2026-11-27。PC13 は 3mA・2MHz まで)。**L で点く**: データシート(DS14258 のピンの表の注 3)は「PC13〜15 は電流を出すのに使ってはいけない(LED を点けるなど)」としているので、D113 のアノードを +3V3、カソードを R113(1k)を通して PC13 にする(PC13 が電流を吸う向き。2026-11-29、作者の判断。回路図は 2026-11-30 に直した(メイン基板は D113 を 180° 回して、R113 は前と同じ所)。ファームウェアは drv/led.c で L を点灯にしてある) |
+| 2 | PC13 | GPIO_Output | - | 使わない(回路図では ×。ソフトで出力の L)。2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)。それまでは壁の表示 FR(D113、L で点く) |
 | 3 | PC14-OSC32_IN | GPIO_Input | SW | スイッチ |
 | 4 | PC15-OSC32_OUT | GPIO_Output | ENC_CAL | エンコーダの校正(MT6835 の CAL_EN、左右共通) |
 | 5 | PH0-OSC_IN | RCC_OSC_IN | OSC_IN | 発振子(HSE、10MHz) |
@@ -32,8 +32,8 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 | 9 | PC1 | ADC1_INP11 | WALL_L | 壁センサ 左 |
 | 10 | PC2 | ADC1_INP12 | WALL_R | 壁センサ 右。2026-11-27 に PA6 から(前を向いた辺) |
 | 11 | PC3 | ADC1_INP13 | WALL_FL | 壁センサ 左前。2026-11-30 に WALL_FR と入れかえ(受光アンプ U74 の側へ並ぶ) |
-| 14 | PA0 | GPIO_Output | LED_WALL_FL | 壁の表示 FL(D110、前の左の角。2026-11-27) |
-| 15 | PA1 | GPIO_Output | LED_WALL_L | 壁の表示 L(D111、左の横。2026-11-27) |
+| 14 | PA0 | GPIO_Output | - | 使わない(回路図では ×。ソフトで出力の L)。2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)。それまでは壁の表示 FL(D110) |
+| 15 | PA1 | GPIO_Output | LED_STATUS1 | 状態の LED 1(D115、前の LED の右)。2026-11-30 に PC12 から(PC12 を壁センサの発光に。その前は壁の表示 L(D111)) |
 | 16 | PA2 | GPIO_Output | LED_STATUS0 | 状態の LED 0(D114、前の LED の左)。2026-11-30 に LED_WALL_R と入れかえ(前の辺の出口で線が交差しないように) |
 | 17 | PA3 | ADC2_INP15 | MOT_R_CMS | 右の MP6551 の CM1 + CM2(下の FET の電流の和 ≒ 電池から出る電流、2026-11-23)。2026-11-27 に PA5 から |
 | 20 | PA4 | ADC2_INP18 | MOT_R_I | 右モーターの電流(INA241A3 の出力、2026-11-23。それまでは MP6551 の CM1) |
@@ -66,7 +66,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 | 52 | PA14(JTCK/SWCLK) | DEBUG_JTCK-SWCLK | SWCLK | 書き込み・デバッグ |
 | 53 | PA15(JTDI) | GPIO_Output | LED_MODE1 | モード ビット1。2026-11-27 に PA1 から |
 | 54 | PC10 | GPIO_Output | LED_MODE2 | モード ビット2。2026-11-27 に PA2 から |
-| 55 | PC11 | GPIO_Output | LED_WALL_R | 壁の表示 R(D112、右の横)。2026-11-30 に LED_STATUS0 と入れかえ |
+| 55 | PC11 | GPIO_Output | - | 使わない(回路図では ×。ソフトで出力の L)。2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)。それまでは壁の表示 R(D112) |
 | 56 | PC12 | GPIO_Output | WALL_LED_FR | 壁センサの発光 FR(NJW4615A U73 の PWM 端子)。2026-11-30 に状態の LED 1(D115、やめた)から |
 | 57 | PB3 | GPIO_Output | WALL_LED_L | 壁センサの発光 L(NJW4615A U71 の PWM 端子)。2026-11-30 に空いていたピンから |
 | 58 | PB4(NJTRST) | GPIO_Output | WALL_LED_R | 壁センサの発光 R(NJW4615A U72 の PWM 端子)。2026-11-30 から 1 個ずつ(前は FL と R の組 WALL_LED_FL_R、MK3 の WallLED_12)。リセット中は中でプルアップされるので R81 4.7k で下げる |
@@ -79,7 +79,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 
 ## 残りのピン
 
-**0本**(2026-11-30): 最後の PB3 を壁センサの発光 L に使った(発光を 1 個ずつにしたため。もう 1 本は状態の LED 1 の PC12 から)。2026-11-27〜30 は PB3 の 1 本が残っていた
+**3本**(2026-11-30): PC13(2 番)・PA0(14 番)・PC11(55 番)。壁の表示 LED をやめて空いた。回路図では × にしてある。ソフトで出力の L にしておく。PC13 は 3mA・2MHz までで、電流を出すのに使えない(DS14258 表14 の注3)
 
 ## 割り当ての考え方
 
