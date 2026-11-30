@@ -2,7 +2,9 @@
 
 > **回路図は 2026-11-23 に決定(Rev 1.0)**。これからは、部品が手に入らないとき・配線で小さく入れかえるとき・実機で値を決める部品だけ変える(`docs/spec.md` の「決まったこと」)。
 
-KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
+> **このフォルダは回路図の元とプロジェクトのライブラリ(記号・フットプリント)の置き場**。メイン基板は **`../KOGUMA-Mk4_t24/`(タイヤ24mm)** で、配線・発注はそちらを開く。タイヤ15mm の基板(`KOGUMA-Mk4.kicad_pcb`)とそのスクリプト(`gen_pcb.py`・`place_pcb.py`・`route_pcb.py`)・図(`place_caps.png`・`place_caps_board.png`)は、2026-11-21 にタイヤを 24mm に変えてから使っていなかったので、**2026-11-30 に片付けた**(ユーザー。最後にあったのはコミット 84cdf5e。`git show 84cdf5e:hardware/kicad/KOGUMA-Mk4/KOGUMA-Mk4.kicad_pcb` で出せる)。下の「IC ごとのグループ」「メイン基板」「部品の配置」「配線」は 15mm の基板の記録
+
+KiCad 10 で開く(`KOGUMA-Mk4.kicad_pro`。回路図だけ)。
 
 | ファイル | 中身 |
 |---|---|
@@ -15,9 +17,8 @@ KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
 | `KOGUMA-Mk4.kicad_sym` | このプロジェクト用の記号: STM32H562RGVx(2026-11-26。H725 の記号のピンの位置のまま、番号・名前を DS14258 に)、AO4407A、LXDC55FAAA-203、MP6551GQB、IRLML6344、NJU6080、OPA2354、LSM6DSR(標準の LSM6DS3 を写し、SDX を passive に)、STM32H725RGVx(標準の記号を写し、VLXSMPS を power_out、VCAP の49・66番を passive に直した)、片方向のTVS(D_TVS_Uni)、電源記号 VBAT |
 | `KOGUMA-Mk4.pretty/` | このプロジェクト用のフットプリント: LXDC55FAAA-203(村田のデータシートの「Reference Land Pattern」)、MPS_QFN-14_2.5x3mm(MP6551 のデータシートの「Recommended Land Pattern」)、Resonator_Murata_CSTNE-3Pin_3.2x1.3mm(村田の仕様書 JGC42-8974A の推奨ランド)、SW_Slide_SPDT_Alps_SSSS8(SW1、SSSS810701。Alps の製品ページの Land Dimensions)、SW_Push_Jianfu_TVAF06(SW2、TVAF06-A020B-R。仕様書の P.C.B LAND DIMENSION)、Buzzer_PUI_SMT-0540(BZ1、SMT-0540-S-R。データシートの Suggested Land Pattern。1 が +、2 が −、番号なしはダミーの足)、FDK_HY0020(U5、BLE モジュール。データシート Ver.3.0 の図2-1、2026-11-23)、L_Murata_DFE201610E(L1。村田の仕様書 JETE243A の推奨ランド 0.8 × 1.8、2026-11-23)。SSSS8・TVAF06・SMT-0540・HY0020・MPS_QFN-14・DFE201610E は `gen_footprints.py` で作る(2026-10-31、MPS と DFE は 2026-11-23 から)。ENC_Base_Butt(エンコーダの基板 v2 を突き当てる、裏の面のパッド7つ × 2列(エンコーダ基板の内側と外側。両面ではんだ付け)。穴はなし。左の J5 は回転 0°、右の J6 は 180°。`../KOGUMA-Mk4_Encoder/gen_encoder.py` で作る。2026-11-02 までは穴 NPTH 1.0 × 5.9mm の ENC_Base_Slot)、ENC_Base_Edge_T24(タイヤ24mm 用、ブランチ `claude/trusting-dirac-1tdt54`。メイン基板の切り欠きの縁に沿って立てるエンコーダ基板 `../KOGUMA-Mk4_Encoder_t24` を、上の面ではんだ付けするパッド7つ。左の J5 は回転 0°、右の J6 は 180°)、WallSensor_Holder_Emitter・WallSensor_Holder_Receiver(壁センサのホルダの発光・受光の足の穴、φ1.0(2026-11-23 に φ0.9 から。OPV332 の足は最大 0.64mm 角)。Emitter にホルダのほぞの穴(Edge.Cuts)を含む。原点はホルダの前の面の真ん中、光は +X。ホルダは基板の裏に付けるので、同じセンサの2つを**裏の面に**、同じ位置・同じ向きに置く。位置は `mechanical/vehicle/pcb_shape.py` の `SENS`) |
 | `KOGUMA-Mk4.kicad_dru` | 細かいピッチの IC(U4・U74・U75・U76)のパッドの間だけ 0.14mm まで許す(ToraNeko.Mk3 と同じ考え方)。ほかはネットクラスの 0.2mm |
-| `place_pcb.py` | 最初の配置(2026-10-31)。IC・コネクタはまとまりごとに位置を決め、抵抗・コンデンサはつながる IC のパッドのそばの空いている所を探して置く |
-| `place_caps.py` | IC のまわりにコンデンサと抵抗(とノイズに効く小さな部品)を置き、IC ごとのグループにして基板の外に並べる(2026-11-06)。`gen_pcb.py` のあとに使う |
-| `gen_pcb.py`・`gen_footprints.py` | 基板を起こすスクリプト、手で寸法を入れるフットプリント(SW1・SW2・BZ1)を作るスクリプト |
+| `place_caps.py` | IC のまわりにコンデンサと抵抗(とノイズに効く小さな部品)を置き、IC ごとのグループにして基板の外に並べる(2026-11-06)。今は `python3 place_caps.py t24` で t24 の基板にだけ使う(`../make_main_t24.py` のあと) |
+| `gen_footprints.py` | 手で寸法を入れるフットプリント(SW1・SW2・BZ1 など)を作るスクリプト |
 | `sym-lib-table`・`fp-lib-table` | 上の2つをプロジェクトのライブラリとして登録する |
 
 ## ネットの名前
@@ -57,13 +58,11 @@ KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
 
 回路図のレビューとノイズの評価で出た注意は `docs/review_2026-11-06.md` の「配線の注意」にまとめた。特に: NT1 は C7・C8 の GND のパッドに置き、モーター・ファンの戻りがその間を通らないようにする。VBAT・PGND の幹は 6A で約 2.5mm 以上、モーターの出力は約 1mm 以上(ネットクラスの 0.5mm・0.4mm はパッドの出口だけ)。Q40・D40・R43・J4・C41・C42 は電源のコンデンサ C2〜C4 のそばにまとめる。
 
-## IC ごとのグループ(2026-11-06、`place_caps.py`)
+## IC ごとのグループ(2026-11-06、`place_caps.py`。15mm の基板の記録)
 
 基板に部品を載せる前に、IC とそのコンデンサ・抵抗を、ノイズと線の長さを考えて並べ、**KiCad のグループ**にした(基板の外に20個、基板の上の LED に8個)。グループは基板の外(前の側)にあり、グループごと基板に動かせる(グループの中の部品は、ダブルクリックでグループに入って動かせる)。
 
-![IC ごとのグループ](place_caps.png)
-
-![基板の上: LED の抵抗とエンコーダのパスコン](place_caps_board.png)
+(このときの図 `place_caps.png`・`place_caps_board.png` は 2026-11-30 に片付けた。t24 の今の配置は `../KOGUMA-Mk4_t24/floorplan.png`)
 
 置き方:
 - コンデンサは、つなぐピンのパッドの外に置き、**そのピンのネットのパッドを IC に向けた**(線を最短に)。もう一方(GND・PGND)のパッドは外を向くので、そこに GND のビアを打つ(電流の輪が小さくなる)
@@ -103,7 +102,7 @@ KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
 - MCU のフットプリントは標準の `Package_DFN_QFN:QFN-68-1EP_8x8mm_P0.4mm_EP6.4x6.4mm`(KiCad の記号の既定)。ST のデータシートの図75と見比べる
 - 2026-10-31: MP6551(MPS)と STM32H725(ST)のデータシートを取りに行ったが、どちらのサイトも自動の取得を受け付けなかった(MPS はボット対策、ST は接続を切る)。PDF を手で落として渡せば、この2つのフットプリントを図と照らし合わせる
 
-## メイン基板(2026-10-31、2026-11-01 にリセット)
+## メイン基板(2026-10-31、2026-11-01 にリセット。15mm の基板の記録、2026-11-30 に片付けた)
 
 - **2026-11-01: 配置と配線を戻した**(ユーザーが自分で引く)。`gen_pcb.py` で回路図から作り直し、位置が決まっている部品(壁センサ・LED・エンコーダの穴・柱の穴)だけ置いてある。ほかの部品は基板の外。ネットクラスは Default 0.15mm(クリアランス 0.15mm。MCU の QFN-68 のピンから線を出すため)、Battery(BAT+・VBAT・PGND)0.5mm、Motor 0.4mm
 - 下の「部品の配置」「配線」は、そのとき試したことの記録(`place_pcb.py`・`route_pcb.py` は残してある)
@@ -119,7 +118,7 @@ KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
 - DRC(回路図との照合つき): **エラーは、まだ置いていない部品のシルクの重なり(基板の外)と、右の外の角の LED のシルクが縁にかかる所だけ**。回路図と基板の食い違い 0。つながっていないパッド 348(配線はこれから)
 - DRC で、**ほぞの穴が受光の足のパッドに 0.04mm 食い込んでいた**のを見つけた。ホルダを v3 にしてほぞを 0.4mm 前へ動かした(`mechanical/sensor_holder/`)。フットプリント `WallSensor_Holder_Emitter` のほぞの穴も 0.4mm 前へ。穴とパッドは 0.36mm 離れた
 
-## 部品の配置(2026-10-31)
+## 部品の配置(2026-10-31。15mm の基板の記録)
 
 ![置いたところ](../../../docs/img/pcb_v17_placement.png)
 
@@ -137,7 +136,7 @@ KiCad 9.0 で開く(`KOGUMA-Mk4.kicad_pro`)。
 - 最初の案(電源とドライバをファンの穴のまわりに置き、MCU を電池の下の真ん中)は `docs/img/pcb_zone_plan.png`。電源を後ろに寄せて電池の下を 1.1mm のままにした案は、背の高い電源の部品が入らなかった(`docs/img/pcb_place_try_rear_power.png`)
 - DRC: 部品の重なり 0、回路図との食い違い 0。残りはシルクが縁・パッドにかかる所だけ。つながっていないパッド 348(配線はこれから)
 
-## 配線(2026-10-31、自動配線。途中)
+## 配線(2026-10-31、自動配線。途中。15mm の基板の記録)
 
 ![自動配線の5回目](../../../docs/img/pcb_autoroute_try5.png)
 

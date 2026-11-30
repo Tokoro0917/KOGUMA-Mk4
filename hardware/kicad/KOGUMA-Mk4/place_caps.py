@@ -6,14 +6,14 @@
   もう一方(GND・PGND)のパッドは外を向くので、そこに GND のビアを打つ(ループが小さくなる)
 - 小さい値(100nF など、高い周波数用)を先に、ピンのいちばん近くに置く。大きい値(10µF など)はその外か横
 - 部品の外形(コートヤード)は重ねない。IC のピンの真正面から、外へ・横へずらして空いている所を探す
-- 受光アンプの帰還(820k・0.5pF)は、出力と − 入力のピンの間に、辺に沿って置く(高インピーダンスの線を最短に)
+- 受光アンプの帰還(820k・2.2pF)は、出力と − 入力のピンの間に、辺に沿って置く(高インピーダンスの線を最短に)
 - 発振子 Y1 は PH0・PH1 のピンの外に、辺に沿って置く。SMPS のインダクタ L1 は VLXSMPS のピンの外
 - DC-DC の出力のコンデンサ C7 の GND のパッドのとなりに NT1(PGND と GND の1点)を置く
 - エンコーダ基板のパスコン C86・C87 は、基板の上の J5・J6 の 3.3V のパッドの内側に置く(J5・J6 は位置が決まっているため)
 - 抵抗(2026-11-06): プルアップ・プルダウン・分圧・RC の抵抗は、つながる MCU のピンのそばに(ADC の分圧と RC は ADC のピンのすぐそば)。
   LED の抵抗は、位置が決まっている LED のそばに基板の上で置く(基板の外形の内側、電池のホルダの載る所を避ける)
-使い方(このフォルダで): python3 place_caps.py  (gen_pcb.py で作った、部品を置く前の基板に対して使う)
-          python3 place_caps.py t24  (タイヤ24mm の基板 ../KOGUMA-Mk4_t24。../make_main_t24.py のあとに使う)
+使い方(このフォルダで): python3 place_caps.py t24  (タイヤ24mm の基板 ../KOGUMA-Mk4_t24。../make_main_t24.py のあとに使う)
+タイヤ15mm の基板(KOGUMA-Mk4.kicad_pcb)は 2026-11-30 に片付けたので、t24 を付けずには使えない(15mm 用の分かれ道のコードは残してある)
 t24 では電池のホルダはない(電池は 1.5mm のスペーサーで浮かせ、電池の下は高さ 1.2mm までの部品だけ)。
 エンコーダのパッド J5・J6(ENC_Base_Edge_T24)は上の面と裏の面の両方(2026-11-25)。C86・C87 は上の面の、そのパッドのそばに置く
 """
@@ -21,6 +21,8 @@ import os, sys, math
 import pcbnew
 HERE = os.path.dirname(os.path.abspath(__file__))
 T24 = 't24' in sys.argv[1:]                              # python3 place_caps.py t24 → タイヤ24mm の基板(../KOGUMA-Mk4_t24、2026-11-23)
+if not T24:
+    sys.exit('タイヤ15mm の基板は 2026-11-30 に片付けた。python3 place_caps.py t24 で使う')
 PCB = os.path.join(HERE, '../KOGUMA-Mk4_t24/KOGUMA-Mk4_t24.kicad_pcb') if T24 else os.path.join(HERE, 'KOGUMA-Mk4.kicad_pcb')
 mm, MM = pcbnew.FromMM, pcbnew.ToMM
 board = pcbnew.LoadBoard(PCB)
