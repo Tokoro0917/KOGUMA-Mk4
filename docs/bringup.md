@@ -266,6 +266,16 @@ python tools/tune.py --port COM5 big90 --save  ← 合ったら set と save で
 python tools/mouse.py run turn_test 1 turn.big90.post_mm=2.5   ← 1 回だけ、値を決めて走らせる
 ```
 
+**まず `fit` で全部のターンの値を出すとよい**(大回り 90° と 180° を 2 回ずつ、合わせて 4 回走らせるだけで、7 つのターンの値が出る):
+
+```bash
+python tools/tune.py --port COM5 fit --save        ← 2 本から滑りの係数を決め、7 つのターンの値を機体に残す
+python tools/tune.py --port COM5 fit --all-sets    ← 組 1〜6 の全部を計算する(config/turn_params.h に貼る #define の行も出す)
+```
+
+「合わない分」が 1.5mm より大きいと `[注意]` が出る(滑りの式がこの機体に合っていない)。そのときは計算した値を使わずに、下のように 1 つずつ合わせる。
+`fit` のあとも、測れるターン(big90・big180・out45・out135)は `tune.py <ターン>` で 1 回ずつ確かめる。
+
 `tune.py` は 1 回ごとに「機体を置いて、前センサに手をかざして離す」と出すので、そのとおりに置き直す。合わせられるのは
 `big90`・`big180`・`out45`・`out135`(斜めの上で止まる `in45`・`in135`・`v90` は、モード3 で走らせてログで見る)。
 

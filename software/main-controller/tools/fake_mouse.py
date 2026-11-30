@@ -7,6 +7,7 @@ TCP の 5000 番で待ち、走るプログラムとブートローダのふり�
     python tools/mouse.py --port socket://localhost:5000 run turn_test right90
     python tools/mouse.py --port socket://localhost:5000 fw some.bin
     python tools/tune.py --port socket://localhost:5000 big90      ← ターンの調整(TURN_EXIT を返す)
+    python tools/tune.py --port socket://localhost:5000 fit        ← 2 本から滑りの係数を決める(隠した係数が見つかれば合っている)
 --drop 30 を付けると、書き込みの 30 行目を落とす(送り直しを試す)。
 """
 import argparse
@@ -16,11 +17,14 @@ import random
 import socket
 import zlib
 
+import turn_slip   # 同じフォルダの turn_slip.py(にせの機体の滑りも、同じ式で作る)
+
 # turn_test の No. → (ターンの名前, 曲がる角度 [deg])。tools/tune.py と同じ
 TURN_OF_NUMBER = {1: ('big90', 90.0), 2: ('big180', 180.0), 5: ('out45', 45.0), 6: ('out135', 135.0)}
-# にせの機体の「正しい値」(前距離・後距離に足すと、ずれが 0 になる値 [mm])。tune.py がここに近づけば合っている
-TRUE_PRE_MM = 3.0
-TRUE_POST_MM = -2.0
+# にせの機体の滑りの係数(tools/turn_slip.py の式)。tune.py fit がこれを見つければ合っている
+TRUE_CREEP = 0.000015        # 空回り(1000mm/s² で 1.5% 遅く)
+TRUE_SLIP = 0.000004         # 横すべり(1000mm/s² で外へ 0.23°)
+NOISE_MM = 0.2               # 測るたびのゆらぎ [mm]
 
 
 def sample_log(kind):
@@ -85,8 +89,9 @@ class FakeMouse:
         return ['#ERR unknown command: ' + line]
 
     def turn_test(self, line):
-        """run turn_test <No.> 名前=値 …: 前距離・後距離から出口のずれを作って、TURN_EXIT を返す(App/sys/turn_test.c と同じ形)。
-        ずれの作り方は tools/tune.py の先頭のコメントの式(前距離を d 長くすると、前へ d × cosθ、左へ −d × sinθ)"""
+        """run turn_test <No.> 名前=値 …: 出口のずれを作って、TURN_EXIT を返す(App/sys/turn_test.c と同じ形)。
+        何も足さないときのずれは、TRUE_CREEP・TRUE_SLIP の滑りから tools/turn_slip.py で計算する。
+        足した分の効き目は tools/tune.py の先頭のコメントの式(前距離を d 長くすると、前へ d × cosθ、左へ −d × sinθ)"""
         words = line.split()
         number = int(words[2])
         if number not in TURN_OF_NUMBER:
@@ -94,16 +99,23 @@ class FakeMouse:
         name, angle_deg = TURN_OF_NUMBER[number]
         pre_mm = float(self.params[f'turn.{name}.pre_mm'])
         post_mm = float(self.params[f'turn.{name}.post_mm'])
+        turn_set = 1
         for word in words[3:]:                    # その 1 回だけの値
             key, value = word.split('=')
             if key == f'turn.{name}.pre_mm':
                 pre_mm = float(value)
             if key == f'turn.{name}.post_mm':
                 post_mm = float(value)
+            if key == 'turn.test_set':
+                turn_set = int(float(value))
+        row = turn_slip.find_turn(turn_set, name)
+        base_gap_mm, base_shift_mm = turn_slip.exit_error(row, TRUE_CREEP, TRUE_SLIP)
+        total_pre_mm = row['pre_adjust_mm'] + pre_mm
+        total_post_mm = row['post_adjust_mm'] + post_mm
         sin_value = math.sin(math.radians(angle_deg))
         cos_value = math.cos(math.radians(angle_deg))
-        gap_mm = (TRUE_PRE_MM - pre_mm) * cos_value + (TRUE_POST_MM - post_mm) + random.uniform(-0.2, 0.2)
-        shift_mm = (TRUE_PRE_MM - pre_mm) * sin_value + random.uniform(-0.2, 0.2)
+        gap_mm = base_gap_mm - (total_pre_mm * cos_value + total_post_mm) + random.uniform(-NOISE_MM, NOISE_MM)
+        shift_mm = base_shift_mm - total_pre_mm * sin_value + random.uniform(-NOISE_MM, NOISE_MM)
         left_mm = 84.0 - shift_mm
         right_mm = 84.0 + shift_mm
         front_mm = 84.0 + gap_mm

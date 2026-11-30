@@ -8,7 +8,7 @@
 #   test_flash  迷路とゴールの位置の保存（App/sys/flash.c）。Flash は仮の配列
 #   test_trajectory  目標の速さを作る処理（App/ctrl/trajectory.c）
 #   test_wall_dist  壁センサの値を距離 [mm] に直す処理（App/ctrl/wall_dist.c）
-#   test_turn  最短走行のターンが決めた位置で終わるか（App/config/turn_params.h）。./test_turn --calc で値を計算する。./test_turn --slip で空回りの式を調べる
+#   test_turn  最短走行のターンが決めた位置で終わるか（App/config/turn_params.h）。./test_turn --calc で値を計算する。./test_turn --slip で空回りの式を調べる。make turn_slip_table で tools/turn_slip_table.py を作り直す
 #   test_control  制御のフェイルセーフの見つけ方と、吸引中の摩擦の分の電流、斜めの補正、向きを戻す、目標の向き(App/ctrl/control.c。センサ・モーターは仮)
 #   test_current  電流の制御(App/ctrl/current_ctrl.c)。モーターは PC の上の式(MK4 で足した)
 #   test_cmd  コマンドと、コマンドで変える値・保存(App/sys/cmd.c、params.c。MK4 で足した)
@@ -58,6 +58,8 @@ test: test_maze test_mode test_output test_flash test_trajectory test_wall_dist 
 	./test_trajectory
 	./test_wall_dist
 	./test_turn
+	./test_turn --slip-table | diff -q - ../tools/turn_slip_table.py || (echo "tools/turn_slip_table.py が config/turn_params.h と合わない。make turn_slip_table で作り直す" && false)
+	python3 ../tools/turn_slip.py --check
 	./test_control
 	./test_wall_ctrl
 	./test_output
@@ -79,6 +81,10 @@ test_trajectory: test_trajectory.c $(APP_DIR)/ctrl/trajectory.c $(APP_HEADERS)
 
 test_wall_dist: test_wall_dist.c $(APP_DIR)/ctrl/wall_dist.c $(APP_HEADERS)
 	$(CC) $(CFLAGS) -o $@ test_wall_dist.c $(APP_DIR)/ctrl/wall_dist.c -lm
+
+# 2 つの滑りの表(tools/tune.py の fit が使う)を作り直す。config/turn_params.h を変えたら走らせる
+turn_slip_table: test_turn
+	./test_turn --slip-table > ../tools/turn_slip_table.py
 
 test_turn: test_turn.c $(APP_DIR)/ctrl/trajectory.c $(APP_HEADERS)
 	$(CC) $(CFLAGS) -o $@ test_turn.c $(APP_DIR)/ctrl/trajectory.c -lm
