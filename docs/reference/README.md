@@ -3,6 +3,7 @@
 | ファイル | 中身 |
 |---|---|
 | `KOGUMA-CHAN.MkII_v2.pdf` | MK3(KOGUMA MkIIl)の回路図(KiCad、A3、1枚)。MK4 の資料で「MK3 と同じ」と書いた回路(壁センサ、電源スイッチ、ファン、LED、ブザー、スイッチ、発振子など)の元 |
+| [`sakuranezumi_gen3.md`](sakuranezumi_gen3.md) | 参考にした記事「さくらねずみ玄3のハードウェア紹介」(sshun さん、2026-12-02)の要点と、MK4 で確かめたこと(IMU のパスコン・加速度のレンジ、電池の電圧の分圧、壁センサの受光) |
 
 ## `datasheets/`(2026-11-23)
 
