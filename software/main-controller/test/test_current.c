@@ -152,7 +152,7 @@ static void test_limit(void)
   run_ticks(200, 0.0f);
   printf("  上限を大きく頼んだとき: %.1f mA(いちばん大きい上限 %.0f mA)\n", s_current_left_mA, CURRENT_LIMIT_MAX_MA);
   check(fabsf(s_current_left_mA - CURRENT_LIMIT_MAX_MA) < 100.0f, "上限は CURRENT_LIMIT_MAX_MA(5A)より大きくならない");
-  check(!current_ctrl_is_tripped(), "5A では守りは働かない(6A を 1ms で止める)");
+  check(!current_ctrl_is_tripped(), "5A では守りは働かない(5.5A を 1ms で止める)");
 }
 
 static void test_back_emf(void)
