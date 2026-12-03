@@ -3265,7 +3265,7 @@
 		)
 		(uuid "bc3950ea-6977-4ca2-9dc6-f7b7499a54a0")
 	)
-	(text "ピンの割り当ては docs/pinmap.md。ラベルはほかのシートとつながる(MCU から見た向き)。PC15 はエンコーダの校正(ENC_CAL)。IMU は SPI1(PA5・PA6・PA7)、CS は PB10、INT1 は PB11(2026-11-27。IMU のほうを向いた辺のピンにして、線が MCU を回り込まないように)。PE0 は前の LED(LED_FRONT)。\n壁センサ FR・R・FL は PC0・PC2・PC3、MOT_R_CMS は PA3、LED_NUM0・1 は PD12・PD11(2026-11-27)。あまったピンは LED に: モードの LED を PC8・PA15・PC10、状態の LED を PA2・PA1(壁の表示 LED は 2026-11-30 にやめ、PA0・PC11・PC13 は ×、PA1 は状態の LED 1 に。2026-11-30 に WALL_FL ↔ FR、LED_WALL_R ↔ STATUS0 を入れかえ)。2026-11-30: 壁センサの発光を 1 個ずつにし、PC12(状態の LED 1 をやめた)・PB3(空いていた)も使う。ソフトで出力の L にしておく。PH0・PH1 は水晶(HSE)。"
+	(text "ピンの割り当ては docs/pinmap.md。ラベルはほかのシートとつながる(MCU から見た向き)。PC15 はエンコーダの校正(ENC_CAL)。IMU は SPI1(PA5・PA6・PA7)、CS は PB10、INT1 は PB11(2026-11-27。IMU のほうを向いた辺のピンにして、線が MCU を回り込まないように)。PE0 は前の LED(LED_FRONT)。\n壁センサ FR・R・FL は PC0・PC2・PC3、PA3・PC5 は使わない(MP6551 の CM を ADC で読むのは 2026-12-03 にやめた)、LED_NUM0・1 は PD12・PD11(2026-11-27)。あまったピンは LED に: モードの LED を PC8・PA15・PC10、状態の LED を PA2・PA1(壁の表示 LED は 2026-11-30 にやめ、PA0・PC11・PC13 は ×、PA1 は状態の LED 1 に。2026-11-30 に WALL_FL ↔ FR、LED_WALL_R ↔ STATUS0 を入れかえ)。2026-11-30: 壁センサの発光を 1 個ずつにし、PC12(状態の LED 1 をやめた)・PB3(空いていた)も使う。ソフトで出力の L にしておく。PH0・PH1 は水晶(HSE)。"
 		(exclude_from_sim no)
 		(at 25.4 25.4 0)
 		(effects
@@ -4057,16 +4057,6 @@
 	)
 	(wire
 		(pts
-			(xy 180.34 73.66) (xy 185.42 73.66)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "cf3eef78-5b82-44bd-902a-cbf0db6a75a5")
-	)
-	(wire
-		(pts
 			(xy 149.86 157.48) (xy 152.4 157.48)
 		)
 		(stroke
@@ -4164,16 +4154,6 @@
 			(type default)
 		)
 		(uuid "e478f5e5-06bc-409c-8eda-1a944b696cbf")
-	)
-	(wire
-		(pts
-			(xy 124.46 106.68) (xy 119.38 106.68)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e8e61aa6-a42f-485f-992d-e176bd2c3509")
 	)
 	(wire
 		(pts
@@ -4501,6 +4481,14 @@
 	)
 	
 	(no_connect
+		(at 124.46 106.68)
+		(uuid "b25f4d58-cf07-429f-908b-a67b7f9a3b5e")
+	)
+	(no_connect
+		(at 180.34 73.66)
+		(uuid "d12e5630-1fcf-42f7-8ef4-0cba33576424")
+	)
+	(no_connect
 		(at 180.34 66.04)
 		(uuid "d0cbebb8-93ba-496a-a7ea-01158769ee40")
 	)
@@ -4790,29 +4778,6 @@
 			)
 		)
 	)
-	(global_label "MOT_L_CMS"
-		(shape input)
-		(at 119.38 106.68 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "774b4080-a28e-4437-bd0d-717e3bbbd930")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 119.38 106.68 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "ENC_SCK"
 		(shape output)
 		(at 185.42 96.52 0)
@@ -4826,29 +4791,6 @@
 		(uuid "7ea0974c-7a66-460b-9ccb-27ae02947fb1")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 185.42 96.52 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "MOT_R_CMS"
-		(shape input)
-		(at 185.42 73.66 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "8a3b9ab0-215a-46c8-bce0-5002bf284304")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 185.42 73.66 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

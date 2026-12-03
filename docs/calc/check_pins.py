@@ -25,8 +25,6 @@ ASSIGN = [
     ('PC9',  'GPIO_Input',  'MOT_nFAULT', 'ドライバ2個のnFAULT(オープンドレインを共通に)'),
     ('PC4',  'ADC2_INP4',  'MOT_L_I', '左モーターの電流(INA241A3 の出力、2026-11-23)'),
     ('PA4',  'ADC2_INP18', 'MOT_R_I', '右モーターの電流(INA241A3 の出力、2026-11-23)'),
-    ('PC5',  'ADC2_INP8',  'MOT_L_CMS', '左の MP6551 の CM1 + CM2(電池から出る電流の目安、2026-11-23)'),
-    ('PA3',  'ADC2_INP15', 'MOT_R_CMS', '右の MP6551 の CM1 + CM2(電池から出る電流の目安、2026-11-23。2026-11-27 に PA5 から。PA5 を IMU の SPI1 にしたため)'),
     # エンコーダ(AS5047P × 2、SPI2。IMUのSPI3とはSPIのモードが違うのでバスを分ける)(2026-10-17)
     ('PA12', 'SPI2_SCK',  'ENC_SCK',   'エンコーダ SPIクロック'),
     ('PB14', 'SPI2_MISO', 'ENC_MISO',  'エンコーダ MISO'),

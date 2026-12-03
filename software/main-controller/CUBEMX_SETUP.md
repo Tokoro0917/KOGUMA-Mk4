@@ -164,8 +164,8 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | ADC1 | 5 | IN9 | PB0 | FAN_ISENSE | 12.5 cycles |
 | ADC2 | 1 | IN4 | PC4 | MOT_L_I | 12.5 cycles |
 | ADC2 | 2 | IN18 | PA4 | MOT_R_I | 12.5 cycles |
-| ADC2 | 3 | IN8 | PC5 | MOT_L_CMS | 12.5 cycles |
-| ADC2 | 4 | IN15 | PA3 | MOT_R_CMS | 12.5 cycles |
+| ADC2 | 3 | IN4 | PC4 | MOT_L_I(もう 1 回。ADC1 と同じときに終わらせるため。使わない) | 12.5 cycles |
+| ADC2 | 4 | IN18 | PA4 | MOT_R_I(もう 1 回。同じわけ。使わない) | 12.5 cycles |
 | ADC2 | 5 | IN5 | PB1 | BATT | **47.5 cycles**(分圧の 47k・10k を C9 10nF で受けているので長めに) |
 
 - 1 本の変換は 12.5 + 12.5 = 25 クロック(60MHz で約 0.4µs)。5 本で約 2〜3µs

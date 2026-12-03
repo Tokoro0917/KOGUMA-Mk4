@@ -35,13 +35,13 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 | 14 | PA0 | GPIO_Output | - | 使わない(回路図では ×。ソフトで出力の L)。2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)。それまでは壁の表示 FL(D110) |
 | 15 | PA1 | GPIO_Output | LED_STATUS1 | 状態の LED 1(D115、前の LED の右)。2026-11-30 に PC12 から(PC12 を壁センサの発光に。その前は壁の表示 L(D111)) |
 | 16 | PA2 | GPIO_Output | LED_STATUS0 | 状態の LED 0(D114、前の LED の左)。2026-11-30 に LED_WALL_R と入れかえ(前の辺の出口で線が交差しないように) |
-| 17 | PA3 | ADC2_INP15 | MOT_R_CMS | 右の MP6551 の CM1 + CM2(下の FET の電流の和 ≒ 電池から出る電流、2026-11-23)。2026-11-27 に PA5 から |
+| 17 | PA3 | - | - | 使わない(回路図では ×。ソフトではリセットのままのアナログ)。2026-12-03 にやめた(ユーザー: いらないのでつながないで)。CM1・CM2 は IC のそばで PGND につなぐ。それまでは MOT_R_CMS(右の MP6551 の CM1 + CM2、ADC2_INP15) |
 | 20 | PA4 | ADC2_INP18 | MOT_R_I | 右モーターの電流(INA241A3 の出力、2026-11-23。それまでは MP6551 の CM1) |
 | 21 | PA5 | SPI1_SCK | IMU_SCK | IMU SPIクロック。2026-11-27 に SPI3(PC10)から SPI1 へ(IMU のほうを向いた辺) |
 | 22 | PA6 | SPI1_MISO | IMU_MISO | IMU MISO。2026-11-27 に PC11 から |
 | 23 | PA7 | SPI1_MOSI | IMU_MOSI | IMU MOSI。2026-11-27 に PC12 から |
 | 24 | PC4 | ADC2_INP4 | MOT_L_I | 左モーターの電流(INA241A3 の出力、2026-11-23。それまでは MP6551 の CM1) |
-| 25 | PC5 | ADC2_INP8 | MOT_L_CMS | 左の MP6551 の CM1 + CM2(下の FET の電流の和 ≒ 電池から出る電流、2026-11-23) |
+| 25 | PC5 | - | - | 使わない(回路図では ×。ソフトではリセットのままのアナログ)。2026-12-03 にやめた(ユーザー: いらないのでつながないで)。CM1・CM2 は IC のそばで PGND につなぐ。それまでは MOT_L_CMS(左の MP6551 の CM1 + CM2、ADC2_INP8) |
 | 26 | PB0 | ADC1_INP9 | FAN_ISENSE | 吸引ファンの電流(シャント抵抗の電圧をRCで平均) |
 | 27 | PB1 | ADC2_INP5 | BATT | 電池の電圧(分圧) |
 | 28 | PB2 | GPIO_Output | MOT_EN | ドライバ2個のEN1・EN2(共通。Lでスリープ) |
@@ -84,8 +84,8 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 ## 割り当ての考え方
 
 - **モーター(MP6551 × 2)**: TIM1のCH1〜CH4(PA8〜PA11)で、左右それぞれIN1・IN2の両方をPWMにする。前進はIN1にPWM・IN2を0、後退はIN1を0・IN2にPWM。止めている間(PWMのオフ)はどちらの向きも両側の出力がLになり、下側のFETで減衰する。こうすると、電流の出力(CM)をどちらの向きでも同じように読める(下記)。4本とも同じタイマなので、周期がそろう
-- **モーターの電流**(2026-11-23 から): OUT1 とモーターの間の 5mΩ を INA241A3 で測り、ADC2 で読む(MOT_L_I PC4・MOT_R_I PA4)。MP6551 の CM1・CM2 はつないで 4.7k × 2 で終端し、ADC2 で読む(MOT_L_CMS PC5・MOT_R_CMS PA3(2026-11-27 に PA5 から)、電池の電流の目安)。ADC2 は TIM1 で起動し、PWM の真ん中で読む(`docs/software.md` の4章)。それまでの CM の読み方は `docs/spec.md` の「駆動のしかたと電流の測り方」に記録
-- **ADC**: 壁センサの4本とファンの電流はADC1(INP10・11・12・13・9)、モーターの電流4本と電池はADC2(INP4・8・18・15・5)(2026-11-27: 壁センサ R・FR を PC2・PC3、MOT_R_CMS を PA3 へ。前は INP3・7 と INP19。2026-11-30: FL と FR を入れかえて、FR が PC0(INP10)、FL が PC3(INP13))。ADC1とADC2を同時に動かせる
+- **モーターの電流**(2026-11-23 から): OUT1 とモーターの間の 5mΩ を INA241A3 で測り、ADC2 で読む(MOT_L_I PC4・MOT_R_I PA4)。MP6551 の CM1・CM2 は使わない(2026-12-03 にやめた(ユーザー: いらないのでつながないで)。CM1・CM2 は IC のそばで PGND につなぐ。それまでは 4.7k × 2 で終端して PC5・PA3 で読んでいた)。ADC2 は TIM1 で起動し、PWM の真ん中で読む(`docs/software.md` の4章)。それまでの CM の読み方は `docs/spec.md` の「駆動のしかたと電流の測り方」に記録
+- **ADC**: 壁センサの4本とファンの電流はADC1(INP10・11・12・13・9)、モーターの電流2本と電池はADC2(INP4・18・5。2026-12-03 に CMS の INP8・15 をやめた。ADC2 の injected は 4 本のまま、3・4 本目で同じ電流をもう 1 回読んで ADC1 と終わりをそろえる)(2026-11-27: 壁センサ R・FR を PC2・PC3、MOT_R_CMS を PA3 へ。前は INP3・7 と INP19。2026-11-30: FL と FR を入れかえて、FR が PC0(INP10)、FL が PC3(INP13))。ADC1とADC2を同時に動かせる
 - **エンコーダ**: MT6835 × 2をSPI2(SCK PA12、MISO PB14、MOSI PB15)で読み、CSは左PC6・右PC7(GPIO)。バスはIMU(SPI1。2026-11-27 に SPI3 から)と分けたまま(2026-10-17にAS5047P(モード1)で分けた。MT6835はIMUと同じモード3だが、配線の都合で分けておく)
 - **エンコーダの校正**: PC15(ENC_CAL)で左右の CAL_EN を一緒に H にする(2026-10-29)。PC15 は電流を流せない(3mAまで、2MHzまで)ピンだが、CAL_EN は入力(中に 250kΩ のプルダウン)なので問題ない。リセット中はハイインピーダンスになり、プルダウンで L に保たれる
 - **吸引ファン・ブザー**: TIM16・TIM17
