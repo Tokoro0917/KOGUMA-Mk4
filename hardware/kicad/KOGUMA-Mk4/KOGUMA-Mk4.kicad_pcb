@@ -17323,7 +17323,7 @@
 				)
 			)
 		)
-		(property "Value" "100"
+		(property "Value" "47"
 			(at 0 1.17 270)
 			(layer "F.Fab")
 			(uuid "62b4b98d-25a6-4486-886f-f6e687c64897")
