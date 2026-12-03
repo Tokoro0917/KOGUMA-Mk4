@@ -39,7 +39,6 @@ ASSIGN = [
     ('PC5', 'ADC1_INP8', 'WALL_FL', '25 番。壁センサ 左前。2026-12-03 に PC3 から'),
     ('PB0', 'ADC2_INP9', 'MOT_R_I', '26 番。右モーターの電流(INA241A3 の出力)。2026-12-03 に PA4 から'),
     ('PB1', 'ADC2_INP5', 'MOT_L_I', '27 番。左モーターの電流(INA241A3 の出力)。2026-12-03 に PC4 から'),
-    ('PB2', 'GPIO_Output', 'MOT_EN', '28 番。ドライバ2個のEN1・EN2(共通。Lでスリープ)'),
     ('PB10', 'GPIO_Output', 'WALL_LED_R', '29 番。壁センサの発光 R(NJW4615A U72 の PWM 端子)。2026-12-03 に PB4 から'),
     ('PB11', 'GPIO_Output', 'WALL_LED_FL', '30 番。壁センサの発光 FL(NJW4615A U70 の PWM 端子)。2026-12-03 に PB5 から'),
     ('PB12', 'GPIO_Output', 'LED_STATUS0', '34 番。状態の LED 0(D114、前の LED の左)。2026-12-03 に PA2 から'),
@@ -54,6 +53,7 @@ ASSIGN = [
     ('PA9', 'TIM1_CH2', 'MOT_L_IN2', '45 番。左モーター IN2(PWM)'),
     ('PA10', 'TIM1_CH3', 'MOT_R_IN1', '46 番。右モーター IN1(PWM)'),
     ('PA11', 'TIM1_CH4', 'MOT_R_IN2', '47 番。右モーター IN2(PWM)'),
+    ('PA12', 'GPIO_Output', 'MOT_EN', '48 番。ドライバ2個のEN1・EN2(共通。Lでスリープ)。2026-12-03 に PB2 から'),
     ('PA13(JTMS/SWDIO)', 'DEBUG_JTMS-SWDIO', 'SWDIO', '49 番。書き込み・デバッグ'),
     ('PA14(JTCK/SWCLK)', 'DEBUG_JTCK-SWCLK', 'SWCLK', '52 番。書き込み・デバッグ'),
     ('PB5', 'TIM3_CH2', 'FAN_PWM', '59 番。吸引ファン(PWM)。2026-12-03 に PB8(TIM16)から'),
@@ -63,7 +63,7 @@ ASSIGN = [
     ('PB9', 'I2C1_SDA', 'I2C_SDA', '64 番。LP5009 の SDA。R104 4.7kΩ で引き上げ。2026-12-03 に足した'),
 ]
 
-# 使わないピン(回路図では ×。ソフトで出力の L): 41 PC7・42 PC8・48 PA12・53 PA15(JTDI)・54 PC10・55 PC11・56 PC12・57 PB3(JTDO/TRACESWO)・58 PB4(NJTRST)・65 PE0
+# 使わないピン(回路図では ×。ソフトで出力の L): 28 PB2・41 PC7・42 PC8・53 PA15(JTDI)・54 PC10・55 PC11・56 PC12・57 PB3(JTDO/TRACESWO)・58 PB4(NJTRST)・65 PE0
 
 # タイマのエンコーダモードで読むエンコーダ(A相, B相)の組。磁気式(SPI)にしたので今はない
 ENCODERS = []

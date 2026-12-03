@@ -87,8 +87,8 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | PA0 | GPIO_Output | Low | なし | **High** | `WALL_LED_L` | 壁センサの発光 L(2026-12-03 に PB3 から) |
 | PB10 | GPIO_Output | Low | なし | **High** | `WALL_LED_R` | 壁センサの発光 R(2026-12-03 に PB4 から) |
 | PA1 | GPIO_Output | Low | なし | **High** | `WALL_LED_FR` | 壁センサの発光 FR(2026-12-03 に PC12 から) |
-| PB2 | GPIO_Output | **Low** | なし | Low | `MOT_EN` | モータードライバのスリープ。L で始める(モーターは止まったまま) |
-| PC7・PC8・PA12・PA15・PC10・PC11・PC12・PB3・PB4・PE0 | GPIO_Output | Low | なし | Low | `SPARE_xxx` | 使わないピン(2026-12-03 に並べ直して空いた。浮かせないように L) |
+| PA12 | GPIO_Output | **Low** | なし | Low | `MOT_EN` | モータードライバのスリープ。L で始める(モーターは止まったまま)。2026-12-03 に PB2 から |
+| PB2・PC7・PC8・PA15・PC10・PC11・PC12・PB3・PB4・PE0 | GPIO_Output | Low | なし | Low | `SPARE_xxx` | 使わないピン(2026-12-03 に並べ直して空いた。浮かせないように L) |
 | PC14 | GPIO_Input | - | なし(外付けの 10k で引き上げ。押すと L) | - | `SW` | スイッチ SW2 |
 | PC9 | GPIO_Input | - | なし(外付けの R40 10k で引き上げ) | - | `MOT_nFAULT` | L で異常 |
 | PD11 | GPIO_Input | - | なし | - | `IMU_INT` | ふつうの入力(今は割り込みにしない。上の 0 章の表)。LSM6DSR の INT1(データの準備ができた)。2026-12-03 に PB11 から |

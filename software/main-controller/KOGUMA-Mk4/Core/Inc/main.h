@@ -68,8 +68,6 @@ void Error_Handler(void);
 #define MOT_R_I_GPIO_Port GPIOB
 #define MOT_L_I_Pin GPIO_PIN_1
 #define MOT_L_I_GPIO_Port GPIOB
-#define MOT_EN_Pin GPIO_PIN_2
-#define MOT_EN_GPIO_Port GPIOB
 #define WALL_LED_R_Pin GPIO_PIN_10
 #define WALL_LED_R_GPIO_Port GPIOB
 #define WALL_LED_FL_Pin GPIO_PIN_11
@@ -99,6 +97,9 @@ void Error_Handler(void);
 #define MOT_R_IN1_GPIO_Port GPIOA
 #define MOT_R_IN2_Pin GPIO_PIN_11
 #define MOT_R_IN2_GPIO_Port GPIOA
+/* モータードライバのスリープ(2026-12-03 に PB2 から。ドライバの側の辺で、線が短い) */
+#define MOT_EN_Pin GPIO_PIN_12
+#define MOT_EN_GPIO_Port GPIOA
 /* 後ろの辺(52〜68 番ピン) */
 #define FAN_PWM_Pin GPIO_PIN_5
 #define FAN_PWM_GPIO_Port GPIOB
@@ -111,14 +112,14 @@ void Error_Handler(void);
 #define I2C_SDA_Pin GPIO_PIN_9
 #define I2C_SDA_GPIO_Port GPIOB
 /* 使わないピン(浮かせないように出力の L にする。gpio.c)。
- * PA12・PC11・PE0 は、どこにもつないでいない。PA15・PB4 はリセットのあと中で引き上げられるピン(JTAG)だが、
+ * PB2・PC11・PE0 は、どこにもつないでいない(PB2 は 2026-12-03 に MOT_EN を PA12 へ移して空いた)。PA15・PB4 はリセットのあと中で引き上げられるピン(JTAG)だが、
  * 使わないので、ほかと同じく L にする。PB3 も JTAG のピン(SWD だけ使うので、ふつうのピンにしてよい) */
+#define SPARE_PB2_Pin GPIO_PIN_2
+#define SPARE_PB2_GPIO_Port GPIOB
 #define SPARE_PC7_Pin GPIO_PIN_7
 #define SPARE_PC7_GPIO_Port GPIOC
 #define SPARE_PC8_Pin GPIO_PIN_8
 #define SPARE_PC8_GPIO_Port GPIOC
-#define SPARE_PA12_Pin GPIO_PIN_12
-#define SPARE_PA12_GPIO_Port GPIOA
 #define SPARE_PA15_Pin GPIO_PIN_15
 #define SPARE_PA15_GPIO_Port GPIOA
 #define SPARE_PC10_Pin GPIO_PIN_10

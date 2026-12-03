@@ -3265,7 +3265,7 @@
 		)
 		(uuid "bc3950ea-6977-4ca2-9dc6-f7b7499a54a0")
 	)
-	(text "ピンの割り当ては docs/pinmap.md。ラベルはほかのシートとつながる(MCU から見た向き)。2026-12-03 に、MCU を基板の上で 90° に置いたときに相手のある向きの辺から出るように割り当て直した(docs/plan_2026-12-03_pins_place.md)。\n右の辺: 電池・ファンの電流・右前の壁センサとその発光・ブザー(TIM15)・状態の LED 1。前の辺: エンコーダ(SPI1)・左前の壁センサとその発光・モーターの電流。左の辺: IMU(SPI2、INT1 は PD11)・モーター(TIM1)。後ろの辺: SWD・UART(USART1)・ファン(PB5、TIM3)・表示の LED の LP5009(I2C1、PB8・PB9)。\nPC15 はエンコーダの校正(ENC_CAL)、PC13 は右のエンコーダの CS(PC13〜15 は遅いピンで電流を出せないが、CS・校正なら大丈夫)。使わない: PC7・PC8・PA12・PA15・PC10・PC11・PC12・PB3・PB4・PE0"
+	(text "ピンの割り当ては docs/pinmap.md。ラベルはほかのシートとつながる(MCU から見た向き)。2026-12-03 に、MCU を基板の上で 90° に置いたときに相手のある向きの辺から出るように割り当て直した(docs/plan_2026-12-03_pins_place.md)。\n右の辺: 電池・ファンの電流・右前の壁センサとその発光・ブザー(TIM15)・状態の LED 1。前の辺: エンコーダ(SPI1)・左前の壁センサとその発光・モーターの電流。左の辺: IMU(SPI2、INT1 は PD11)・モーター(TIM1)。後ろの辺: SWD・UART(USART1)・ファン(PB5、TIM3)・表示の LED の LP5009(I2C1、PB8・PB9)。\nPC15 はエンコーダの校正(ENC_CAL)、PC13 は右のエンコーダの CS(PC13〜15 は遅いピンで電流を出せないが、CS・校正なら大丈夫)。MOT_EN は PA12(2026-12-03 に PB2 から。ドライバの側の辺)。使わない: PC7・PC8・PB2・PA15・PC10・PC11・PC12・PB3・PB4・PE0"
 		(exclude_from_sim no)
 		(at 25.4 25.4 0)
 		(effects
@@ -3372,16 +3372,7 @@
 		(uuid "ed15ce91-c1c0-49cf-99e7-5c2c3ee94f02")
 	)
 	
-	(wire
-		(pts
-			(xy 180.34 114.3) (xy 185.42 114.3)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "03115649-5fc5-400f-a6b1-f4ae29ab7b63")
-	)
+	
 	
 	(wire
 		(pts
@@ -4407,29 +4398,7 @@
 	
 	
 	
-	(global_label "MOT_EN"
-		(shape output)
-		(at 185.42 114.3 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "f8a1dda8-117a-4d0a-94ca-afc93a5bcea0")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 185.42 114.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
+	
 	
 	
 	
@@ -8148,10 +8117,7 @@
 		(at 124.46 139.7)
 		(uuid "76c7e5f5-b455-4ef1-9cd7-940f1f3a48de")
 	)
-	(no_connect
-		(at 180.34 96.52)
-		(uuid "36ca0a2e-5b22-4182-98ac-b6bd10aa7625")
-	)
+	
 	(no_connect
 		(at 180.34 104.14)
 		(uuid "401c601f-5186-467c-bd4d-3ddbf76ddf11")
@@ -8274,5 +8240,42 @@
 	(no_connect
 		(at 180.34 116.84)
 		(uuid "3a47adc6-f522-41d7-a705-882e46880052")
+	)
+	(no_connect
+		(at 180.34 114.3)
+		(uuid "d798dfca-695b-4af1-bd43-12bf526c365e")
+	)
+	(wire
+		(pts
+			(xy 180.34 96.52) (xy 185.42 96.52)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3c599aca-aa7c-42d5-bf3f-bda67717e13f")
+	)
+	(global_label "MOT_EN"
+		(shape output)
+		(at 185.42 96.52 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e3e0a88f-ef25-4865-b87a-bf632b0a3575")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 185.42 96.52 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 	)
 )

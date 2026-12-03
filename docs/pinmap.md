@@ -46,7 +46,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 | 25 | PC5 | ADC1_INP8 | WALL_FL | 壁センサ 左前。2026-12-03 に PC3 から |
 | 26 | PB0 | ADC2_INP9 | MOT_R_I | 右モーターの電流(INA241A3 の出力)。2026-12-03 に PA4 から |
 | 27 | PB1 | ADC2_INP5 | MOT_L_I | 左モーターの電流(INA241A3 の出力)。2026-12-03 に PC4 から |
-| 28 | PB2 | GPIO_Output | MOT_EN | ドライバ2個のEN1・EN2(共通。Lでスリープ) |
+| 28 | PB2 | GPIO_Output | - | 使わない(回路図では ×。ソフトで出力の L)。2026-12-03 に MOT_EN を PA12 へ移して空いた |
 | 29 | PB10 | GPIO_Output | WALL_LED_R | 壁センサの発光 R(NJW4615A U72 の PWM 端子)。2026-12-03 に PB4 から |
 | 30 | PB11 | GPIO_Output | WALL_LED_FL | 壁センサの発光 FL(NJW4615A U70 の PWM 端子)。2026-12-03 に PB5 から |
 | 34 | PB12 | GPIO_Output | LED_STATUS0 | 状態の LED 0(D114、前の LED の左)。2026-12-03 に PA2 から |
@@ -63,7 +63,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 | 45 | PA9 | TIM1_CH2 | MOT_L_IN2 | 左モーター IN2(PWM) |
 | 46 | PA10 | TIM1_CH3 | MOT_R_IN1 | 右モーター IN1(PWM) |
 | 47 | PA11 | TIM1_CH4 | MOT_R_IN2 | 右モーター IN2(PWM) |
-| 48 | PA12 | GPIO_Output | - | 使わない(回路図では ×。ソフトで出力の L) |
+| 48 | PA12 | GPIO_Output | MOT_EN | ドライバ2個のEN1・EN2(共通。Lでスリープ)。2026-12-03 に PB2 から(PB2 は反対側の辺で、ドライバまで線が遠回りだった。PA12 は TIM1 の 4 本の隣) |
 | 49 | PA13(JTMS/SWDIO) | DEBUG_JTMS-SWDIO | SWDIO | 書き込み・デバッグ |
 | 52 | PA14(JTCK/SWCLK) | DEBUG_JTCK-SWCLK | SWCLK | 書き込み・デバッグ |
 | 53 | PA15(JTDI) | GPIO_Output | - | 使わない(回路図では ×。ソフトで出力の L) |
@@ -81,7 +81,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 
 ## 残りのピン
 
-**10本**(2026-12-03): PC7(41 番)・PC8(42 番)・PA12(48 番)・PA15(JTDI)(53 番)・PC10(54 番)・PC11(55 番)・PC12(56 番)・PB3(JTDO/TRACESWO)(57 番)・PB4(NJTRST)(58 番)・PE0(65 番)。回路図では × にしてある。ソフトで出力の L にしておく。PA15・PB4 はリセットのあと中で引き上げられる(JTAG のピン)が、つながっていないので問題ない。PC7(TIM3_CH2・TIM8_CH2)・PC8(TIM3_CH3・TIM8_CH3)・PB4(TIM3_CH1)・PC12(TIM15_CH1)はタイマーの出力にもできる
+**10本**(2026-12-03): PB2(28 番。2026-12-03 に MOT_EN を PA12 へ移して空いた)・PC7(41 番)・PC8(42 番)・PA15(JTDI)(53 番)・PC10(54 番)・PC11(55 番)・PC12(56 番)・PB3(JTDO/TRACESWO)(57 番)・PB4(NJTRST)(58 番)・PE0(65 番)。回路図では × にしてある。ソフトで出力の L にしておく。PA15・PB4 はリセットのあと中で引き上げられる(JTAG のピン)が、つながっていないので問題ない。PC7(TIM3_CH2・TIM8_CH2)・PC8(TIM3_CH3・TIM8_CH3)・PB4(TIM3_CH1)・PC12(TIM15_CH1)はタイマーの出力にもできる
 
 ## 割り当ての考え方
 

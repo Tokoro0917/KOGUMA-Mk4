@@ -62,7 +62,7 @@ void MX_GPIO_Init(void)
   output_pin(WALL_LED_R_GPIO_Port, WALL_LED_R_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
   output_pin(WALL_LED_L_GPIO_Port, WALL_LED_L_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
   output_pin(WALL_LED_FR_GPIO_Port, WALL_LED_FR_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
-  /* モータードライバ(L でスリープ。モーターは止まったまま) */
+  /* モータードライバ(L でスリープ。モーターは止まったまま。PA12) */
   output_pin(MOT_EN_GPIO_Port, MOT_EN_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   /* エンコーダ・IMU の CS(H = 選ばない) */
   output_pin(ENC_L_CS_GPIO_Port, ENC_L_CS_Pin, GPIO_PIN_SET, GPIO_SPEED_FREQ_HIGH);
@@ -72,9 +72,9 @@ void MX_GPIO_Init(void)
   output_pin(ENC_CAL_GPIO_Port, ENC_CAL_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
 
   /* 使わないピン(2026-12-03 にピンを並べ直して空いた。浮かせないように L を出す) */
+  output_pin(SPARE_PB2_GPIO_Port, SPARE_PB2_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   output_pin(SPARE_PC7_GPIO_Port, SPARE_PC7_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   output_pin(SPARE_PC8_GPIO_Port, SPARE_PC8_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  output_pin(SPARE_PA12_GPIO_Port, SPARE_PA12_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   output_pin(SPARE_PA15_GPIO_Port, SPARE_PA15_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   output_pin(SPARE_PC10_GPIO_Port, SPARE_PC10_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   output_pin(SPARE_PC11_GPIO_Port, SPARE_PC11_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
