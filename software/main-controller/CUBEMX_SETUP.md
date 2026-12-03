@@ -21,10 +21,12 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | SPI1・SPI2 | DMA、10kHz | DMA なし。4kHz の処理の中で `HAL_SPI_TransmitReceive`(ToraNeko と同じ読み方) |
 | USART1 | DMA | 送る・受けるとも割り込み(`HAL_UART_Transmit_IT`・`HAL_UART_Receive_IT`) |
 | NVIC | GPDMA1 Ch1 が 20kHz の処理 | **ADC2 の割り込み(優先度 0)が 20kHz の処理**、TIM6(2)が 4kHz の処理、USART1(5) |
-| IMU_INT(PB11) | EXTI11 の割り込み | ふつうの入力(今は使わない。4kHz の処理で読む) |
-| UCPD1 の dead battery(PB13・PB14 が CC1・CC2 を兼ねる) | (書いていなかった) | **切る**(`Core/Src/stm32h5xx_hal_msp.c` の `HAL_MspInit` の USER CODE。リセットのあとは入っていて、PB13 の LED と PB14 のエンコーダの MISO が弱く下げられることがある。2026-11-29) |
+| IMU_INT(PD11。2026-12-03 に PB11 から) | EXTI11 の割り込み | ふつうの入力(今は使わない。4kHz の処理で読む) |
+| UCPD1 の dead battery(PB13・PB14 が CC1・CC2 を兼ねる) | (書いていなかった) | **切る**(`Core/Src/stm32h5xx_hal_msp.c` の `HAL_MspInit` の USER CODE。リセットのあとは入っていて、PB13・PB14(2026-12-03 から IMU の SCK・MISO)が弱く下げられることがある。2026-11-29) |
 | リンカの設定 | `.dma_buf`(SRAM2) | **`.sram3`**(SRAM3 にログ 256KB。`App/config/memory_place.h` の `SRAM3_DATA`)。`.dma_buf` は DMA を使うまで作らない |
 | プログラムの番地 | 先頭(0x08000000)から | **0x08010000 から**(ブートローダのあと。`CMakeLists.txt` の `VECT_TAB_OFFSET`) |
+
+**2026-12-03: ピンの割り当てを並べ直した**(`docs/plan_2026-12-03_pins_place.md`、`docs/pinmap.md`)。表示の LED 7 個は I2C の LED ドライバ LP5009(U8)で点けるようにし、**I2C1(PB8・PB9)を足した**(6.1 章)。そのため、エンコーダと IMU の SPI を入れ替え(エンコーダ = SPI1、IMU = SPI2)、吸引ファンを TIM16 → **TIM3** の CH2(PB5)、ブザーを TIM17 → **TIM15** の CH1(PA2)へ移した。ADC のチャンネルも変わった(5 章)。HAL の I2C のファイル(`stm32h5xx_hal_i2c.c`・`_ex.c` と `.h`)は、ST の stm32h5xx-hal-driver の v1.7.0(今の HAL と同じ版)から `Drivers/` に足した
 
 ## 0.1 MCU を替えた(2026-11-26)
 
@@ -51,7 +53,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 
 | 項目 | 設定 | 備考 |
 |---|---|---|
-| Debug | **Serial Wire** | これを設定しないと PA15・PB4(JTAG と兼用のピン)が LED_MODE1・WALL_LED_FL_R に使えない |
+| Debug | **Serial Wire** | これを設定しないと PA15・PB3・PB4(JTAG と兼用のピン)がふつうのピンにならない(2026-12-03 からは 3 本とも使わないピンで、L を出す) |
 | Timebase Source | SysTick | |
 
 ### RCC・PWR
@@ -74,32 +76,24 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 
 | ピン | モード | 初めの出力 | プル | 速さ | User Label | 備考 |
 |---|---|---|---|---|---|---|
-| PC8 | GPIO_Output | Low | なし | Low | `LED_MODE0` | モードの 1(2026-11-27 に PA0 から) |
-| PA15 | GPIO_Output | Low | なし | Low | `LED_MODE1` | モードの 2(2026-11-27 に PA1 から) |
-| PC10 | GPIO_Output | Low | なし | Low | `LED_MODE2` | モードの 4(2026-11-27 に PA2 から) |
-| PA0 | GPIO_Output | Low | なし | Low | `SPARE_PA0` | 使わない(2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)) |
-| PA1 | GPIO_Output | Low | なし | Low | `LED_STATUS1` | 状態の LED 1(前の LED の右。2026-11-30 に PC12 から) |
-| PC11 | GPIO_Output | Low | なし | Low | `SPARE_PC11` | 使わない(2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)) |
-| PC13 | GPIO_Output | Low | なし | **Low**(PC13〜15 は 2MHz 以下) | `SPARE_PC13` | 使わない(2026-11-30 に壁の表示 LED(D110〜D113)をやめた(ユーザー)) |
-| PA2 | GPIO_Output | Low | なし | Low | `LED_STATUS0` | 状態の LED 0(前の LED の左。2026-11-30 に PC11 から) |
-| PC12 | GPIO_Output | Low | なし | **High** | `WALL_LED_FR` | 壁センサの発光 FR(2026-11-30 に状態の LED 1 から) |
-| PD12 | GPIO_Output | Low | なし | Low | `LED_NUM0` | No. の 1(2026-11-27 に PA3 から) |
-| PD11 | GPIO_Output | Low | なし | Low | `LED_NUM1` | No. の 2(2026-11-27 に PB10 から) |
-| PB12 | GPIO_Output | Low | なし | Low | `LED_NUM2` | No. の 4 |
-| PB13 | GPIO_Output | Low | なし | Low | `LED_NUM3` | No. の 8 |
-| PE0 | GPIO_Output | Low | なし | Low | `LED_FRONT` | 前の LED(2026-11-26 に PB3 から) |
-| PB4 | GPIO_Output | Low | なし | **High** | `WALL_LED_R` | 壁センサの発光 R(2026-11-30 から 1 個ずつ。前は FL と R の組) |
-| PB5 | GPIO_Output | Low | なし | **High** | `WALL_LED_FL` | 壁センサの発光 FL(前は L と FR の組) |
-| PB2 | GPIO_Output | **Low** | なし | Low | `MOT_EN` | モータードライバのスリープ。L で始める(モーターは止まったまま) |
-| PC6 | GPIO_Output | **High** | なし | High | `ENC_L_CS` | エンコーダの CS は High(選ばない)で始める |
-| PC7 | GPIO_Output | **High** | なし | High | `ENC_R_CS` | 同上 |
-| PB10 | GPIO_Output | **High** | なし | High | `IMU_CS` | 同上(2026-11-27 に PA15 から) |
+| PC13 | GPIO_Output | **High** | なし | **Low**(PC13〜15 は 2MHz 以下) | `ENC_R_CS` | エンコーダの CS は High(選ばない)で始める(2026-12-03 に PC7 から) |
+| PC6 | GPIO_Output | **High** | なし | High | `ENC_L_CS` | 同上 |
+| PD12 | GPIO_Output | **High** | なし | High | `IMU_CS` | 同上(2026-12-03 に PB10 から) |
 | PC15 | GPIO_Output | Low | なし | **Low**(PC13〜15 は 2MHz 以下) | `ENC_CAL` | エンコーダの校正(ふだんは L) |
+| PB12 | GPIO_Output | Low | なし | Low | `LED_STATUS0` | 状態の LED 0(前の LED の左。2026-12-03 に PA2 から) |
+| PA3 | GPIO_Output | Low | なし | Low | `LED_STATUS1` | 状態の LED 1(前の LED の右。2026-12-03 に PA1 から) |
+| PA4 | GPIO_Output | Low | なし | Low | `LED_FRONT` | 前の LED(2026-12-03 に PE0 から) |
+| PB11 | GPIO_Output | Low | なし | **High** | `WALL_LED_FL` | 壁センサの発光 FL(2026-12-03 に PB5 から) |
+| PA0 | GPIO_Output | Low | なし | **High** | `WALL_LED_L` | 壁センサの発光 L(2026-12-03 に PB3 から) |
+| PB10 | GPIO_Output | Low | なし | **High** | `WALL_LED_R` | 壁センサの発光 R(2026-12-03 に PB4 から) |
+| PA1 | GPIO_Output | Low | なし | **High** | `WALL_LED_FR` | 壁センサの発光 FR(2026-12-03 に PC12 から) |
+| PB2 | GPIO_Output | **Low** | なし | Low | `MOT_EN` | モータードライバのスリープ。L で始める(モーターは止まったまま) |
+| PC7・PC8・PA12・PA15・PC10・PC11・PC12・PB3・PB4・PE0 | GPIO_Output | Low | なし | Low | `SPARE_xxx` | 使わないピン(2026-12-03 に並べ直して空いた。浮かせないように L) |
 | PC14 | GPIO_Input | - | なし(外付けの 10k で引き上げ。押すと L) | - | `SW` | スイッチ SW2 |
 | PC9 | GPIO_Input | - | なし(外付けの R40 10k で引き上げ) | - | `MOT_nFAULT` | L で異常 |
-| PB11 | GPIO_Input | - | なし | - | `IMU_INT` | ふつうの入力(今は割り込みにしない。上の 0 章の表)。LSM6DSR の INT1(データの準備ができた)。2026-11-26 に PD2 から PB3、2026-11-27 に PB11 へ(IMU のほうを向いた辺) |
-| PB3 | GPIO_Output | Low | なし | **High** | `WALL_LED_L` | 壁センサの発光 L(2026-11-30。前は使わないピン) |
+| PD11 | GPIO_Input | - | なし | - | `IMU_INT` | ふつうの入力(今は割り込みにしない。上の 0 章の表)。LSM6DSR の INT1(データの準備ができた)。2026-12-03 に PB11 から |
 
+- 表示の LED 7 個(モード・No.)は 2026-12-03 から LP5009 で点けるので、GPIO にはない(6.1 章)
 - CS は High で始める。Low で始めると、電源を入れた直後に IMU・エンコーダが選ばれた状態になる(ToraNeko と同じ)
 - 壁センサの発光と MOT_EN は Low で始める(消灯・モーターは止まったまま)
 
@@ -120,8 +114,9 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | APB1・APB2・APB3 Prescaler | **/1 → 240MHz**(タイマーも 240MHz) | APB1 /2・APB2 /1 |
 | ADC・DAC Clock Mux | **HCLK(240MHz)** | - |
 | ADC の Clock Prescaler(ADC の画面) | **/4 → 60MHz**(上限 75MHz) | - |
-| SPI1,2,3 Clock Mux | **PLL1Q(120MHz)**(SPI1 は IMU、SPI2 はエンコーダ) | - |
+| SPI1,2,3 Clock Mux | **PLL1Q(120MHz)**(SPI1 はエンコーダ、SPI2 は IMU。2026-12-03 に入れ替えた) | - |
 | USART1 Clock Mux | PCLK2(240MHz) | - |
+| I2C1 Clock Mux | **PCLK1(240MHz)**(2026-12-03 に足した) | - |
 
 **タイマーのクロックは全部 240MHz にそろう**ので、分周の計算が簡単になる(ToraNeko は 100MHz)。Flash の待ちの回数(LATENCY)は CubeMX が決める(240MHz で 5 回)。
 
@@ -130,8 +125,8 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | 用途 | タイマー | モード | PSC | ARR(Period) | 周波数 | 備考 |
 |---|---|---|---|---|---|---|
 | モーターの PWM | **TIM1** CH1〜CH4 | PWM Generation CH1〜CH4、Counter Mode **Center Aligned mode 1** | 0 | **1500** | **80 kHz** | センターアラインドは 0 → 1500 → 0 で 1 周期(2 × 1500 / 240MHz = 12.5µs)。**Repetition Counter = 7**(山と谷で 1 つずつ数えるので、8 つで PWM 4 周期 = 20kHz に 1 回)。**Trigger Event Selection(TRGO)= Update Event**(ADC1・ADC2 を起動)。CH の Pulse は 0 で始める |
-| 吸引ファンの PWM | **TIM16** CH1(PB8) | PWM Generation CH1 | 0 | **3000-1** | **80 kHz** | TIM1 と同じ周期(12.5µs)。TIM16 はほかのタイマーに合わせる仕組みがないので、TIM1 と同時にスタートさせる(同じクロックなのでずれない) |
-| ブザー | **TIM17** CH1(PB9) | PWM Generation CH1 | 240-1(1MHz) | 音の高さで変える(例: 2kHz なら 500-1) | | KOGUMA と同じく PWM で鳴らす |
+| 吸引ファンの PWM | **TIM3** CH2(PB5。2026-12-03 に TIM16・PB8 から) | PWM Generation CH2 | 0 | **3000-1** | **80 kHz** | TIM1 と同じ周期(12.5µs)。TIM1 と同時にスタートさせる(同じクロックなのでずれない)。TIM3 にはブレーキ・デッドタイムの設定はない |
+| ブザー | **TIM15** CH1(PA2。2026-12-03 に TIM17・PB9 から) | PWM Generation CH1 | 240-1(1MHz) | 音の高さで変える(例: 2kHz なら 500-1) | | KOGUMA と同じく PWM で鳴らす |
 | 4kHz の処理を起こす | **TIM6**(割り込みの番号だけ使う) | Activated | - | - | - | TIM6 自体は動かさない。20kHz の処理から 5 回に 1 回 `NVIC_SetPendingIRQ(TIM6_IRQn)` で 4kHz の処理を起こす(`docs/software.md` の4章)。NVIC で `TIM6_IRQn` を有効にする(H5 の名前は CubeMX で確かめる) |
 | 処理時間を測る・µs の待ち | **TIM5** | Activated(内部クロック) | 240-1 | 0xFFFFFFFF | 1 MHz で数える | 32 ビットのフリーラン(ToraNeko と同じ) |
 
@@ -157,16 +152,18 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 
 | ADC | Rank | チャンネル | ピン | 信号 | Sampling Time |
 |---|---|---|---|---|---|
-| ADC1 | 1 | IN13 | PC3 | WALL_FL | 12.5 cycles |
-| ADC1 | 2 | IN11 | PC1 | WALL_L | 12.5 cycles |
-| ADC1 | 3 | IN12 | PC2 | WALL_R | 12.5 cycles |
-| ADC1 | 4 | IN10 | PC0 | WALL_FR | 12.5 cycles |
-| ADC1 | 5 | IN9 | PB0 | FAN_ISENSE | 12.5 cycles |
-| ADC2 | 1 | IN4 | PC4 | MOT_L_I | 12.5 cycles |
-| ADC2 | 2 | IN18 | PA4 | MOT_R_I | 12.5 cycles |
-| ADC2 | 3 | IN4 | PC4 | MOT_L_I(もう 1 回。ADC1 と同じときに終わらせるため。使わない) | 12.5 cycles |
-| ADC2 | 4 | IN18 | PA4 | MOT_R_I(もう 1 回。同じわけ。使わない) | 12.5 cycles |
-| ADC2 | 5 | IN5 | PB1 | BATT | **47.5 cycles**(分圧の 47k・10k を C9 10nF で受けているので長めに) |
+| ADC1 | 1 | IN8 | PC5 | WALL_FL | 12.5 cycles |
+| ADC1 | 2 | IN12 | PC2 | WALL_L | 12.5 cycles |
+| ADC1 | 3 | IN4 | PC4 | WALL_R | 12.5 cycles |
+| ADC1 | 4 | IN13 | PC3 | WALL_FR | 12.5 cycles |
+| ADC1 | 5 | IN11 | PC1 | FAN_ISENSE | 12.5 cycles |
+| ADC2 | 1 | IN5 | PB1 | MOT_L_I | 12.5 cycles |
+| ADC2 | 2 | IN9 | PB0 | MOT_R_I | 12.5 cycles |
+| ADC2 | 3 | IN5 | PB1 | MOT_L_I(もう 1 回。ADC1 と同じときに終わらせるため。使わない) | 12.5 cycles |
+| ADC2 | 4 | IN9 | PB0 | MOT_R_I(もう 1 回。同じわけ。使わない) | 12.5 cycles |
+| ADC2 | 5 | IN10 | PC0 | BATT | **47.5 cycles**(分圧の 47k・10k を C9 10nF で受けているので長めに) |
+
+- チャンネルは 2026-12-03 にピンを並べ直して変わった(ST のピンのデータ STM32_open_pin_data で確かめた。どのピンも ADC1・ADC2 の両方につながっている)
 
 - 1 本の変換は 12.5 + 12.5 = 25 クロック(60MHz で約 0.4µs)。5 本で約 2〜3µs
 - **DMA を回し続ける**: H5 の GPDMA には H7 の「Circular」の設定がなく、**linked-list の 1 つのノードを自分に戻す**形で回し続ける(CubeMX の GPDMA1 の画面で Channel 0・1 を Linked-List にする。**作るときに確かめる**)。または、20kHz の処理の最後に次の DMA を自分で始める
@@ -177,19 +174,34 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 
 > **2026-11-28: 今の `Core/` は DMA を使わない形**(0 章の表)。下の DMA の行は前の案として残す。
 
-| 項目 | SPI2(エンコーダ MT6835 × 2) | **SPI1**(IMU LSM6DSR。2026-11-27 に SPI3 から) | ToraNeko |
+| 項目 | **SPI1**(エンコーダ MT6835 × 2。2026-12-03 に SPI2 から) | **SPI2**(IMU LSM6DSR。2026-12-03 に SPI1 から) | ToraNeko |
 |---|---|---|---|
-| ピン | PA12 SCK / PB14 MISO / PB15 MOSI(CubeMX の初めのピンから付け替える) | PA5 SCK / PA6 MISO / PA7 MOSI | |
+| ピン | PA5 SCK / PA6 MISO / PA7 MOSI | PB13 SCK / PB14 MISO / PB15 MOSI | |
 | Mode | Full-Duplex Master | Full-Duplex Master | 同じ |
 | Hardware NSS | Disable(CS は GPIO) | Disable | 同じ |
 | Data Size | 8 bit | 8 bit | 同じ |
 | First Bit | MSB | MSB | 同じ |
 | CPOL / CPHA | **High / 2 Edge(モード3)**(MT6835 のデータシート 7.6) | High / 2 Edge(モード3) | IMU は同じ。エンコーダは AS5047P でモード1 だった |
 | Prescaler | **/8 → 15 MHz**(MT6835 は 16.6MHz まで) | **/16 → 7.5 MHz**(LSM6DSR は 10MHz まで) | 6.25MHz |
-| DMA | RX GPDMA1 Channel 2、TX Channel 3(Byte) | RX GPDMA1 Channel 4、TX Channel 5(Byte)(SPI1 の要求) | なし |
+| DMA | RX GPDMA1 Channel 2、TX Channel 3(Byte) | RX GPDMA1 Channel 4、TX Channel 5(Byte) | なし |
 
 - MT6835 は CS を下げてから最初のクロックまで 100ns 以上あける(データシートの TL)。角度は「バースト読み出し」(命令 1010、番地 0x003 から 0x006 まで続けて読む)で、CS を下げた瞬間の角度が読める
 - エンコーダ・IMU の DMA の割り込みも、HAL を通さずレジスタを直接書く(CPU を軽くするため)
+
+## 6.1 I2C1(表示の LED のドライバ LP5009。2026-12-03 に足した)
+
+| 項目 | 設定 | 備考 |
+|---|---|---|
+| Mode | **I2C** | |
+| ピン | **PB8 SCL / PB9 SDA**(AF4。CubeMX の初めのピンのまま) | オープンドレイン。引き上げは基板の R103・R104 4.7kΩ(中のプルアップは使わない) |
+| I2C Speed Mode | **Fast Mode(400kHz)** | LP5009 は 400kHz まで(データシート SLVSEH2B) |
+| Timing | **0x50FA2337**(I2C の時計 240MHz、立ち上がり 300ns で計算) | `Core/Src/i2c.c` にそれぞれの数の意味を書いた。CubeMX で作るときは、CubeMX の出す値に置き換えてよい |
+| Analog Filter | Enable | CubeMX の初めの値 |
+| Digital Filter | 0 | 同じ |
+| DMA・割り込み | 使わない | `HAL_I2C_Mem_Write` で書き終わるまで待つ(1 回 約 0.1ms)。メインの処理からだけ呼ぶ(`App/drv/led.c`) |
+
+- LP5009 の 7 ビットのアドレスは 0x14(ADDR0・ADDR1 とも GND)。HAL には 2 倍した 0x28 を渡す
+- 電源を入れたときの LP5009 は止まっている(Chip_EN = 0、LED は全部消えている)。`led_init()` で DEVICE_CONFIG0(0x00)に 0x40 を書いて動かす
 
 ## 7. USART1(PC・BLE との通信)
 
@@ -216,7 +228,7 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 | 割り込み | 優先度 | 用途 |
 |---|---|---|
 | GPDMA1 Channel 1(ADC2) | **0** | 20kHz の処理(電流の制御、壁センサの組の切り替え) |
-| GPDMA1 Channel 2(SPI2 RX)、Channel 4(SPI1 RX)、EXTI11(IMU_INT) | 1 | エンコーダ・IMU の読み取り |
+| GPDMA1 Channel 2(SPI1 RX)、Channel 4(SPI2 RX)、EXTI11(IMU_INT) | 1 | エンコーダ・IMU の読み取り |
 | TIM6 | 2 | 4kHz の処理 |
 | GPDMA2 Channel 0・1(USART1)、USART1 | 5 | 通信 |
 | SysTick | CubeMX の初めの値 | `HAL_Delay` 用。割り込みの中では `HAL_Delay` を使わない |

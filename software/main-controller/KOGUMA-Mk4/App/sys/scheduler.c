@@ -194,7 +194,7 @@ void scheduler_on_adc_done(void)
 }
 
 /* 20kHz・4kHz の処理を始める。timebase_init() のあとに 1 回だけ呼ぶ。
- * ADC を待ちの状態にしてから TIM1・TIM16 を動かす(TIM1 が動くと、すぐ TRGO が来て変換が始まるため) */
+ * ADC を待ちの状態にしてから TIM1・TIM3 を動かす(TIM1 が動くと、すぐ TRGO が来て変換が始まるため) */
 void scheduler_start(void)
 {
   HAL_NVIC_SetPriority(TIM6_IRQn, CONTROL_TICK_PRIORITY, 0);

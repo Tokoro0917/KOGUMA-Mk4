@@ -75,6 +75,11 @@ void app_init(void)
     printf("Watchdog reset happened before this boot\r\n");
     s_woke_by_watchdog = true;
   }
+  if (led_driver_is_ok()) {
+    printf("LED driver OK (LP5009)\r\n");
+  } else {
+    printf("LED driver NG (LP5009 does not answer on I2C)\r\n");
+  }
   encoder_init();
   odometry_init();
   if (imu_init()) {

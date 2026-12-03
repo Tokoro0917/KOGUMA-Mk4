@@ -93,15 +93,16 @@ static void injected_channel(ADC_HandleTypeDef *hadc, uint32_t channel, uint32_t
   }
 }
 
-/* ADC1: injected = 壁センサ FL・L・R・FR、regular = ファンの電流 */
+/* ADC1: injected = 壁センサ FL・L・R・FR、regular = ファンの電流。
+ * チャンネルの番号は 2026-12-03 にピンを並べ直して変わった(ST のピンのデータ STM32_open_pin_data で確かめた) */
 void MX_ADC1_Init(void)
 {
   adc_common_init(&hadc1, ADC1);
-  regular_channel(&hadc1, ADC_CHANNEL_9, ADC_SAMPLETIME_12CYCLES_5);   /* PB0 FAN_ISENSE */
-  injected_channel(&hadc1, ADC_CHANNEL_13, ADC_INJECTED_RANK_1);        /* PC3 WALL_FL(2026-11-30 に PC0 から) */
-  injected_channel(&hadc1, ADC_CHANNEL_11, ADC_INJECTED_RANK_2);        /* PC1 WALL_L */
-  injected_channel(&hadc1, ADC_CHANNEL_12, ADC_INJECTED_RANK_3);        /* PC2 WALL_R */
-  injected_channel(&hadc1, ADC_CHANNEL_10, ADC_INJECTED_RANK_4);        /* PC0 WALL_FR(2026-11-30 に PC3 から) */
+  regular_channel(&hadc1, ADC_CHANNEL_11, ADC_SAMPLETIME_12CYCLES_5);  /* PC1 FAN_ISENSE */
+  injected_channel(&hadc1, ADC_CHANNEL_8, ADC_INJECTED_RANK_1);         /* PC5 WALL_FL */
+  injected_channel(&hadc1, ADC_CHANNEL_12, ADC_INJECTED_RANK_2);        /* PC2 WALL_L */
+  injected_channel(&hadc1, ADC_CHANNEL_4, ADC_INJECTED_RANK_3);         /* PC4 WALL_R */
+  injected_channel(&hadc1, ADC_CHANNEL_13, ADC_INJECTED_RANK_4);        /* PC3 WALL_FR */
 }
 
 /* ADC2: injected = 左右のモーターの電流(3・4 本目は同じものをもう 1 回。先頭の説明)、regular = 電池の電圧 */
@@ -109,11 +110,11 @@ void MX_ADC2_Init(void)
 {
   adc_common_init(&hadc2, ADC2);
   /* 電池は 47k・10k の分圧を C9 10nF で受けているので、サンプルの時間を長めに */
-  regular_channel(&hadc2, ADC_CHANNEL_5, ADC_SAMPLETIME_47CYCLES_5);   /* PB1 BATT */
-  injected_channel(&hadc2, ADC_CHANNEL_4, ADC_INJECTED_RANK_1);        /* PC4 MOT_L_I */
-  injected_channel(&hadc2, ADC_CHANNEL_18, ADC_INJECTED_RANK_2);       /* PA4 MOT_R_I */
-  injected_channel(&hadc2, ADC_CHANNEL_4, ADC_INJECTED_RANK_3);        /* PC4 MOT_L_I(時間をそろえるため。使わない) */
-  injected_channel(&hadc2, ADC_CHANNEL_18, ADC_INJECTED_RANK_4);       /* PA4 MOT_R_I(時間をそろえるため。使わない) */
+  regular_channel(&hadc2, ADC_CHANNEL_10, ADC_SAMPLETIME_47CYCLES_5);  /* PC0 BATT */
+  injected_channel(&hadc2, ADC_CHANNEL_5, ADC_INJECTED_RANK_1);         /* PB1 MOT_L_I */
+  injected_channel(&hadc2, ADC_CHANNEL_9, ADC_INJECTED_RANK_2);         /* PB0 MOT_R_I */
+  injected_channel(&hadc2, ADC_CHANNEL_5, ADC_INJECTED_RANK_3);         /* PB1 MOT_L_I(時間をそろえるため。使わない) */
+  injected_channel(&hadc2, ADC_CHANNEL_9, ADC_INJECTED_RANK_4);         /* PB0 MOT_R_I(時間をそろえるため。使わない) */
 }
 
 /* アナログの入力のピンにする */
@@ -146,7 +147,6 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef *adcHandle)
     analog_pin(MOT_L_I_GPIO_Port, MOT_L_I_Pin);
     analog_pin(MOT_R_I_GPIO_Port, MOT_R_I_Pin);
     analog_pin(BATT_GPIO_Port, BATT_Pin);
-    /* PC5・PA3(前の MOT_L_CMS・MOT_R_CMS)は使わない。リセットしたときのまま(アナログ)にしておく */
     /* 20kHz の処理の割り込み。いちばん高い優先度(0) */
     HAL_NVIC_SetPriority(ADC2_IRQn, 0, 0);
     HAL_NVIC_EnableIRQ(ADC2_IRQn);

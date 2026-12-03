@@ -2,10 +2,11 @@
 /**
   ******************************************************************************
   * @file    spi.c
-  * @brief   SPI1(IMU)・SPI2(エンコーダ)の設定(../../CUBEMX_SETUP.md の 6 章)
+  * @brief   SPI1(エンコーダ)・SPI2(IMU)の設定(../../CUBEMX_SETUP.md の 6 章)
   ******************************************************************************
   * どちらもモード 3(CPOL = High、CPHA = 2 Edge)、8 ビット、MSB から。CS は GPIO(main.h の IMU_CS・ENC_L_CS・ENC_R_CS)。
-  * SPI の時計は PLL1Q の 120MHz。SPI1 は ÷16 = 7.5MHz(LSM6DSR は 10MHz まで)、SPI2 は ÷8 = 15MHz(MT6835 は 16.6MHz まで)。
+  * SPI の時計は PLL1Q の 120MHz。SPI1 は ÷8 = 15MHz(MT6835 は 16.6MHz まで)、SPI2 は ÷16 = 7.5MHz(LSM6DSR は 10MHz まで)。
+  * 2026-12-03: ピンを並べ直したとき、エンコーダを SPI1(前の辺の PA5〜PA7)、IMU を SPI2(左の辺の PB13〜PB15)に入れ替えた。
   * 2026-11-28: DMA は使わない(4kHz の処理の中で、HAL_SPI_TransmitReceive で読む。drv/imu.c・drv/encoder.c)。
   * MasterKeepIOState を ENABLE にするのは、送っていない間もクロックのピンを H(モード 3 の休みの形)に保つため。
   ******************************************************************************
@@ -53,16 +54,16 @@ static void spi_mode3_init(SPI_HandleTypeDef *hspi, SPI_TypeDef *instance, uint3
   }
 }
 
-/* SPI1: IMU(PA5 SCK・PA6 MISO・PA7 MOSI) */
+/* SPI1: エンコーダ(PA5 SCK・PA6 MISO・PA7 MOSI) */
 void MX_SPI1_Init(void)
 {
-  spi_mode3_init(&hspi1, SPI1, SPI_BAUDRATEPRESCALER_16);
+  spi_mode3_init(&hspi1, SPI1, SPI_BAUDRATEPRESCALER_8);
 }
 
-/* SPI2: エンコーダ(PA12 SCK・PB14 MISO・PB15 MOSI) */
+/* SPI2: IMU(PB13 SCK・PB14 MISO・PB15 MOSI) */
 void MX_SPI2_Init(void)
 {
-  spi_mode3_init(&hspi2, SPI2, SPI_BAUDRATEPRESCALER_8);
+  spi_mode3_init(&hspi2, SPI2, SPI_BAUDRATEPRESCALER_16);
 }
 
 /* SPI のピン 1 本を AF にする(AF5。ST のピンのデータで確かめた) */
@@ -84,16 +85,15 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef *spiHandle)
   if (spiHandle->Instance == SPI1) {
     __HAL_RCC_SPI1_CLK_ENABLE();
     __HAL_RCC_GPIOA_CLK_ENABLE();
-    spi_pin(IMU_SCK_GPIO_Port, IMU_SCK_Pin, GPIO_AF5_SPI1);
-    spi_pin(IMU_MISO_GPIO_Port, IMU_MISO_Pin, GPIO_AF5_SPI1);
-    spi_pin(IMU_MOSI_GPIO_Port, IMU_MOSI_Pin, GPIO_AF5_SPI1);
+    spi_pin(ENC_SCK_GPIO_Port, ENC_SCK_Pin, GPIO_AF5_SPI1);
+    spi_pin(ENC_MISO_GPIO_Port, ENC_MISO_Pin, GPIO_AF5_SPI1);
+    spi_pin(ENC_MOSI_GPIO_Port, ENC_MOSI_Pin, GPIO_AF5_SPI1);
   } else if (spiHandle->Instance == SPI2) {
     __HAL_RCC_SPI2_CLK_ENABLE();
-    __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
-    spi_pin(ENC_SCK_GPIO_Port, ENC_SCK_Pin, GPIO_AF5_SPI2);
-    spi_pin(ENC_MISO_GPIO_Port, ENC_MISO_Pin, GPIO_AF5_SPI2);
-    spi_pin(ENC_MOSI_GPIO_Port, ENC_MOSI_Pin, GPIO_AF5_SPI2);
+    spi_pin(IMU_SCK_GPIO_Port, IMU_SCK_Pin, GPIO_AF5_SPI2);
+    spi_pin(IMU_MISO_GPIO_Port, IMU_MISO_Pin, GPIO_AF5_SPI2);
+    spi_pin(IMU_MOSI_GPIO_Port, IMU_MOSI_Pin, GPIO_AF5_SPI2);
   }
 }
 
