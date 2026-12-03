@@ -42,7 +42,9 @@
 #include "drv/encoder.h"
 #include "drv/fan.h"
 #include "drv/imu.h"
+#include "drv/led.h"
 #include "drv/motor.h"
+#include "drv/power.h"
 #include "drv/timebase.h"
 #include "drv/uart.h"
 #include "drv/wall.h"
@@ -210,6 +212,29 @@ void scheduler_emergency_stop(void)
 {
   motor_emergency_off();
   fan_stop();
+}
+
+/* 電池が少ないまま置かれたときに、マイコンを止める(sys/battery_guard.c から呼ぶ)。戻らない。
+ *   1. ウォッチドッグの時間を約 2 分に延ばす(止めているあいだもウォッチドッグは数え続け、約 2 分後のリセットで起きる)
+ *   2. 20kHz・4kHz の処理(ADC2 と TIM6 の割り込み)を止める。止めないと、この先で切った出力を書き直してしまう
+ *   3. モーター・ファン・ブザー・壁センサの発光・LED を切る(マイコンを止めても、ピンの H・L はそのまま残るため)
+ *   4. ファン・ブザーの PWM が 0 になるのを待つ(PWM の値は次の周期から変わる。どちらも 1ms より短い)
+ *   5. 割り込みを全部止めて STOP モードに入る(drv/power.c) */
+void scheduler_sleep_forever(void)
+{
+  watchdog_set_long();
+  HAL_NVIC_DisableIRQ(ADC2_IRQn);
+  HAL_NVIC_DisableIRQ(TIM6_IRQn);
+  motor_emergency_off();
+  fan_stop();
+  buzzer_stop();
+  wall_all_leds_off();
+  led_all_off();
+  led_set_status0(false);
+  led_set_status1(false);
+  led_set_front(false);
+  timebase_wait_ms(2);
+  power_stop_forever();
 }
 
 /* 前に取り出してからの記録を stats に入れて、記録を 0 から取り直す。メインの処理(sys/cmd.c の stats)から呼ぶ */

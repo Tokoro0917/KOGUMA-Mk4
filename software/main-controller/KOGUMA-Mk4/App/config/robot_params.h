@@ -24,6 +24,10 @@
  * 3 セルのリポで、1 セル 3.7V(仮。ToraNeko は 2 セルで 1 セル 3.75V) */
 #define BATTERY_LOW_V 11.1f
 
+/* 止まっているあいだに、電池が BATTERY_LOW_V より低いままこれだけたったら、ブザーで知らせてマイコンを止める [ms]
+ * (sys/battery_guard.c。電源を入れたまま置いて、電池が空になるまで減らさないため。2026-12-03) */
+#define BATTERY_SLEEP_AFTER_MS 60000
+
 /* タイヤの直径 [mm]。長い直進(モード6 No.6)で、ものさしの距離に合わせて直す(ToraNeko の robot_params.h の
  * 「新しい直径 = 今の直径 × ものさしの距離 ÷ encoder の距離」) */
 #define TIRE_DIAMETER_MM 24.0f

@@ -89,6 +89,7 @@ software/
 | sys | `mode.c`・`ui.c`・`goal.c`・`explore.c`・`shortest.c`・`adjust.c`・`turn_test.c`・`log.c`・`output.c`・`failsafe.c`・`flash.c` | ToraNeko と同じ | ブザー、吸引の探索、保存の場所 |
 | sys | `cmd.c`(新) | コマンド(`status`・`get`・`set`・`save`・`run`・`stop`、`docs/ble.md` の4章) | 新しい |
 | sys | `params.c`(新) | コマンドで変えられる値の表と、Flash への保存(8.3) | 新しい |
+| sys | `battery_guard.c`(新) | 電池が少ないまま置かれたら、ブザーで知らせてマイコンを止める(STOP モード。止めるのは `sys/scheduler.c` と `drv/power.c`、約 2 分後にウォッチドッグのリセットで起きる)。2026-12-03 | 新しい |
 
 ### 2.2 層の決まり(ToraNeko と同じ)
 
@@ -231,6 +232,7 @@ ToraNeko は 2kHz の割り込み 1 つで制御を回す。MK4 は電流の制�
 | モーターの電流が 5A を 1ms 超えた | 20kHz | すぐ duty 0・EN を L |
 | nFAULT が L(MP6551 の過電流・過熱) | 4kHz | 止める |
 | 電池が少ない | 電源を入れたとき(ToraNeko と同じ)と、4kHz(止まっているときの値か時間の平均) | 電源を入れたときなら何もできない(外側の LED の点滅)。走っていれば止める |
+| 電池が少ないまま置かれた(止まっていて、BLE もつながっていないのに、下限より低いまま 60 秒) | 待っているあいだ(`ui_wait_ms`) | 3 回鳴らしてマイコンを止める。約 2 分ごとにウォッチドッグで起き、まだ低ければ 1 回鳴らしてまた止める(`sys/battery_guard.c`、2026-12-03。`docs/review_2026-12-03_power.md` の 4 の 5) |
 | 20kHz・10kHz の処理が止まった | 4kHz | 止める。4kHz の処理も止まれば IWDG がリセット |
 | エンコーダ・IMU の読み取りの失敗が続いた | 4kHz | 止める |
 | 回生で電池の電圧が上がった(13.5V 超) | 20kHz | 回生の電流の制限を強める |
@@ -292,6 +294,7 @@ ToraNeko は 2kHz の割り込み 1 つで制御を回す。MK4 は電流の制�
 | `test_control.c`・`test_wall_ctrl.c` | フェイルセーフ・斜めの補正・向きを戻す、壁の終わりの見分け | ToraNeko から |
 | `test_current.c`(新) | 電流の制御(モーターのモデル R・L・Ke と電池の内部抵抗を PC で動かす。追いつくか、3A で頭打ちか、回生で電圧が上がりすぎないか) | 新しい |
 | `test_cmd.c`(新) | コマンドの読み取り、`set` の範囲、CRC32 | 新しい |
+| `test_battery_guard.c`(新) | 電池が少ないまま置かれたときの守り(60 秒で止める、電圧が戻ったら数え直す、走っている・BLE でつながっているあいだは止めない) | 新しい(2026-12-03) |
 | `test_uart.c`(新) | 本物の `drv/uart.c`(`#END` の確かめの数、送る順番、XON・XOFF、`stop` の行) | 新しい(2026-11-29) |
 | `sim_control.c`・`sim_maze.c`(新) | 機体のモデルで 1 つの動き・迷路を通しで走らせる(速度の推定 `odometry.c` もここで動く。初めに考えた `test_odometry.c` は作っていない) | 新しい(2026-11-29) |
 | `test_wall_table.py`・`check_bringup_commands.py`(新) | 壁までの距離の表を作る道具・`mouse.py`、`BRINGUP.md` の PC の命令 | 新しい(2026-11-29) |

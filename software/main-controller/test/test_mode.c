@@ -581,6 +581,10 @@ bool cmd_is_link_up(void)
 {
   return false;
 }
+/* 電池が少ないまま置かれたときの守り(sys/battery_guard.c)。test_battery_guard.c で調べるので、ここでは何もしない(2026-12-03) */
+void battery_guard_update(void)
+{
+}
 void cmd_set_running(bool running)
 {
   (void)running;
