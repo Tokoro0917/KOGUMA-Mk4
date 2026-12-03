@@ -1,1 +1,4 @@
-test_lines
+test_boot
+test_boot_main
+boot_host
+*.o

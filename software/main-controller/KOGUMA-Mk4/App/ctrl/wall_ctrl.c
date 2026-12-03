@@ -36,10 +36,8 @@
 #include "ctrl/wall_dist.h"
 #include "drv/wall.h"
 
-#define FRONT_LEFT_WALL_THRESHOLD  300   /* 左前：これより大きければ前に壁（仮。ToraNeko の値） */
-#define FRONT_RIGHT_WALL_THRESHOLD 700   /* 右前：同じく（2026-11-10 に 900 → 700。横の壁がないところから行き止まりに入ると、入口で右前が 900 を下回って前の壁を見落とし、ぶつかっていた） */
-#define LEFT_WALL_THRESHOLD        500   /* 左：これより大きければ左に壁 */
-#define RIGHT_WALL_THRESHOLD       400   /* 右：これより大きければ右に壁 */
+/* 壁があるかを決めるしきい値(FRONT_LEFT_WALL_THRESHOLD など)は ctrl/wall_ctrl.h にある
+ * (test/sim_maze.c が、判断のときのセンサの値とくらべて出すため。2026-11-29) */
 /* 区画のまん中にいるときの、横のセンサの値。壁に沿って走る補正の目標。
  * 2026-11-02 に、前の壁なしで測った 2 回の平均（左 1426・1495、右 922・961）。壁に沿って走るのは、前に壁がない直進のときが
  * ほとんどなので、前の壁なしの値にした（前の壁があると、左 1879・右 1137 に上がる）。
@@ -176,28 +174,28 @@ static int32_t to_home_value(int32_t raw_value, float scale)
   return home_value;
 }
 
-/* 左前のセンサの、そのままの値（受光 1、組A） */
+/* 左前のセンサの、そのままの値（受光 1） */
 int32_t wall_ctrl_get_front_left_raw(void)
 {
-  return wall_get_a_minus_dark(1);
+  return wall_get_lit_minus_dark(1);
 }
 
-/* 左の壁のセンサの、そのままの値（受光 3、組B） */
+/* 左の壁のセンサの、そのままの値（受光 3） */
 int32_t wall_ctrl_get_left_raw(void)
 {
-  return wall_get_b_minus_dark(3);
+  return wall_get_lit_minus_dark(3);
 }
 
-/* 右の壁のセンサの、そのままの値（受光 2、組A） */
+/* 右の壁のセンサの、そのままの値（受光 2） */
 int32_t wall_ctrl_get_right_raw(void)
 {
-  return wall_get_a_minus_dark(2);
+  return wall_get_lit_minus_dark(2);
 }
 
-/* 右前のセンサの、そのままの値（受光 4、組B） */
+/* 右前のセンサの、そのままの値（受光 4） */
 int32_t wall_ctrl_get_front_right_raw(void)
 {
-  return wall_get_b_minus_dark(4);
+  return wall_get_lit_minus_dark(4);
 }
 
 /* 左前のセンサの値（会場ごとの感度の倍率で直したもの） */

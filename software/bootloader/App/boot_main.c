@@ -9,7 +9,7 @@
  *
  * 書き込みの待ち:
  *   - 「#BOOT ready」を送り、fw の行を受けて書く(boot_lines.c)
- *   - 状態の LED 0(D114、PC11)を速く点滅させる(BLE の LED の「書き込み中」。software/main-controller/MODES.md)
+ *   - 状態の LED 0(D114、PA2)を速く点滅させる(BLE の LED の「書き込み中」。software/main-controller/MODES.md)
  *   - 10 秒なにも来なければ、走るプログラムが正しければそちらへ移る(HY0020 がおかしくなっても機体は止まらない)
  *
  * モーター・ファンのピンは触らない(リセットのあとの入力のまま。MP6551 は中のプルダウン、ファンは R42 で止まっている)。
@@ -70,17 +70,17 @@ static void wait_uart_rx_released(void)
 	}
 }
 
-/* 状態の LED 0(D114、PC11)を使えるようにする。H で点灯 */
+/* 状態の LED 0(D114、PA2。2026-11-30 に PC11 から)を使えるようにする。H で点灯 */
 static void led_init(void)
 {
 	GPIO_InitTypeDef gpio = {0};
 
-	__HAL_RCC_GPIOC_CLK_ENABLE();
-	gpio.Pin = GPIO_PIN_11;
+	__HAL_RCC_GPIOA_CLK_ENABLE();
+	gpio.Pin = GPIO_PIN_2;
 	gpio.Mode = GPIO_MODE_OUTPUT_PP;
 	gpio.Pull = GPIO_NOPULL;
 	gpio.Speed = GPIO_SPEED_FREQ_LOW;
-	HAL_GPIO_Init(GPIOC, &gpio);
+	HAL_GPIO_Init(GPIOA, &gpio);
 }
 
 /* 書き込みの待ち: 行を受けて処理する。書き終わるか、10 秒なにも来なくて走るプログラムが正しければ戻る */
@@ -94,6 +94,7 @@ static void wait_for_firmware(void)
 
 	led_init();
 	wait_uart_rx_released();
+	HAL_Delay(5);   /* nRF52832 が UART を受けられるようになるまで少し待つ(@flash のあと、すぐ送ると #BOOT ready の頭が欠ける) */
 	boot_uart_init();
 	boot_uart_send("#BOOT ready\n");
 
@@ -101,14 +102,17 @@ static void wait_for_firmware(void)
 		/* LED を速く点滅(0.1 秒ごとに反転) */
 		if (HAL_GetTick() - last_blink_ms >= 100U) {
 			last_blink_ms = HAL_GetTick();
-			HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_11);
+			HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_2);
 		}
-		/* 受けた文字を行にまとめる。XON・XOFF(0x11・0x13)と 0(@flash の L で入ることがある)は捨てる */
+		/* 受けた文字を行にまとめる。XON・XOFF(0x11・0x13)と 0(@flash の L で入ることがある)は捨てる。
+		 * 捨てる文字は「受けた」と数えない(last_receive_ms を進めない)。HY0020 は PC がいなくても 1 秒ごとに XON を送る
+		 * (software/ble/src/stm32_uart.c の XON_REPEAT_MS)ので、数えると下の 10 秒の待ちが終わらず、
+		 * 走るプログラムに戻らなくなる(2026-11-29) */
 		while (boot_uart_get_byte(&byte)) {
-			last_receive_ms = HAL_GetTick();
 			if (byte == 0x11U || byte == 0x13U || byte == 0U) {
 				continue;
 			}
+			last_receive_ms = HAL_GetTick();
 			line[line_length] = (char)byte;
 			line_length = line_length + 1U;
 			if (byte == '\n' || line_length >= LINE_MAX) {
@@ -138,12 +142,13 @@ int main(void)
 
 	int request = boot_requested();
 	int held_low = uart_rx_held_low();
-	int valid = boot_flash_app_is_valid();
 
-	if (request || held_low || !valid) {
+	/* 走るプログラムが正しいかは、頼まれていないときだけ調べる(先頭が壊れて ECC の誤りになっていても、
+	 * 書き込みを頼まれたときは読まずに待つ) */
+	if (request || held_low || !boot_flash_app_is_valid()) {
 		wait_for_firmware();
 		boot_uart_deinit();
-		HAL_GPIO_WritePin(GPIOC, GPIO_PIN_11, GPIO_PIN_RESET);   /* LED を消す */
+		HAL_GPIO_WritePin(GPIOA, GPIO_PIN_2, GPIO_PIN_RESET);   /* LED を消す */
 	}
 	boot_flash_jump_to_app();
 	return 0;

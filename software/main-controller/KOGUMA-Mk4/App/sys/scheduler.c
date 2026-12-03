@@ -18,7 +18,7 @@
  *
  * ■ 処理時間の記録(ToraNeko と同じ)
  * 毎回、TIM5(µs)で「始まった時刻」と「終わった時刻」を読み、かかった時間と、前の回からの間隔を記録する。
- * app.c が 1 秒ごとに scheduler_take_stats() で取り出して、シリアルに出す。
+ * コマンドの stats(sys/cmd.c)が scheduler_take_stats() で取り出して、シリアルに出す(前に取り出してからの分。BRINGUP.md の 6 章)。
  *
  * ■ 割り込みの中で気をつけること(ToraNeko と同じ)
  * - 割り込みの中では printf や待ち(timebase_wait_ms)を使わない。SysTick(ms を数える割り込み)は
@@ -42,7 +42,9 @@
 #include "drv/encoder.h"
 #include "drv/fan.h"
 #include "drv/imu.h"
+#include "drv/led.h"
 #include "drv/motor.h"
+#include "drv/power.h"
 #include "drv/timebase.h"
 #include "drv/uart.h"
 #include "drv/wall.h"
@@ -192,7 +194,7 @@ void scheduler_on_adc_done(void)
 }
 
 /* 20kHz・4kHz の処理を始める。timebase_init() のあとに 1 回だけ呼ぶ。
- * ADC を待ちの状態にしてから TIM1・TIM16 を動かす(TIM1 が動くと、すぐ TRGO が来て変換が始まるため) */
+ * ADC を待ちの状態にしてから TIM1・TIM3 を動かす(TIM1 が動くと、すぐ TRGO が来て変換が始まるため) */
 void scheduler_start(void)
 {
   HAL_NVIC_SetPriority(TIM6_IRQn, CONTROL_TICK_PRIORITY, 0);
@@ -212,7 +214,30 @@ void scheduler_emergency_stop(void)
   fan_stop();
 }
 
-/* 前に取り出してからの記録を stats に入れて、記録を 0 から取り直す。メインの処理(app.c)から呼ぶ */
+/* 電池が少ないまま置かれたときに、マイコンを止める(sys/battery_guard.c から呼ぶ)。戻らない。
+ *   1. ウォッチドッグの時間を約 2 分に延ばす(止めているあいだもウォッチドッグは数え続け、約 2 分後のリセットで起きる)
+ *   2. 20kHz・4kHz の処理(ADC2 と TIM6 の割り込み)を止める。止めないと、この先で切った出力を書き直してしまう
+ *   3. モーター・ファン・ブザー・壁センサの発光・LED を切る(マイコンを止めても、ピンの H・L はそのまま残るため)
+ *   4. ファン・ブザーの PWM が 0 になるのを待つ(PWM の値は次の周期から変わる。どちらも 1ms より短い)
+ *   5. 割り込みを全部止めて STOP モードに入る(drv/power.c) */
+void scheduler_sleep_forever(void)
+{
+  watchdog_set_long();
+  HAL_NVIC_DisableIRQ(ADC2_IRQn);
+  HAL_NVIC_DisableIRQ(TIM6_IRQn);
+  motor_emergency_off();
+  fan_stop();
+  buzzer_stop();
+  wall_all_leds_off();
+  led_all_off();
+  led_set_status0(false);
+  led_set_status1(false);
+  led_set_front(false);
+  timebase_wait_ms(2);
+  power_stop_forever();
+}
+
+/* 前に取り出してからの記録を stats に入れて、記録を 0 から取り直す。メインの処理(sys/cmd.c の stats)から呼ぶ */
 void scheduler_take_stats(scheduler_stats_t *stats)
 {
   /* 写しているあいだに割り込みが入ると、半分だけ新しい記録になるので、割り込みを少しのあいだ止める。

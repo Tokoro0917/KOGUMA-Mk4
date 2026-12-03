@@ -53,6 +53,7 @@
 #include "drv/uart.h"
 #include "drv/wall.h"
 #include "sys/params.h"
+#include "sys/output.h"
 
 #define LOG_AREA_BYTES (256 * 1024)  /* ログの場所の大きさ [バイト] */
 
@@ -358,14 +359,15 @@ void log_record_fast(void)
   row.off[1] = wall_get_dark(3);
   row.off[2] = wall_get_dark(2);
   row.off[3] = wall_get_dark(4);
-  row.on_fl = wall_get_lit_a(1);
-  row.on_r = wall_get_lit_a(2);
-  row.on_l = wall_get_lit_b(3);
-  row.on_fr = wall_get_lit_b(4);
-  row.extra[0] = wall_get_extra(1);
-  row.extra[1] = wall_get_extra(3);
-  row.extra[2] = wall_get_extra(2);
-  row.extra[3] = wall_get_extra(4);
+  row.on_fl = wall_get_lit(1);
+  row.on_r = wall_get_lit(2);
+  row.on_l = wall_get_lit(3);
+  row.on_fr = wall_get_lit(4);
+  /* x3 の列(前の、点けない順番 3)は、2026-11-30 に発光を 1 個ずつにして順番がなくなったので 0。列はビューアのために残す */
+  row.extra[0] = 0;
+  row.extra[1] = 0;
+  row.extra[2] = 0;
+  row.extra[3] = 0;
   row.distance = to_int16(odometry_get_distance_mm() - s_start_distance_mm, SCALE_DIST);
   row.angle = to_int16(imu_get_angle_deg(), SCALE_OMEGA);
   store_row(&row, sizeof(sensor_row_t));
@@ -520,6 +522,7 @@ void log_print(void)
   uart_wait_free(LINE_LENGTH_MAX);
   printf("\r\n#BEGIN LOG kind=%s dt=%.5f n=%d div=%d full=%d\r\n",
          log_get_kind_name(s_recorded_kind), interval_s, count, div, full);
+  output_block_start();
   uart_wait_free(LINE_LENGTH_MAX);
   print_header();
 
@@ -534,8 +537,7 @@ void log_print(void)
     }
   }
 
-  uart_wait_free(LINE_LENGTH_MAX);
-  printf("#END LOG\r\n");
+  output_block_end("LOG");
 }
 
 /* 探索の判断のログを最初から取る(探索の始めに sys/explore.c が呼ぶ) */
@@ -600,6 +602,7 @@ void log_print_explore(void)
 {
   uart_wait_free(LINE_LENGTH_MAX);
   printf("\r\n#BEGIN EXPLORE n=%d\r\n", s_explore_count);
+  output_block_start();
   uart_wait_free(LINE_LENGTH_MAX);
   printf("t_ms,cell_x,cell_y,dir,wall_F,wall_L,wall_R,s_FL,s_L,s_R,s_FR,action,calc_us,v\r\n");
   for (int i = 0; i < s_explore_count; i++) {
@@ -611,8 +614,7 @@ void log_print_explore(void)
            time_ms, row.x, row.y, row.dir, row.walls[0], row.walls[1], row.walls[2],
            row.sensor[0], row.sensor[1], row.sensor[2], row.sensor[3], row.action, row.calc_us, row.speed);
   }
-  uart_wait_free(LINE_LENGTH_MAX);
-  printf("#END EXPLORE\r\n");
+  output_block_end("EXPLORE");
 }
 
 /* ---------------------------------------------------------------------------

@@ -19,7 +19,7 @@
 どれかなら **書き込みの待ち**、どれでもなければ **すぐ走るプログラムへ移る**(電源を入れてすぐ走れる。デバッガもそのまま使える)。
 
 書き込みの待ち:
-- `#BOOT ready` を送り、状態の LED 0(D114、PC11)を速く点滅させる
+- `#BOOT ready` を送り、状態の LED 0(D114、PA2)を速く点滅させる
 - 10 秒なにも来なければ、走るプログラムが正しければそちらへ移る(正しくなければ `#BOOT ready` を送り直して待ち続ける)
 - モーター・ファンのピンは触らない。時計は起動のままの HSI(32MHz)
 
@@ -54,6 +54,7 @@
 | `Core/` | 割り込み(SysTick・USART1)、ST の起動のコード(`startup_stm32h562xx.s`、`system_stm32h5xx.c`)、HAL の設定 |
 | `Drivers/` | ST の HAL・CMSIS のうち使う分だけ(STMicroelectronics/stm32h5xx-hal-driver・cmsis-device-h5・cmsis-core の GitHub から、2026-11-28) |
 | `STM32H562RGVX_BOOT.ld` | リンカの設定(ST の `STM32H562xx_FLASH.ld` の Flash を 64KB にした) |
+| `test/` | PC 上のテスト(下の「PC で試す」) |
 
 CubeMX は使っていない(小さいので、HAL を直接呼ぶ)。
 
@@ -82,6 +83,30 @@ python3 run_test.py ./test_lines
 前に、PC の道具とブートローダの行の処理を、PC の上で試した(`boot_lines.c`・`base64.c`・`crc32.c` を PC でコンパイルし、Flash を配列にして、
 `tools/fw.py --port socket://localhost:5000` で 50KB を送る。行を落とさないとき・途中の行を落としたとき・最後の行を落としたときに、書けた中身が元と同じ)。**実機では未確認。**
 
+## PC で試す(2026-11-29)
+
+`software/bootloader/test/` で `make`(gcc がいる。GitHub の CI でも毎回走る)。本物の `boot_lines.c`・`boot_flash.c`・`base64.c`・`crc32.c` を
+PC でコンパイルし、HAL の代わり(`test/stub/stm32h5xx_hal.h`)と、本物と同じ番地 0x08000000 に置いたメモリ(Flash の代わり)で、書き込みの流れを確かめる:
+
+- ふつうの書き込み(消すのはセクタ 8 からの要る分だけ、中身が同じ、残りは 0xFF、終わったら「正しい」)
+- 途中で切れたとき(先頭の 1KB は最後に書くので「正しくない」まま → 書き込みを待つ)
+- 返事が消えて同じ 4KB が送り直されたとき(もう一度返事をする。二度書きしない)
+- 行が抜けたとき(`#ERR fw gap` を 1 回だけ)、CRC が違うとき(`#ERR fw crc`、先頭を書かない)、長さが大きすぎるとき(何も消さない)
+- `@link` の行・空の行には返事をしない
+
+ブートローダのセクタ 0〜7 を消そうとしたり、消えていない所に書こうとしたりしたら失敗にする。
+
+同じ `make` で、PC の書き込みの道具 `tools/fw.py` も本物のまま試す(`test_fw.py`。pyserial がいる)。`boot_host` が本物の行の処理を
+TCP の口で動かし、`fw.py --port socket://127.0.0.1:<口>` でつないで 50KB を書いて、書けた中身を元のファイルと比べる。
+ブートローダが待っているとき・走るプログラムが動いているとき(`#REBOOT bootloader` から)・返事が 1 つ消えたとき・
+途中の行が欠けたとき・最後の行が欠けたとき(2026-11-30)。
+
+起動の判断と書き込みの待ち(`boot_main.c`)も、同じ `make` で試す(`test_boot_main.c`。`main` の名前をかえて呼び、HAL と時刻は代わり):
+頼まれていなければすぐ移る、頼まれたら印を消して待ち 10 秒で移る、HY0020 の 1 秒ごとの XON では待ちを延ばさない、
+走るプログラムが正しくなければ移らず 10 秒ごとに `#BOOT ready`、UART_RX が L(`@flash`)なら待つ、`fw end` ですぐ移る。
+
+「ビルド」の終わりの段落(2026-11-28 に手で試したこと)は、今はこの `make` で毎回確かめている。
+
 ## 書き込み(最初の 1 回)
 
 STLINK-V3MODS(J7)で、`build/Release/KOGUMA-Mk4-bootloader.hex` を書く(STM32CubeProgrammer の「Erase & programming」、または VS Code)。
@@ -90,7 +115,7 @@ STLINK-V3MODS(J7)で、`build/Release/KOGUMA-Mk4-bootloader.hex` を書く(STM32
 ## 走るプログラムがやること(STM32 のメインのプログラムを作るとき)
 
 1. リンカの設定(CubeMX が作る `*_FLASH.ld`)の Flash を **`ORIGIN = 0x08010000, LENGTH = 448K`** にする
-2. 起動したらすぐ **`SCB->VTOR = 0x08010000`**(`system_stm32h5xx.c` の `USER_VECT_TAB_ADDRESS` と `VECT_TAB_OFFSET 0x00010000U` でもよい)
+2. 起動したらすぐ **`SCB->VTOR = 0x08010000`**(H5 の `system_stm32h5xx.c` には `USER_VECT_TAB_ADDRESS` はなく、`VECT_TAB_OFFSET 0x00010000U` を CMake で渡す。MK4 はこれ。2026-11-29 に、ビルドしたファイルの `SystemInit` が 0x08010000 を書くことを確かめた)
 3. PC から `fw begin …` を受けたら(止まっているとき): TAMP の `BKP0R` に `0x464C5348` を書き、`NVIC_SystemReset()`。走っているときは `#ERR busy` を返す
 4. 起動したら `#STATUS …` を 1 行送る(PC の道具が「書けた」を確かめる)
 

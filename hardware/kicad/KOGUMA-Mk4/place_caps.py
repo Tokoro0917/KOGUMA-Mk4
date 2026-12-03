@@ -6,22 +6,22 @@
   もう一方(GND・PGND)のパッドは外を向くので、そこに GND のビアを打つ(ループが小さくなる)
 - 小さい値(100nF など、高い周波数用)を先に、ピンのいちばん近くに置く。大きい値(10µF など)はその外か横
 - 部品の外形(コートヤード)は重ねない。IC のピンの真正面から、外へ・横へずらして空いている所を探す
-- 受光アンプの帰還(820k・0.5pF)は、出力と − 入力のピンの間に、辺に沿って置く(高インピーダンスの線を最短に)
+- 受光アンプの帰還(820k・2.2pF)は、出力と − 入力のピンの間に、辺に沿って置く(高インピーダンスの線を最短に)
 - 発振子 Y1 は PH0・PH1 のピンの外に、辺に沿って置く。SMPS のインダクタ L1 は VLXSMPS のピンの外
 - DC-DC の出力のコンデンサ C7 の GND のパッドのとなりに NT1(PGND と GND の1点)を置く
 - エンコーダ基板のパスコン C86・C87 は、基板の上の J5・J6 の 3.3V のパッドの内側に置く(J5・J6 は位置が決まっているため)
 - 抵抗(2026-11-06): プルアップ・プルダウン・分圧・RC の抵抗は、つながる MCU のピンのそばに(ADC の分圧と RC は ADC のピンのすぐそば)。
   LED の抵抗は、位置が決まっている LED のそばに基板の上で置く(基板の外形の内側、電池のホルダの載る所を避ける)
-使い方(このフォルダで): python3 place_caps.py  (gen_pcb.py で作った、部品を置く前の基板に対して使う)
-          python3 place_caps.py t24  (タイヤ24mm の基板 ../KOGUMA-Mk4_t24。../make_main_t24.py のあとに使う)
-t24 では電池のホルダはない(電池は 1.5mm のスペーサーで浮かせ、電池の下は高さ 1.2mm までの部品だけ)。
-エンコーダのパッド J5・J6(ENC_Base_Edge_T24)は上の面と裏の面の両方(2026-11-25)。C86・C87 は上の面の、そのパッドのそばに置く
+使い方(このフォルダで): python3 place_caps.py  (同じフォルダの KOGUMA-Mk4.kicad_pcb。../make_main.py のあとに使う)
+タイヤ24mm の基板だけ(2026-11-30 にタイヤ15mm の基板を片付けた。コードの中の T24 が偽の側は 15mm のときのもので、今は通らない)。
+タイヤ24mm では電池のホルダはない(電池は 1.5mm のスペーサーで浮かせ、電池の下は高さ 1.2mm までの部品だけ)。
+エンコーダのパッド J5・J6(ENC_Base_Edge)は上の面と裏の面の両方(2026-11-25)。C86・C87 は上の面の、そのパッドのそばに置く
 """
 import os, sys, math
 import pcbnew
 HERE = os.path.dirname(os.path.abspath(__file__))
-T24 = 't24' in sys.argv[1:]                              # python3 place_caps.py t24 → タイヤ24mm の基板(../KOGUMA-Mk4_t24、2026-11-23)
-PCB = os.path.join(HERE, '../KOGUMA-Mk4_t24/KOGUMA-Mk4_t24.kicad_pcb') if T24 else os.path.join(HERE, 'KOGUMA-Mk4.kicad_pcb')
+T24 = True                                               # タイヤ24mm の基板(2026-11-23)。基板はこれだけ(2026-11-30)
+PCB = os.path.join(HERE, 'KOGUMA-Mk4.kicad_pcb')
 mm, MM = pcbnew.FromMM, pcbnew.ToMM
 board = pcbnew.LoadBoard(PCB)
 FP = {f.GetReference(): f for f in board.GetFootprints()}
@@ -292,7 +292,7 @@ def try_place(ref, x, y, placed):
 LED_R = {}
 for f in FP.values():
     r = f.GetReference()
-    if (r.startswith('R9') and r not in ('R97', 'R98')) or (T24 and r in ('R110', 'R111', 'R112', 'R113', 'R114', 'R115')):   # R110〜R115 は 2026-11-27 に足した LED の抵抗(t24 だけ。main の基板では D110〜D115 の場所を決めていないので置かない)
+    if (r.startswith('R9') and r not in ('R97', 'R98')) or (T24 and r in ('R114', 'R115')):   # R110〜R115 は 2026-11-27 に足した LED の抵抗(t24 だけ。main の基板では D110〜D115 の場所を決めていないので置かない)
         led = [q.GetParentFootprint().GetReference() for p in f.Pads() for q in board.GetPads()
                if q.GetNetCode() == p.GetNetCode() and (q.GetParentFootprint().GetReference().startswith('D9') or q.GetParentFootprint().GetReference().startswith('D11'))]
         if led:
@@ -303,7 +303,7 @@ for r, led in sorted(LED_R.items()):
     print(f'  {r} → {led} のパッドから {d:.1f}mm')
     g = pcbnew.PCB_GROUP(board); g.SetName(f'{led} LED'); g.AddItem(FP[led]); g.AddItem(FP[r]); LED_GROUPS = globals().setdefault('LED_GROUPS', []); LED_GROUPS.append(g)
 
-if T24:   # make_main_t24.py が並べた所に書いたシートごとのメモ(未配置)は、並べ直すので消す
+if T24:   # make_main.py が並べた所に書いたシートごとのメモ(未配置)は、並べ直すので消す
     for d in list(board.Drawings()):
         if d.GetClass() == 'PCB_TEXT' and d.GetText().endswith('(未配置)'):
             board.Remove(d)

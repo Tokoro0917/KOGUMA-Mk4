@@ -17,6 +17,7 @@ void control_set_wall_control(bool on);
 void control_set_on_diagonal(bool on);
 void control_set_diag_control(bool on);
 void control_reset_heading_reference(void);
+float control_get_heading_error_45_deg(void);
 void control_turn_heading_reference(float angle_deg);
 void control_set_heading_auto_reset(bool on);
 void control_set_front_align(bool on);
@@ -27,6 +28,7 @@ void control_set_use_estimated_speed(bool on);
 float control_get_position_error_mm(void);
 float control_get_angle_error_deg(void);
 float control_get_heading_hold_omega_deg_s(void);  /* 向きを戻すために、最後に足した角速度 [deg/s]（テストで使う） */
+int control_get_heading_auto_reset_count(void);    /* 両側の壁で、基準の向きをリセットした回数（control_start() から） */
 
 /* フェイルセーフで止めたわけ（最後に止めたもの。control_start() で「なし」に戻る） */
 typedef enum {

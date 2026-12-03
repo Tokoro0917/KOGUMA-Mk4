@@ -38,7 +38,8 @@
 ## 回路・基板(KiCad)
 
 - 回路図・基板は `hardware/kicad/`。変えたら ERC(エラー 0)と、DRC の回路図との食い違い 0 を確かめる
-- `hardware/kicad/KOGUMA-Mk4/gen_pcb.py` は `KOGUMA-Mk4.kicad_pro` を上書きする。走らせたあとは `git checkout -- KOGUMA-Mk4.kicad_pro` で戻してから `place_caps.py` を走らせる
-- タイヤ24mm 用の基板(ブランチ `claude/trusting-dirac-1tdt54`、`hardware/kicad/KOGUMA-Mk4_t24/`)は、回路図を変えたら次の順で作り直す(リポジトリの一番上で): `/usr/bin/python3.12 hardware/kicad/make_main_t24.py` → `(cd hardware/kicad/KOGUMA-Mk4 && /usr/bin/python3.12 place_caps.py t24)` → `/usr/bin/python3.12 hardware/kicad/place_main_t24.py` → `/usr/bin/python3.12 hardware/kicad/bom_t24.py`
-- **t24 の基板の配線は作者が KiCad で全部やる**(2026-11-26)。配線を始めたら、配置のスクリプト(`make_main_t24.py` → `place_caps.py t24` → `place_main_t24.py`)は走らせない(基板を最初から作り直すので、手の配線が消える)。基板を直すときは、今の `.kicad_pcb` を直接直す。部品の位置を変えるときは先に作者に聞く
+- **メイン基板は `hardware/kicad/KOGUMA-Mk4/` の1つのプロジェクト**(回路図と基板、タイヤ24mm。2026-11-30 に、回路図の元と、写して作っていた基板のフォルダを1つにした)。エンコーダ基板は `hardware/kicad/KOGUMA-Mk4_Encoder/`。タイヤ15mm の基板は 2026-11-30 に片付けた(git の履歴にある)
+- 回路図を変えたら、配線を始める前なら次の順で基板を作り直す(リポジトリの一番上で): `/usr/bin/python3.12 hardware/kicad/make_main.py` → `(cd hardware/kicad/KOGUMA-Mk4 && /usr/bin/python3.12 place_caps.py)` → `/usr/bin/python3.12 hardware/kicad/place_main.py` → `/usr/bin/python3.12 hardware/kicad/bom.py`。Windows の KiCad 10 で走らせる方法は `hardware/kicad/KOGUMA-Mk4/README.md` の 2026-11-30 の「基板を作り直した」
+- **メイン基板の配置と配線は作者が KiCad でやる**(配線 2026-11-26、配置 2026-11-30。今の基板は位置が決まっている部品だけを置き、ほかは IC ごとのグループにして基板の外に並べてある。**2026-12-03: 基板の上に置いてある部品は、あらかた場所が決まった**(作者。基板の外のグループは、作者がこれから置いていく))。手で置き始めたら・配線を始めたら、配置のスクリプト(`make_main.py` → `place_caps.py` → `place_main.py`)は走らせない(基板を最初から作り直すので、手の配線が消える)。基板を直すときは、今の `.kicad_pcb` を直接直す。部品の位置を変えるときは先に作者に聞く(とくに基板の上の部品は、DRC のためでも勝手に動かさない)
+- 充電器(`hardware/kicad/KOGUMA-Mk4_Charger/`、[docs/charger.md](docs/charger.md))は `gen_charger_sch.py` → `check_charger_net.py` → `gen_charger_pcb.py` → `route_charger_pcb.py` で作った(2026-11-29、配線まで)。**作者が KiCad で手を入れたら、これらのスクリプトは走らせない**(作り直すので手の変更が消える)。直すときは今のファイルを直接直し、`check_charger_net.py` でつながりを確かめる。**基板は 2026-11-30 に手で直した(J1 を CUI UJC-HP-3-SMT-TR に替えて KiCad 10 で保存、裏のロゴ)ので、`gen_charger_pcb.py`・`route_charger_pcb.py` はもう走らせない**。kicad-cli(ERC・DRC など)はリポジトリのファイルに直接かけず、コピーにかける(KiCad 10 がファイルを保存し直すことがある)
 - 部品を選ぶ・寸法を決めるときは、データシートで確かめ、PDF を `docs/reference/datasheets/` に保存して `docs/reference/README.md` に足す

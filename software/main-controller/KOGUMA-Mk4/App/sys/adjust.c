@@ -108,6 +108,7 @@
 #include "sys/log.h"
 #include "sys/suction.h"
 #include "sys/ui.h"
+#include "sys/output.h"
 
 #define RESULT_LINE_LENGTH_MAX 120  /* RESULT の 1 行の長さの上限 [文字]。出す前に、送信待ちバッファにこれだけの空きを待つ */
 
@@ -312,7 +313,7 @@ static void print_failsafe_reason(void)
 }
 
 /* 最後に走らせた動きの結果と、探索の待ち時間・前壁補正の量をシリアルに出す。モード7 No.1（ログ出力）でも呼ぶ。
- * ビューア（tools/viewer.html）が 1 つのデータとして受け取って保存できるように、
+ * ビューア（software/viewer/viewer.html）が 1 つのデータとして受け取って保存できるように、
  * #BEGIN RESULT と #END RESULT ではさむ。出すものがなければ何も出さない。電源を切ると消える（走行ログと同じ） */
 void adjust_print_last_result(void)
 {
@@ -322,10 +323,11 @@ void adjust_print_last_result(void)
     return;
   }
   printf("\r\n#BEGIN RESULT\r\n");
+  output_block_start();
   print_move_result();
   print_search_wait();
   print_failsafe_reason();
-  printf("#END RESULT\r\n");
+  output_block_end("RESULT");
 }
 
 /* 直進のテスト（モード6 No.1・No.6）：ゆっくり distance_mm まっすぐ走って止まり、結果を覚える（流れは先頭のコメント）。

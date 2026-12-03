@@ -47,26 +47,21 @@ static void check(bool ok, const char *message)
 
 /* ---------------------------------------------------------------------------
  * 仮の壁センサ（ctrl/wall_ctrl.c が使う drv/wall.c の関数）
- * 左の壁 = 組B の受光 3、右の壁 = 組A の受光 2、左前 = 組A の受光 1、右前 = 組B の受光 4（ctrl/wall_ctrl.c の先頭のコメント）
+ * 左の壁 = 受光 3、右の壁 = 受光 2、左前 = 受光 1、右前 = 受光 4（ctrl/wall_ctrl.c の先頭のコメント。2026-11-30 から発光は 1 個ずつ）
  * ------------------------------------------------------------------------- */
 
 static int32_t s_fake_left = 1460;   /* 左の壁のセンサの値（区画のまん中の値） */
 static int32_t s_fake_right = 815;   /* 右の壁のセンサの値（区画のまん中の値） */
 
-int32_t wall_get_a_minus_dark(int num)
+int32_t wall_get_lit_minus_dark(int num)
 {
   if (num == 2) {
     return s_fake_right;
   }
-  return 0;  /* 左前：前に壁はない */
-}
-
-int32_t wall_get_b_minus_dark(int num)
-{
   if (num == 3) {
     return s_fake_left;
   }
-  return 0;  /* 右前：前に壁はない */
+  return 0;  /* 左前・右前：前に壁はない */
 }
 
 /* ---------------------------------------------------------------------------

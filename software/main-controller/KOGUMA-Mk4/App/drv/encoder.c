@@ -1,6 +1,6 @@
 /*
  * encoder.c
- * タイヤの回転の読み取り(MT6835 × 2、SPI2。磁石はタイヤの軸に付いている)
+ * タイヤの回転の読み取り(MT6835 × 2、SPI1(2026-12-03 に SPI2 から)。磁石はタイヤの軸に付いている)
  * ToraNeko.Mk3 の App/drv/encoder.c から。AS5047P を MT6835 に替えた(2026-11-28)。数え方(total)・向きの合わせ方は同じ
  *
  * ■ MT6835 との通信(SPI、モード 3。データシート Rev1.3 の 7.6)
@@ -99,7 +99,7 @@ static bool read_angle(bool right, uint32_t *angle)
   uint8_t receive[6] = {0, 0, 0, 0, 0, 0};
 
   set_cs(right, true);
-  HAL_StatusTypeDef result = HAL_SPI_TransmitReceive(&hspi2, send, receive, 6, SPI_TIMEOUT_MS);
+  HAL_StatusTypeDef result = HAL_SPI_TransmitReceive(&hspi1, send, receive, 6, SPI_TIMEOUT_MS);
   set_cs(right, false);
   if (result != HAL_OK) {
     return false;
@@ -144,9 +144,9 @@ static int32_t to_total_count(int32_t change_raw, volatile int32_t *rest)
 /* 起動時に 1 回だけ呼ぶ。今の角度を読んで、ここを 0 として数え始める */
 void encoder_init(void)
 {
-  /* SPI2 を先に動かしておく。HAL は最初のやり取りのときに SPI を動かし始めるので、それまでクロックの線の
+  /* SPI1 を先に動かしておく。HAL は最初のやり取りのときに SPI を動かし始めるので、それまでクロックの線の
    * 高さが決まっておらず、最初のやり取りがずれることがある(ToraNeko の IMU で 2026-10-22 に起きた) */
-  __HAL_SPI_ENABLE(&hspi2);
+  __HAL_SPI_ENABLE(&hspi1);
   uint32_t angle = 0;
   if (read_angle(false, &angle)) {
     s_left_angle = angle;
@@ -250,7 +250,7 @@ bool encoder_read_register(bool right, uint16_t address, uint8_t *value)
   uint8_t send[3] = {COMMAND_READ + address / 256, (uint8_t)(address - (address / 256) * 256), 0};
   uint8_t receive[3] = {0, 0, 0};
   set_cs(right, true);
-  HAL_StatusTypeDef result = HAL_SPI_TransmitReceive(&hspi2, send, receive, 3, SPI_TIMEOUT_MS);
+  HAL_StatusTypeDef result = HAL_SPI_TransmitReceive(&hspi1, send, receive, 3, SPI_TIMEOUT_MS);
   set_cs(right, false);
   *value = receive[2];
   if (result != HAL_OK) {
@@ -265,6 +265,6 @@ void encoder_write_register(bool right, uint16_t address, uint8_t value)
   uint8_t send[3] = {COMMAND_WRITE + address / 256, (uint8_t)(address - (address / 256) * 256), value};
   uint8_t receive[3] = {0, 0, 0};
   set_cs(right, true);
-  HAL_SPI_TransmitReceive(&hspi2, send, receive, 3, SPI_TIMEOUT_MS);
+  HAL_SPI_TransmitReceive(&hspi1, send, receive, 3, SPI_TIMEOUT_MS);
   set_cs(right, false);
 }

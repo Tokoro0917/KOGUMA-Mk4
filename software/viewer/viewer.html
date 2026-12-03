@@ -168,6 +168,7 @@ progress { width: 100%; height: 14px; }
     <span id="status" class="pill">未接続</span>
     <button id="bDir">保存先フォルダ</button>
     <span id="dirName" class="pill">保存しない</span>
+    <input id="memo" type="text" placeholder="メモ(例: R 104mm)" title="ここに書いたことを、次に届いたデータのファイル名と中身(1 行目の # memo:)に入れる。壁までの距離の表を作るとき(tools/wall_table.py)は「センサの名前と距離」を書く" style="width:11em">
     <button id="bOpen">ファイルを開く</button>
     <input id="fOpen" type="file" multiple accept=".txt,.log,.csv" hidden>
     <button id="bFw" title="マイコン(STM32)のプログラムを書き込む">書き込み</button>
@@ -268,8 +269,9 @@ const CONSOLE_MAX = 3000;
 class Parser {
   constructor(onLine, onBlock) { this.buf = ""; this.cur = null; this.onLine = onLine; this.onBlock = onBlock; }
   feed(text) {
-    /* まとめて行に分け、最後の行(まだ改行が来ていない)だけ残す。\r\n が届く途中で切れても空行が1つ増えるだけ */
-    const parts = (this.buf + text).split(/\r\n|\n|\r/);
+    /* \r を捨ててから \n で行に分け、最後の行(まだ改行が来ていない)だけ残す。
+     * \r を先に捨てるので、\r\n が届く途中で切れても空の行は増えない(#END の crc= を、送ったとおりの行で数えるため) */
+    const parts = (this.buf + text).replace(/\r/g, "").split("\n");
     this.buf = parts.pop();
     for (const line of parts) this.line(line);
   }
@@ -277,17 +279,36 @@ class Parser {
   line(line) {
     this.onLine(line);
     const t = line.trim();
-    if (t.startsWith("#BEGIN ")) {
+    if (t.startsWith("# memo:") && !this.cur) {
+      this.memo = t.slice(7).trim();	// 保存したファイルの先頭のメモ(ToraNeko と同じ)。次のかたまりに付ける
+    } else if (t.startsWith("#BEGIN ")) {
       const parts = t.slice(7).trim().split(/\s+/);
       const params = {};
       for (const p of parts.slice(1)) { const k = p.indexOf("="); if (k > 0) params[p.slice(0, k)] = p.slice(k + 1); }
-      this.cur = { type: parts[0], params, head: t, lines: [], time: new Date() };
+      this.cur = { type: parts[0], params, head: t, lines: [], body: [], time: new Date(), memo: this.memo || "" };
+      this.memo = "";
     } else if (t.startsWith("#END")) {
-      if (this.cur) { const b = this.cur; this.cur = null; b.raw = [b.head, ...b.lines, t].join("\n") + "\n"; this.onBlock(b); }
+      if (this.cur) {
+        // 保存する文字は、届いたままの行で作る(頭の空白を消すと、開き直したときに確かめの数が合わなくなる。2026-11-29)
+        const b = this.cur; this.cur = null; b.raw = [b.head, ...b.body, t].join("\n") + "\n";
+        b.crcOk = blockCrcOk(b.body, t);
+        if (b.crcOk === false) addLine(`[注意] ${b.type} の確かめの数(crc・len)が合わない。途中の文字が抜けた・化けたかもしれないので、もう一度取ってください`);
+        this.onBlock(b);
+      }
     } else if (this.cur) {
+      this.cur.body.push(line);	// 確かめの数を数えるための、そのままの行
       if (t.length) this.cur.lines.push(t);
     }
   }
+}
+
+/* #END の行の crc=・len= と、あいだの行(行 + \n)の CRC32・長さがあっているか(docs/ble.md の 4.1)。
+ * 合えば true、合わなければ false、crc= のない古いファームウェアなら null */
+function blockCrcOk(body, endLine) {
+  const crcMatch = endLine.match(/crc=([0-9a-fA-F]+)/), lenMatch = endLine.match(/len=(\d+)/);
+  if (!crcMatch || !lenMatch) return null;
+  const bytes = new TextEncoder().encode(body.map((l) => l + "\n").join(""));
+  return crc32(bytes) === parseInt(crcMatch[1], 16) && bytes.length === +lenMatch[1];
 }
 
 function addLine(line) {
@@ -307,6 +328,10 @@ setInterval(() => {
 }, 300);
 
 function summary(b) {
+  if (b.crcOk === false) return "確かめの数が合わない(取り直す)・" + summaryBody(b);
+  return summaryBody(b);
+}
+function summaryBody(b) {
   const p = b.params;
   if (b.type === "LOG") return `${LOG_KIND_NAME[p.kind] ? LOG_KIND_NAME[p.kind] + "・" : ""}${Math.max(0, b.lines.length - 1)} 行(${fmt((b.lines.length - 1) * (+p.dt || 0.001), 2)} 秒)`;
   if (b.type === "EXPLORE") return `${Math.max(0, b.lines.length - 1)} 区画`;
@@ -324,12 +349,15 @@ function summary(b) {
   if (STREAM_TYPES.has(b.type) && b.updates > 1) return `測定中 ${b.updates} 回(最後 ${timeStr(b.lastTime)})`;
   return `${b.lines.length} 行`;
 }
-const typeName = { EXPLORE: "探索の判断", LOG: "走行ログ", EDGE: "壁切れ", MAZE: "迷路", CENTER: "感度合わせ", NOISE: "センサのノイズ", SCUT: "探索の直進の壁切れ", FWALL: "前壁の読み分かれ" };
+const typeName = { EXPLORE: "探索の判断", LOG: "走行ログ", EDGE: "壁切れ", MAZE: "迷路", CENTER: "感度合わせ", NOISE: "センサのノイズ", SCUT: "探索の直進の壁切れ", FWALL: "前壁の読み分かれ",
+  WALLREF: "壁制御の目標", SENSOR: "センサ値の記録", RESULT: "調整の結果" };
 
 let bulk = false;	//ファイルを読み込むあいだは、データ1つごとに描き直さない(終わってから1回だけ)
-/* 測っているあいだ出し続ける種類(感度合わせ)。続けて届いたら一覧に増やさず、いちばん新しい値に置き換える。
- * 自動では保存しない(残したいときは「ファイルに保存」) */
-const STREAM_TYPES = new Set(["CENTER"]);
+/* 測っているあいだ出し続ける種類。続けて届いたら一覧に増やさず、いちばん新しい値に置き換える。
+ * 自動では保存しない(残したいときは「ファイルに保存」)。
+ * KOGUMA の感度合わせ(CENTER)は出し続けていたが、MK4 の CENTER は測り終わりに 1 回だけ出す(sys/venue.c)ので、
+ * 2026-11-29 に外した(ほかの種類と同じく、自動で保存する) */
+const STREAM_TYPES = new Set([]);
 const STREAM_GAP_MS = 5000;	//これより間が空いたら、新しい測定として一覧に足す
 function addBlock(b, source) {
   const last = blocks[blocks.length - 1];
@@ -344,6 +372,13 @@ function addBlock(b, source) {
   b.lastTime = b.time;
   b.id = blocks.length + 1;
   b.source = source;
+  if (b.memo == null) b.memo = "";
+  /* 機体から届いたものには、「メモ」の欄に書いたこと(例: R 104mm)を付ける。ファイルの 1 行目(# memo:)と名前に入る
+   * (ToraNeko のビューアと同じ。tools/wall_table.py が距離を読む。tools/mouse.py の sensor と同じ形。2026-11-29) */
+  if (source === "serial") {
+    const memo = $("memo").value.trim();
+    if (memo) { b.memo = memo; b.raw = `# memo: ${memo}\n` + b.raw; }
+  }
   blocks.push(b);
   if (source === "serial" && !STREAM_TYPES.has(b.type)) autoSave(b);
   if (bulk) return;
@@ -375,7 +410,7 @@ function renderList() {
   }
   for (const b of [...blocks].reverse()) {
     const d = el("div", { class: "blk" + (b === selected ? " sel" : "") },
-      el("div", { class: "t", text: `${(b.type === "LOG" && LOG_KIND_NAME[b.params.kind]) || typeName[b.type] || b.type}  ${timeStr(b.time)}` }),
+      el("div", { class: "t", text: `${(b.type === "LOG" && LOG_KIND_NAME[b.params.kind]) || typeName[b.type] || b.type}  ${timeStr(b.time)}` + (b.memo ? `  [${b.memo}]` : "") }),
       el("div", { class: "s", text: summary(b) + (b.source !== "serial" ? `(${b.source})` : "") + (b.saved ? " ・保存済み" : "") }));
     if (b.type === "LOG" && selected && selected.type === "LOG" && b !== selected) {
       const c = el("label", { class: "cmp" });
@@ -398,12 +433,12 @@ function select(b) {
 
 /* ================= シリアル(Web Serial) ================= */
 let port = null, reader = null;
-/* 出力(モード4 No.7)はいつも迷路から始まり #DONE で終わる。迷路が届かなかったら知らせる */
+/* 出力(MK4 はモード7 No.1。KOGUMA はモード4 No.7)はいつも迷路から始まり #DONE で終わる。迷路が届かなかったら知らせる */
 let outGot = new Set();
 const serialParser = new Parser((l) => {
   addLine(l); liveLine(l); lineWaitersCheck(l.trim());
   if (l.trim() === "#DONE") {
-    if (!outGot.has("MAZE")) addLine("[迷路が届きませんでした(届く途中で抜けた)。もう一度、出力(モード4 No.7)してください]");
+    if (!outGot.has("MAZE")) addLine("[迷路が届きませんでした(届く途中で抜けた)。もう一度、出力(モード7 No.1)してください]");
     outGot = new Set();
   }
 }, (b) => { outGot.add(b.type); addBlock(b, "serial"); });
@@ -533,6 +568,9 @@ async function connectBle() {
       serialParser.feed(text);
     });
     await tx.startNotifications();
+    /* 前の接続が行の途中で切れていると、HY0020 に書きかけの行が残っていて、次の行の頭にくっつく(@flash が @ で始まらなくなる)。
+     * 改行を 1 つ送って流しておく(2026-11-29。その行への返事の #ERR がコンソールに出ることがあるが、害はない) */
+    await rx.writeValueWithoutResponse(new TextEncoder().encode("\n"));
     bleDevice.addEventListener("gattserverdisconnected", () => { addLine("[無線が切れました]"); disconnectedUI(); });
     /* 1 回に書ける大きさは MTU で決まる(HY0020 は 247 − 3)。Chrome は MTU を教えてくれないので、
      * 180 バイトで書いてみて、失敗したら 20 バイト(いちばん小さい MTU)に落とす */
@@ -579,6 +617,8 @@ function lineWaitersCheck(line) {
 async function sendCommand() {
   const c = $("cmd").value.trim();
   if (!c || !link) return;
+  /* 書き込みのあいだは送らない(書き込みの行は何回かに分けて送るので、そのあいだに入ると、その行が壊れる。2026-11-29) */
+  if (fw.busy) { addLine("[書き込みのあいだは、コマンドを送れません。終わってから送ってください]"); return; }
   addLine("> " + c);
   try { await sendLine(c); $("cmd").value = ""; } catch (e) { addLine("[送れませんでした: " + e.message + "]"); }
 }
@@ -590,7 +630,9 @@ function fileName(b) {
   /* MK4 のログは種類も名前に付ける(20261128-061247_log_run.txt。tools/mouse.py と同じ) */
   let kind = "";
   if (b.type === "LOG" && b.params.kind) { kind = "_" + b.params.kind; }
-  return `${stamp(b.time)}_${b.type.toLowerCase()}${kind}${v}.txt`;
+  /* メモは名前の最後に付ける。ファイル名に使えない文字と空白は - にする(tools/mouse.py と同じく「R 104mm」→「R-104mm」) */
+  const memo = b.memo ? "_" + b.memo.replace(/[\\/:*?"<>|\s]+/g, "-") : "";
+  return `${stamp(b.time)}_${b.type.toLowerCase()}${kind}${v}${memo}.txt`;
 }
 async function pickDir() {
   if (!window.showDirectoryPicker) { alert("このブラウザではフォルダに保存できません。各データの「ファイルに保存」を使ってください。"); return; }
@@ -869,14 +911,14 @@ const MK4_RUN_GROUPS = [
   { title: "車輪の速度(エンコーダ)", unit: "mm/s", cols: [["v_L", "左"], ["v_R", "右"]] },
   { title: "前後の加速度", unit: "mm/s²", cols: [["a", "IMU"], ["a_target", "軌道"]] },
   { title: "角速度", unit: "deg/s", cols: [["w", "ジャイロ"], ["w_target", "目標"]] },
-  { title: "角度(動作ごとに0から)", unit: "deg", cols: [["angle", "角度"]] },
+  { title: "角度(動作ごとに0から)", unit: "deg", cols: [["angle", "角度"], ["angle_target", "目標"]] },
   { title: "左の電流", unit: "mA", cols: [["i_L", "測った値"], ["i_L_target", "目標"]] },
   { title: "右の電流", unit: "mA", cols: [["i_R", "測った値"], ["i_R_target", "目標"]] },
   { title: "duty", unit: "%", cols: [["duty_L", "左"], ["duty_R", "右"]] },
   { title: "電池", unit: "V", cols: [["batt", "電池"]] },
   { title: "壁センサ(点灯 − 消灯)", unit: "", cols: [["s_FL", "FL"], ["s_L", "L"], ["s_R", "R"], ["s_FR", "FR"]] },
   { title: "壁までの距離", unit: "mm", cols: [["dist_L", "左"], ["dist_R", "右"], ["dist_F", "前"]] },
-  { title: "横壁の制御", unit: "", cols: [["wall_err", "誤差[mm]"], ["wall_out", "出力[deg/s]"]] },
+  { title: "横壁の制御", unit: "", cols: [["wall_err", "誤差(センサの値の差)"], ["wall_out", "出力[deg/s]"]] },
   { title: "使った壁(1 左、2 右、3 両方、0 なし)", unit: "", cols: [["wall", "使った壁"]] },
   { title: "ファンの電流", unit: "mA", cols: [["fan_i", "ファン"]] },
   { title: "異常の印", unit: "", cols: [["flags", "flags"]] },
@@ -892,7 +934,7 @@ const MK4_SENSOR_GROUPS = [
   { title: "消灯のときの値", unit: "", cols: [["off_FL", "FL"], ["off_L", "L"], ["off_R", "R"], ["off_FR", "FR"]] },
   { title: "点灯のときの値", unit: "", cols: [["on_FL", "FL"], ["on_L", "L"], ["on_R", "R"], ["on_FR", "FR"]] },
   { title: "点灯 − 消灯", unit: "", cols: [["d_FL", "FL"], ["d_L", "L"], ["d_R", "R"], ["d_FR", "FR"]] },
-  { title: "順番 3(点けない。光のもれ・残り)", unit: "", cols: [["x3_FL", "FL"], ["x3_L", "L"], ["x3_R", "R"], ["x3_FR", "FR"]] },
+  { title: "順番 3(2026-11-30 から使っていない。0)", unit: "", cols: [["x3_FL", "FL"], ["x3_L", "L"], ["x3_R", "R"], ["x3_FR", "FR"]] },
   { title: "位置", unit: "", cols: [["x", "走った距離[mm]"], ["angle", "角度[deg]"]] },
 ];
 const LOG_KIND_NAME = { run: "走行ログ", tune: "調整のログ", current: "電流のログ", sensor: "壁センサの生の値" };
@@ -1025,7 +1067,7 @@ function addSensorDiff(A) {
 }
 
 /* ================= 探索の判断(区画ごと、docs/log.md の 5 章) ================= */
-const ACTION_NAME = { 0: "直進", 1: "左", 2: "右", 3: "反転", 4: "止まる" };
+const ACTION_NAME = { 0: "直進", 1: "左", 2: "右", 3: "反転", 4: "止まる", 5: "既知区間" };	// 5 は MK4(見たことのある区間をまとめて走った)
 function renderExplore(view, b) {
   const A = parseCSV(b);
   const card = el("div", { class: "card" });
@@ -1580,6 +1622,21 @@ function passCells(lines, tag) {
   }
   return cells;
 }
+/* MK4 の最短経路(DIJK_CELLS: の行。sys/output.c)を、通る区画の並びにする。
+ * 「DIJK_CELLS: 0,0 0,1 …」が何行かに分かれて出るので、順につなぐ。行がない・読めないときは null */
+function routeCells(lines, tag) {
+  const cells = [];
+  for (const l of lines) {
+    if (!l.startsWith(tag + ":")) continue;
+    for (const w of l.slice(tag.length + 1).trim().split(/\s+/).filter(Boolean)) {
+      const xy = w.split(",").map(Number);
+      if (xy.length !== 2 || !Number.isInteger(xy[0]) || !Number.isInteger(xy[1])) return null;
+      cells.push(xy);
+    }
+  }
+  if (cells.length < 2) return null;
+  return cells;
+}
 /* 走る線の折れ点: スタートの区画の中心 → 区画の境目の真ん中を順に → ゴールに入った区画の中心。
  * 斜めは境目の真ん中を結んだ線(斜め1区間 = 127.3mm)、大回りは角を丸めると近い形になる */
 function runPoints(cells) {
@@ -1595,11 +1652,12 @@ function renderMaze(view, b) {
   const get = (tag) => { const a = new Array(N + 1).fill(0); for (const l of b.lines) { const f = l.split(/\s+/); if (f[0] === tag) a[+f[1]] = parseInt(f[2], 16) >>> 0; } return a; };
   const row = get("ROW"), col = get("COL"), lrow = get("LROW"), lcol = get("LCOL");
   const gx = +(b.params.goal_x ?? (N / 2 - 1)), gy = +(b.params.goal_y ?? (N / 2 - 1));
-  const dijk = passCells(b.lines, "DIJK_PASS"), bfs = passCells(b.lines, "BFS_PASS");
+  // MK3 は DIJK_PASS(命令の数)、MK4 は DIJK_CELLS(区画の並び)。どちらかあるほうを使う
+  const dijk = passCells(b.lines, "DIJK_PASS") || routeCells(b.lines, "DIJK_CELLS"), bfs = passCells(b.lines, "BFS_PASS");
   const same = dijk && bfs && dijk.length === bfs.length && dijk.every((c, i) => c[0] === bfs[i][0] && c[1] === bfs[i][1]);
   const card = el("div", { class: "card" });
   const pathNote = dijk ? (bfs && !same ? "青の線: ダイクストラの最短経路(モード1 No.4〜9、探索のあとの最短)、オレンジの破線: BFS の最短経路(モード1 No.1〜3)。"
-    : `青の線: 最短経路(${dijk.length - 1}区画。ダイクストラと BFS で同じ)。`) + "線は区画の境目の真ん中を結んで角を丸めたもの(斜めは斜めに、大回りは丸く出る。ターンの細かい形は実際と少し違う)。"
+    : bfs ? `青の線: 最短経路(${dijk.length - 1}区画。ダイクストラと BFS で同じ)。` : `青の線: 最短経路(${dijk.length - 1}区画。ダイクストラ)。`) + "線は区画の境目の真ん中を結んで角を丸めたもの(斜めは斜めに、大回りは丸く出る。ターンの細かい形は実際と少し違う)。"
     : "最短経路はない(見ていない壁を壁とみなすと、ゴールへ行けない)。";
   card.append(el("h2", { text: `迷路 ${N}×${N}(${timeStr(b.time)})` }),
     el("div", { class: "note", text: "太線: 壁あり、点線: まだ見ていない壁。S: スタート、G: ゴール。" + pathNote + "見ていない壁は壁とみなして計算している(最短走行と同じ)。" }));
@@ -1767,7 +1825,30 @@ function copyLine(text) {
   btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(text); btn.textContent = "コピーした"; setTimeout(() => (btn.textContent = "コピー"), 1200); } catch (e) { /* */ } });
   return el("div", { class: "copyline" }, btn, el("code", { text }));
 }
+/* MK4 の CSV のかたまり(1 行目が列の名前、あとが値)を表にする。CENTER・WALLREF・SENSOR(sys/venue.c・sensor_record.c) */
+const CSV_TITLES = {
+  CENTER: ["感度合わせ", "センサごとの今の倍率、最後に測った値、家の迷路で同じ置き方で測った値(measured=1 なら、この電源で測った)"],
+  WALLREF: ["壁制御の目標", "区画のまん中で測った左右の値と、家の値(set=1 なら、会場で測った目標を使っている)"],
+  SENSOR: ["センサ値の記録", "壁センサ 4 つを 1 秒測った平均・最小・最大と、平均を今の表で直した距離 [mm]"],
+};
+function isCsvBlock(b) {
+  return b.lines.length >= 2 && /^[a-z_]+(,[a-z_]+)+$/.test(b.lines[0]);
+}
+function renderCsvBlock(view, b) {
+  const [title, note] = CSV_TITLES[b.type] || [b.type, ""];
+  const params = Object.entries(b.params).map(([k, v]) => `${k}=${v}`).join(" ");
+  const card = el("div", { class: "card" });
+  card.append(el("h2", { text: `${title}(${timeStr(b.time)})${params ? " " + params : ""}` }));
+  if (note) card.append(el("div", { class: "note", text: note }));
+  const tbl = el("table");
+  tbl.append(el("tr", null, ...b.lines[0].split(",").map((c) => el("th", { text: c }))));
+  for (const l of b.lines.slice(1)) tbl.append(el("tr", null, ...l.split(",").map((c) => el("td", { text: c }))));
+  card.append(tbl);
+  view.append(card);
+  rawCard(view, b);
+}
 function renderCenter(view, b) {
+  if (isCsvBlock(b)) { renderCsvBlock(view, b); return; }	// MK4 の形(sensor,scale,measured,home)
   const card = el("div", { class: "card" });
   card.append(el("h2", { text: `感度合わせ ${timeStr(b.time)}` }));
   for (const l of b.lines) {
@@ -1924,8 +2005,21 @@ async function fwAsk(text, test, ms) {
   return p;
 }
 async function fwEnterBootloader(header) {
-  let r = await fwAsk(header, (l) => l.startsWith("#OK fw begin") || l.startsWith("#BOOT ready"), 1500);
+  /* 走るプログラムが fw begin を受けると「#REBOOT bootloader」を返してリセットし、ブートローダが「#BOOT ready」を出す
+   * (sys/cmd.c)。このときブートローダは fw begin をまだ受けていないので、下で送り直す。
+   * #REBOOT と #BOOT ready が同じかたまりで届いても取りこぼさないように、1 つの待ちのなかで #REBOOT を見たかを覚えておく(2026-11-29) */
+  let rebooted = false;
+  let r = await fwAsk(header, (l) => {
+    if (l.startsWith("#REBOOT")) { rebooted = true; return false; }
+    return l.startsWith("#OK fw begin") || l.startsWith("#BOOT ready");
+  }, 3000);
   if (r === "#OK fw begin") return;	// もうブートローダにいた(消し終わった)
+  if (r && r.startsWith("#BOOT ready") && !rebooted) {
+    /* はじめの返事が #BOOT ready なら、ブートローダはもう待っていて、いま送った fw begin を受けて消している途中
+     * (待っているあいだ 10 秒ごとに出す #BOOT ready が、先に届いた)。送り直すと 2 回消すので、まず #OK fw begin を待つ(2026-11-29) */
+    const done = await waitLine((l) => l === "#OK fw begin" || l.startsWith("#ERR"), 10000);
+    if (done === "#OK fw begin") return;
+  }
   if (r && r.includes("busy")) throw new Error("機体が走っている。止まってから、もう一度");
   if (!r || r.startsWith("#ERR")) {
     if (link.kind !== "ble") throw new Error("返事がない。有線では @flash が使えないので、機体の電源を入れ直してから、すぐにもう一度押す(プログラムが壊れていれば、ブートローダが待っている)");
@@ -1955,7 +2049,7 @@ async function fwSendImage(image) {
       for (const l of lines) await sendLine(l);
       const r = await p;
       if (r === `#OK fw ${end}`) ok = true;
-      else { fwLog(`${pos} から送り直し(${r || "返事なし"})`); await sleep(300); }	// 遅れて届く古い返事を流してから
+      else { fwLog(`${pos} から送り直し(${r || "返事なし"})`); await sleep(800); }	// 遅れて届く古い返事と、HY0020 にたまった前の分(6144 バイトで約 0.53 秒)が流れきってから(tools/fw.py の RETRY_WAIT_S)
     }
     if (!ok) throw new Error("送り直しても返事がない");
     pos = end;
@@ -2031,6 +2125,7 @@ function renderView() {
     else if (b.type === "EDGE") renderEdge(view, b);
     else if (b.type === "MAZE") renderMaze(view, b);
     else if (b.type === "CENTER") renderCenter(view, b);
+    else if ((b.type === "WALLREF" || b.type === "SENSOR") && isCsvBlock(b)) renderCsvBlock(view, b);
     else if (b.type === "NOISE") renderNoise(view, b);
     else if (b.type === "SCUT") renderScut(view, b);
     else if (b.type === "FWALL") renderFwall(view, b);

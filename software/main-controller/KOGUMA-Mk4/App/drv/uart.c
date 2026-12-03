@@ -25,8 +25,9 @@
  * XON(0x11)が来たら続ける。この 2 文字は受信バッファには入れない(テキストには出てこない文字)。
  * 有線のときは来ないので、そのまま流れる。
  * XON は 1 文字なので、HY0020 が送る前にリセットした・取りこぼした、などで来ないことがある。
- * そのときにずっと待たないように、uart_wait_free() で XOFF_TIMEOUT_MS 待っても XON が来なければ、送るのを続ける
+ * そのときにずっと待たないように、最後の XOFF から XOFF_TIMEOUT_MS たっても XON が来なければ、uart_wait_free() が送るのを続ける
  * (文字が抜けるかもしれないが、メインの処理が止まったままになるよりよい。2026-11-29)。
+ * HY0020 は、送り待ちが減らないあいだ 0.5 秒ごとに XOFF を送り直すので、本当に混んでいるあいだは止まったままになる。
  *
  * ■ リングバッファ
  * 配列を輪のように使う。書き込み位置と読み出し位置があり、どちらも配列の最後まで進んだら 0 に戻る。
@@ -51,6 +52,11 @@
  *      超えることがあり、そのあいだ待たせると FIFO があふれるため。USART1 の割り込みは 1 回 数µs で終わる
  * 同じ速さを、ブートローダ(software/bootloader/App/boot_uart.c)・HY0020(software/ble の overlay)・PC の道具
  * (tools/fw.py・mouse.py・ビューア)にも使う。どれか 1 つを変えたら、全部をそろえる。
+ *
+ * ■ かたまりの確かめの数(CRC32 と長さ。docs/ble.md の 4.1。2026-11-29)
+ * #BEGIN 〜 #END のかたまりを出すとき、uart_crc_start() から uart_crc_finish() までに uart_write() に渡した文字の
+ * CRC32(zlib と同じ)と数を数える。'\r' は数えない(PC は行を区切るときに '\r' を捨てるので、'\n' だけで数える)。
+ * PC は #END の行の crc=・len= とくらべて、文字が抜けた・化けたのに気づく。
  *
  * ■ printf は割り込みの中で使わない
  * printf(newlib)は割り込みの中から呼ぶことを考えて作られていない。割り込みの中でログを出すときは
@@ -85,6 +91,7 @@ static volatile uint32_t s_send_pos = 0;      /* 次に送る文字の位置 */
 static volatile uint32_t s_sending_len = 0;   /* 送信中の文字数。0 なら止まっている */
 static volatile uint32_t s_dropped_count = 0; /* バッファが一杯で捨てた文字数(累計) */
 static volatile bool s_paused = false;        /* XOFF が来て、送るのを止めているか */
+static volatile uint32_t s_xoff_ms = 0;       /* 最後に XOFF が来た時刻 [ms](HAL_GetTick) */
 static volatile uint32_t s_rx_write_pos = 0;  /* 受信バッファの、次に入れる位置(割り込みが進める) */
 static volatile uint32_t s_rx_read_pos = 0;   /* 受信バッファの、次に取り出す位置(メインの処理が進める) */
 static volatile uint32_t s_rx_dropped_count = 0;  /* 受信バッファが一杯で捨てた文字数(累計) */
@@ -92,6 +99,9 @@ static volatile uint32_t s_rx_error_count = 0;    /* 受けるときのエラー
 static volatile int s_line_length = 0;            /* 今の行の、ここまでの文字数(stop を見つけるため) */
 static volatile bool s_line_is_stop = true;       /* 今の行が、ここまで "stop" の始めと同じか */
 static volatile bool s_stop_request = false;      /* stop の行を受けた印 */
+static bool s_crc_on = false;      /* かたまりの確かめの数を数えているか(メインの処理だけが使う) */
+static uint32_t s_crc = 0;         /* 数えている途中の CRC32 */
+static uint32_t s_crc_length = 0;  /* 数えた文字の数 */
 
 /* 送信が止まっていて、送る文字が残っていれば、送信を始める。
  * 割り込みを禁止した状態で呼ぶこと */
@@ -185,9 +195,50 @@ static void put_chars(const uint8_t *data, uint32_t count)
   }
 }
 
+/* CRC32(zlib と同じ。多項式 0xEDB88320 を右から使う形)に 1 文字足す。
+ * CRC はビットの計算なので、ここだけビット演算を使う(sys/ には出さない):
+ *   1. 今の値と文字を ^(排他的論理和)で混ぜる
+ *   2. 8 回くり返す: いちばん下のビット(& 1)が 1 なら、右へ 1 つずらして(>> 1)多項式と混ぜる。0 なら右へずらすだけ */
+static uint32_t crc32_add(uint32_t crc, uint8_t byte)
+{
+  crc = crc ^ byte;
+  for (int i = 0; i < 8; i++) {
+    if ((crc & 1U) != 0U) {
+      crc = (crc >> 1) ^ 0xEDB88320U;
+    } else {
+      crc = crc >> 1;
+    }
+  }
+  return crc;
+}
+
+/* かたまりの確かめの数を数え始める(#BEGIN の行を出したあとに呼ぶ。先頭のコメント) */
+void uart_crc_start(void)
+{
+  s_crc = 0xFFFFFFFFU;  /* zlib の CRC32 の始めの値 */
+  s_crc_length = 0;
+  s_crc_on = true;
+}
+
+/* 数えるのをやめて、CRC32 を返す。数えた文字の数は *length に入れる(#END の行を出す前に呼ぶ) */
+uint32_t uart_crc_finish(uint32_t *length)
+{
+  s_crc_on = false;
+  *length = s_crc_length;
+  return s_crc ^ 0xFFFFFFFFU;  /* zlib の CRC32 は、最後に全部のビットを反対にする */
+}
+
 /* 文字を送信待ちバッファに入れる。すぐに戻る(送信の完了は待たない)。割り込みの中から呼んでもよい */
 void uart_write(const uint8_t *data, uint32_t len)
 {
+  if (s_crc_on) {
+    for (uint32_t i = 0; i < len; i++) {
+      if (data[i] != '\r') {
+        s_crc = crc32_add(s_crc, data[i]);
+        s_crc_length = s_crc_length + 1;
+      }
+    }
+  }
   uint32_t done = 0;  /* 入れ終わった文字数 */
   while (done < len) {
     uint32_t count = len - done;
@@ -229,17 +280,15 @@ static uint32_t get_free_count(void)
  * 割り込みの中から呼んではいけない(送信完了の割り込みが来ないと、空きが増えないため) */
 void uart_wait_free(uint32_t count)
 {
-  uint32_t start_ms = HAL_GetTick();
   while (get_free_count() < count) {
     /* 送り終わって、空きが増えるのを待つ(XOFF のあいだは XON が来るまで待つ) */
-    if (s_paused && HAL_GetTick() - start_ms >= XOFF_TIMEOUT_MS) {
+    if (s_paused && HAL_GetTick() - s_xoff_ms >= XOFF_TIMEOUT_MS) {
       /* XON が来ない(先頭のコメントの「XON・XOFF」)。止めたのをやめて、送るのを続ける */
       uint32_t primask = __get_PRIMASK();
       __disable_irq();
       s_paused = false;
       start_sending();
       __set_PRIMASK(primask);
-      start_ms = HAL_GetTick();
     }
   }
 }
@@ -313,6 +362,7 @@ static void on_char_received(uint8_t ch)
 {
   if (ch == CHAR_XOFF) {
     s_paused = true;
+    s_xoff_ms = HAL_GetTick();  /* 割り込みの中でも、時刻を読むだけならよい */
     return;
   }
   if (ch == CHAR_XON) {

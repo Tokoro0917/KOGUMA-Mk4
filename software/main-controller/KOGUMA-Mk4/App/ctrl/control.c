@@ -140,6 +140,7 @@ static volatile bool s_heading_hold_enabled = false;   /* 向きを戻すのを�
 static volatile bool s_hold_without_walls = false;     /* 補正を切っている直進でも、向きを戻すか（ターンの調整で入れる） */
 static volatile bool s_heading_auto_reset = false;     /* 両側の壁が続いたら、基準の向きをリセットするか（探索と最短走行で入れる） */
 static volatile float s_both_walls_mm = 0.0f;          /* 両側の壁で、まっすぐ・まん中を走れている状態が続いた距離 [mm] */
+static volatile int s_heading_auto_reset_count = 0;    /* 両側の壁で、基準の向きをリセットした回数（control_start() で 0 に戻す。sim で使う） */
 static volatile bool s_heading_hold_active = false;    /* 今、向きを戻しているか（ログ用） */
 static volatile float s_heading_error_deg = 0.0f;      /* 迷路の向きからのずれ [deg]（+ なら左を向いている。ログ用） */
 static volatile float s_heading_hold_omega_deg_s = 0.0f;  /* 向きを戻すために足した角速度（ログ用） */
@@ -180,6 +181,7 @@ void control_start(void)
   s_heading_hold_enabled = false;
   s_hold_without_walls = false;
   s_heading_auto_reset = false;
+  s_heading_auto_reset_count = 0;
   s_running = true;   /* 最後に、動いているにする */
 }
 
@@ -240,6 +242,15 @@ static float heading_error_now_deg(float angle_deg)
     return heading_error_from_grid_deg(angle_deg - 45.0f);
   }
   return heading_error_from_grid_deg(angle_deg);
+}
+
+/* 今のジャイロの角度の、いちばん近い迷路の向き(基準の向きから 45° ごと。縦横と斜め)からのずれ [deg](+ なら左を向いている)。
+ * 大回り・斜めのターンを始めるときに、曲がる角度をこの分だけ直して、ターンが迷路の向きでちょうど終わるようにする(ctrl/run.c) */
+float control_get_heading_error_45_deg(void)
+{
+  float turned_deg = imu_get_angle_deg() - s_heading_reference_deg;
+  float eighth_count = roundf(turned_deg / 45.0f);  /* roundf は、いちばん近い整数にする(math.h) */
+  return turned_deg - eighth_count * 45.0f;
 }
 
 /* 今の向きを、迷路の向き（90° ごと）とみなして、基準の向きをリセットする。
@@ -404,8 +415,12 @@ static float forward_current_mA(void)
   float speed_error_mm_s = target_speed - measured_speed_mm_s();
   s_position_error_mm = s_position_error_mm + speed_error_mm_s * CTRL_PERIOD_S;
 
-  float feedforward_mA = target_accel_mm_s2() * FF_ACCEL_MA_PER_MM_S2
-                       + friction_current(target_speed, forward_friction_mA());
+  float feedforward_mA = target_accel_mm_s2() * FF_ACCEL_MA_PER_MM_S2;
+  /* 摩擦の分は、走っているときだけ足す。前壁合わせのあいだは、目標の速さがセンサのずれから決まり、0 のまわりで + と − を
+   * 行き来するので、摩擦の分を足すと電流が ±30mA(吸引しているときは ±90mA)ばたつく(2026-11-29) */
+  if (!s_front_align) {
+    feedforward_mA = feedforward_mA + friction_current(target_speed, forward_friction_mA());
+  }
 
   float feedback_mA = speed_error_mm_s * SPEED_KP + s_position_error_mm * SPEED_KI;
   return feedforward_mA + feedback_mA;
@@ -467,6 +482,7 @@ static void update_heading_auto_reset(void)
   if (s_both_walls_mm >= HEADING_RESET_DISTANCE_MM) {
     control_reset_heading_reference();
     s_both_walls_mm = 0.0f;
+    s_heading_auto_reset_count = s_heading_auto_reset_count + 1;
   }
 }
 
@@ -565,7 +581,7 @@ static float turn_current_mA(void)
   float feedforward_mA = wheel_accel_mm_s2 * FF_TURN_ACCEL_MA_PER_MM_S2;
   /* 摩擦の分は、その場旋回のときだけ足す(左右のタイヤが逆に回り、床をこするので摩擦が大きい)。
    * スラロームでは左右とも前に回っていて、摩擦の分は前に進む分(forward_current_mA)に入っている */
-  if (trajectory_get_kind() == TRAJECTORY_PIVOT) {
+  if (trajectory_get_kind() == TRAJECTORY_PIVOT && !s_front_align) {  /* 前壁合わせのあいだは足さない(forward_current_mA と同じわけ) */
     feedforward_mA = feedforward_mA + friction_current(wheel_speed_mm_s, FF_TURN_FRICTION_MA);
   }
   /* 吸引しながらスラロームで曲がるときは、タイヤが横にこすれる分を足す(config/ctrl_gains.h の FF_SUCTION_SLALOM_MA_PER_DEG_S) */
@@ -779,6 +795,12 @@ float control_get_position_error_mm(void)
 float control_get_heading_hold_omega_deg_s(void)
 {
   return s_heading_hold_omega_deg_s;
+}
+
+/* 両側の壁で、基準の向きをリセットした回数（control_start() からの数。test/sim_maze.c が走行ごとに出す） */
+int control_get_heading_auto_reset_count(void)
+{
+  return s_heading_auto_reset_count;
 }
 
 /* 角度のずれ [deg]（目標の向き − ジャイロの角度。+ なら目標より右を向いている＝左回りが足りない） */

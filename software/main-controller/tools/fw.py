@@ -46,7 +46,8 @@ class SerialLink:
         while time.time() < end:
             if b'\n' in self.buffer:
                 line, self.buffer = self.buffer.split(b'\n', 1)
-                return line.decode(errors='replace').strip()
+                # '\r' だけを除く(前後の空白は残す。#END の crc= は、送ったとおりの行で数えるため。docs/ble.md の 4.1)
+                return line.decode(errors='replace').replace('\r', '')
             self.buffer += self.port.read(256)
             await asyncio.sleep(0)
         return None
@@ -73,6 +74,12 @@ class BleLink:
         self.client = BleakClient(device)
         await self.client.connect()
         await self.client.start_notify(NUS_TX, self._on_notify)
+        # 前の接続が行の途中で切れていると、HY0020 に書きかけの行が残っていて、次の行の頭にくっつく(@flash が @ で
+        # 始まらなくなる)。改行を 1 つ送って流しておき、その行への返事(#ERR など)は読み捨てる(2026-11-29)
+        await self.client.write_gatt_char(NUS_RX, b'\n', response=False)
+        await asyncio.sleep(0.3)
+        while not self.lines.empty():
+            self.lines.get_nowait()
         print('つながりました')
 
     def _on_notify(self, _sender, data):
@@ -80,7 +87,7 @@ class BleLink:
         self.buffer += bytes(data)
         while b'\n' in self.buffer:
             line, self.buffer = self.buffer.split(b'\n', 1)
-            self.lines.put_nowait(line.decode(errors='replace').strip())
+            self.lines.put_nowait(line.decode(errors='replace').replace('\r', ''))   # '\r' だけを除く(SerialLink と同じ)
 
     async def send(self, text):
         data = text.encode()
@@ -112,6 +119,9 @@ async def wait_for(link, wanted, timeout_s):
     return None
 
 
+RETRY_WAIT_S = 0.7   # 送り直す前に待つ長さ [秒](send_image の中の説明)
+
+
 async def drain(link):
     """たまっている返事を読み捨てる(送り直す前に。古い #ERR を新しい返事とまちがえないように)"""
     while await link.read_line(0.3) is not None:
@@ -124,6 +134,14 @@ async def enter_bootloader(link, header):
     reply = await wait_for(link, '#', 1.5)
     if reply == '#OK fw begin':
         return True                                   # もうブートローダにいた
+    if reply is not None and reply.startswith('#BOOT ready'):
+        # はじめの返事が #BOOT ready なら、ブートローダはもう待っていて、いま送った fw begin を受けて消している途中
+        # (待っているあいだ 10 秒ごとに出す #BOOT ready が、先に届いた)。送り直すと 2 回消すことになるので、
+        # まず #OK fw begin を待つ。来なければ、下で送り直す(2026-11-29)
+        reply = await wait_for(link, '#OK fw begin', 10.0)
+        if reply == '#OK fw begin':
+            return True
+        reply = '#BOOT ready'
     if reply is None or reply.startswith('#ERR'):
         if reply is not None and 'busy' in reply:
             sys.exit('機体が走っている。止まってから、もう一度')
@@ -165,6 +183,11 @@ async def send_image(link, image):
             if reply == f'#OK fw {end}':
                 break
             print(f'  {position} から送り直し({reply})')
+            # 送り直す前に、前に送った分が HY0020 から流れきるのを待つ。HY0020 の PC → STM32 の入れ物は 6144 バイトで、
+            # 1Mbaud(1 秒に約 100KB。2026-11-30 に 115200 から上げた)で流れるので、いっぱいでも約 0.06 秒(115200 のときは約 0.53 秒で、
+            # 待つ長さ RETRY_WAIT_S はそのときに決めたので、余裕がある)。待たずに 4KB の組(約 5.9KB)を送ると、
+            # 入れ物があふれて行が欠ける(software/ble/src/stm32_uart.c。2026-11-29)
+            await asyncio.sleep(RETRY_WAIT_S)
             await drain(link)
         else:
             sys.exit('送り直しても返事がない')

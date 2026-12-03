@@ -93,6 +93,7 @@
 #include "drv/timebase.h"
 #include "sys/failsafe.h"
 #include "sys/log.h"
+#include "sys/output.h"
 #include "sys/params.h"
 #include "sys/suction.h"
 #include "sys/ui.h"
@@ -269,13 +270,14 @@ void turn_test_print_last_result(void)
     wall_front = to_01(s_exit.wall_front);
   }
   printf("\r\n#BEGIN TURN_EXIT no=%d set=%d diag=%d\r\n", s_exit.number, s_exit.turn_set, to_01(s_exit.on_diag));
+  output_block_start();  /* ここから確かめの数を数える(#END の行の crc・len。docs/ble.md の 4.1) */
   printf("left_shift_mm,front_gap_mm,wall_angle_deg,imu_angle_error_deg,wall_L,wall_R,wall_F,"
          "left_mm,right_mm,front_left_mm,front_right_mm\r\n");
   printf("%.1f,%.1f,%.2f,%.2f,%d,%d,%d,%.1f,%.1f,%.1f,%.1f\r\n",
          left_shift_mm, front_gap_mm, wall_angle_deg, s_exit.imu_angle_error_deg,
          wall_left, wall_right, wall_front,
          s_exit.left_mm, s_exit.right_mm, s_exit.front_left_mm, s_exit.front_right_mm);
-  printf("#END TURN_EXIT\r\n");
+  output_block_end("TURN_EXIT");
 }
 
 /* 終わったことを LED で知らせる。フェイルセーフで止まったときは、スイッチが押されるまで待って解除する */

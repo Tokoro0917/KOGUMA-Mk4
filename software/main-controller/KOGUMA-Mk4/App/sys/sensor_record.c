@@ -22,6 +22,7 @@
 #include "drv/led.h"
 #include "drv/timebase.h"
 #include "sys/ui.h"
+#include "sys/output.h"
 
 #define RECORD_COUNT 1000      /* 測る回数（1ms ごとに 1000 回で 1 秒） */
 #define RECORD_INTERVAL_MS 1   /* 測る間隔 [ms](壁センサは 0.25ms ごとに新しい値になる) */
@@ -104,7 +105,7 @@ static void print_stat(const char *name, const sensor_stat_t *stat, float distan
 }
 
 /* 最後に測ったセンサの値をシリアルに出す。モード7 No.1（ログ出力）でも呼ぶ。まだ測っていなければ何も出さない。
- * ビューア（tools/viewer.html）が 1 つのデータとして受け取って保存できるように、次の形で出す。
+ * ビューア（software/viewer/viewer.html）が 1 つのデータとして受け取って保存できるように、次の形で出す。
  *   #BEGIN SENSOR n=測った回数
  *   sensor,average,min,max,mm
  *   FL,3243.9,3239,3249,84.0     （左前・左・右・右前の順。mm は平均を今の表（ctrl/wall_dist.c）で直した距離）
@@ -115,10 +116,11 @@ void sensor_record_print(void)
     return;
   }
   printf("\r\n#BEGIN SENSOR n=%d\r\n", RECORD_COUNT);
+  output_block_start();
   printf("sensor,average,min,max,mm\r\n");
   print_stat("FL", &s_front_left, wall_dist_front_left_mm(average_of(&s_front_left)));
   print_stat("L", &s_left, wall_dist_left_mm(average_of(&s_left)));
   print_stat("R", &s_right, wall_dist_right_mm(average_of(&s_right)));
   print_stat("FR", &s_front_right, wall_dist_front_right_mm(average_of(&s_front_right)));
-  printf("#END SENSOR\r\n");
+  output_block_end("SENSOR");
 }

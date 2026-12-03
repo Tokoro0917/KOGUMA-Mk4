@@ -105,6 +105,8 @@ void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm);
 void run_fast_set_slip(float creep, float slip_rad_per_mm_s2);
 void run_set_search_speed(float speed_mm_s, float accel_mm_s2);
 void run_fast_set_turn_set(int set);
+void run_set_turn_heading_fix(bool on);
+void run_set_heading_auto_reset(bool on);
 void run_fast_stop(float distance_mm, float max_speed_mm_s, float accel_mm_s2);
 void run_fast_diag_stop(float distance_mm, float max_speed_mm_s, float accel_mm_s2);
 void run_fast_set_diag_correction(bool on);

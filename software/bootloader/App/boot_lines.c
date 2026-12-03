@@ -17,6 +17,8 @@
  *      (このとき PC は返事を待っているので、何も届かない)
  *   3. 書けたら「#OK fw <位置>」を返す
  * 返事が PC に届かず、PC がそのまとまりを送り直したときは、もう書いてあるので書かずに、最後の行で同じ返事を返し直す。
+ * 「まとまりの最後の行」は、PC の fw.py と同じ数え方: その行が 4KB の区切りを越える行か、プログラムの最後の行(2026-11-29 に
+ * main で直した数え方。前は「まだ返していない区切りを越えたら」返していたので、返事が 1 つ消えると書き込みが止まっていた)。
  */
 #include <string.h>
 #include "boot_config.h"
@@ -28,7 +30,6 @@
 static uint32_t image_length = 0;    /* fw begin で受けた長さ(0 = まだ始めていない) */
 static uint32_t image_crc = 0;       /* fw begin で受けた CRC32 */
 static uint32_t written_until = 0;   /* 先頭から途切れずに書けた所(次に来るはずの位置) */
-static uint32_t acked_until = 0;     /* 「#OK fw <位置>」をどこまで返したか */
 static uint32_t gap_reported = 0xFFFFFFFFU;   /* 「#ERR fw gap」をどの位置で返したか(同じ位置では 1 回だけ返す) */
 static int finished = 0;             /* fw end で書き終わった(走るプログラムへ移る) */
 
@@ -131,7 +132,6 @@ static void command_begin(const char *args)
 	image_length = length;
 	image_crc = crc;
 	written_until = 0;
-	acked_until = 0;
 	pending_start = 0;
 	gap_reported = 0xFFFFFFFFU;
 	boot_uart_send("#OK fw begin\n");
@@ -147,7 +147,6 @@ static void write_pending(void)
 		return;
 	}
 	pending_start = written_until;
-	acked_until = written_until;
 	reply_with_number("#OK fw ", written_until);
 }
 
@@ -185,11 +184,14 @@ static void command_data(const char *args)
 		reply_with_number("#ERR fw write ", offset);
 		return;
 	}
+	/* この行が、まとまりの最後の行(4KB の区切りを越える行か、最後の行)か。PC の fw.py と同じ数え方 */
+	int ack_line = end / ACK_EVERY_BYTES > offset / ACK_EVERY_BYTES || end == image_length;
+
 	if (end <= written_until) {
-		/* 送り直された行(もう受けてある)。「#OK fw <位置>」が PC に届かずに、まとまりごと送り直されたときは、
-		 * その最後の行で同じ返事を返し直す(PC はこれを待っている) */
-		if (end == acked_until) {
-			reply_with_number("#OK fw ", acked_until);
+		/* 送り直された行(もう受けてある)。まとまりの最後の行なら、もう書いてあるので、同じ返事を返し直す
+		 * (「#OK fw <位置>」が PC に届かずに、まとまりごと送り直されたとき。PC はこれを待っている) */
+		if (ack_line) {
+			reply_with_number("#OK fw ", end);
 		}
 		return;
 	}
@@ -201,8 +203,8 @@ static void command_data(const char *args)
 	/* ためる(先頭のコメントの 1)。送り直されて少し重なった行でも、同じ所に同じ中身を写すだけ */
 	memcpy(&pending[offset - pending_start], data, (uint32_t)length);
 	written_until = end;
-	/* 4KB の区切りを越えたら、または最後まで受けたら、ためた分を書いて返事をする(先頭のコメントの 2・3) */
-	if (written_until / ACK_EVERY_BYTES > acked_until / ACK_EVERY_BYTES || written_until == image_length) {
+	/* まとまりの最後の行なら、ためた分を書いて返事をする(先頭のコメントの 2・3) */
+	if (ack_line) {
 		write_pending();
 	}
 }
@@ -249,6 +251,9 @@ void boot_lines_handle(char *line)
 		command_data(line + 3);
 	} else if (strcmp(line, "status") == 0) {
 		boot_uart_send("#BOOT ready\n");
+	} else if (line[0] == '@') {
+		/* nRF52832 からの行(@link up など。docs/ble.md の 4.3)。返事はしない(#ERR を返すと、
+		 * fw.py が fw begin の返事とまちがえることがある) */
 	} else if (length > 0U) {
 		boot_uart_send("#ERR boot: fw begin・fw・fw end・status だけ\n");
 	}

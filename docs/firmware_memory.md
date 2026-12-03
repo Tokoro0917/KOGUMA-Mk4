@@ -30,14 +30,16 @@
 
 | もの | 置き場所 | DMA |
 |---|---|---|
-| ふつうの変数、スタック、制御の計算 | SRAM1(CubeMX のまま) | 使わない |
+| ふつうの変数、スタック、制御の計算 | SRAM1 + SRAM2(リンカの `RAM` は 320KB。スタックは SRAM2 の終わりの 8KB。2026-11-29 にビルドしたファイルで確かめた) | 使わない |
 | 速くしたい割り込みの関数 | Flash(ICACHE)。足りなければ SRAM に置く(`docs/calc/cpu_est/README.md`) | 使わない |
 | ADC1・ADC2 の受け口(壁センサ・電流・電池) | **`.dma_buf`(`DMA_BUF`)** | GPDMA |
-| SPI2(エンコーダ)・SPI3(IMU)の送り口・受け口 | **`.dma_buf`(`DMA_BUF`)** | GPDMA |
+| SPI1(エンコーダ)・SPI2(IMU)の送り口・受け口(2026-12-03 の割り当て。今は DMA を使っていない) | **`.dma_buf`(`DMA_BUF`)** | GPDMA |
 | UART の受け口(リングバッファ)・送り口(4KB × 2) | **`.dma_buf`(`DMA_BUF`)** | GPDMA |
 | ログ(256KB)、迷路、パラメータ | SRAM3 | 使わない(送るときは 4KB ずつ写す) |
 
 - `.dma_buf` は SRAM2 の先頭に 32KB とる(ADC 2 × 64B、SPI 4 × 64B、UART 4KB + 4KB × 2 → 約 13KB)
+- **2026-11-29 の時点では DMA を使っていない**(ADC は割り込み、SPI・UART は HAL の待ち・割り込み。`software/main-controller/CUBEMX_SETUP.md` の 0 章)ので、`.dma_buf` はまだない。上の表の DMA の行は、DMA を使うようになったときの決まり
+  - **DMA を使うときの注意**: 今のリンカの `RAM` は 320KB(SRAM1 + SRAM2)で、スタックは SRAM2 の終わり(0x2004E000〜0x2004FFFF)にある。`DMA_RAM` を SRAM2 に足すなら、先に `RAM` を 256KB に縮めてスタックを SRAM1 の終わりへ移す(スタックはセクションではないので、重なってもリンカは気づかない)
 - **大きなログを DMA に直接渡さない**。ログから 4KB ずつ `DMA_BUF` の送り口に写して、DMA で送る(2つを交互に使う)。H562 では直接渡しても壊れないが、置き場所の決まりを1つにするため
 - ADC を DMA で回し続けるときは、GPDMA の linked-list の循環にする(H7 の「circular」の設定の代わり。CubeMX の GPDMA の画面)
 

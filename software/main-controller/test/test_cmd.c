@@ -22,7 +22,9 @@
 #include "drv/boot.h"
 #include "drv/buzzer.h"
 #include "drv/current.h"
+#include "drv/encoder.h"
 #include "drv/flash_memory.h"
+#include "drv/imu.h"
 #include "drv/uart.h"
 #include "ctrl/control.h"
 #include "ctrl/current_ctrl.h"
@@ -35,6 +37,7 @@
 #include "sys/mode.h"
 #include "sys/output.h"
 #include "sys/params.h"
+#include "sys/scheduler.h"
 
 static int s_fail_count = 0;
 
@@ -114,6 +117,33 @@ void run_fast_set_slip(float creep, float slip_rad_per_mm_s2)
   s_slip_angle = slip_rad_per_mm_s2;
 }
 float current_get_battery_v(void) { return 11.82f; }
+static bool s_turn_heading_fix = false;
+void run_set_turn_heading_fix(bool on) { s_turn_heading_fix = on; }
+static bool s_heading_auto_reset = false;
+void run_set_heading_auto_reset(bool on) { s_heading_auto_reset = on; }
+static float s_gyro_scale = 0.0f;
+void imu_set_gyro_scale(float scale) { s_gyro_scale = scale; }
+/* stats のための仮の値 */
+void scheduler_take_stats(scheduler_stats_t *stats)
+{
+  stats->tick_count = 4000;
+  stats->busy_max_us = 61;
+  stats->period_min_us = 249;
+  stats->period_max_us = 251;
+  stats->fast_count = 20000;
+  stats->fast_busy_max_us = 7;
+}
+int32_t encoder_get_left_total(void) { return -1234; }
+int32_t encoder_get_right_total(void) { return 5678; }
+uint32_t encoder_get_left_error_count(void) { return 0; }
+uint32_t encoder_get_right_error_count(void) { return 2; }
+uint32_t imu_get_error_count(void) { return 0; }
+float imu_get_angle_deg(void) { return 1.5f; }
+float current_get_left_mA(void) { return 12.0f; }
+float current_get_right_mA(void) { return -3.0f; }
+uint32_t uart_get_rx_error_count(void) { return 0; }
+uint32_t uart_get_rx_dropped_count(void) { return 0; }
+uint32_t uart_get_dropped_count(void) { return 0; }
 bool maze_map_is_visited(int x, int y) { (void)x; (void)y; return false; }
 static bool s_failsafe_stopped = false;
 bool failsafe_is_stopped(void) { return s_failsafe_stopped; }
@@ -197,6 +227,10 @@ static void test_status(void)
   check(reply_has("#ERR line too long"), "長すぎる行は、切って使わずに断る");
   send("status\n");
   check(reply_has("#STATUS"), "そのあとの行はふつうに読む");
+  send("stats\n");
+  check(reply_has("#STATS n20k=20000 n4k=4000 busy20k_us=7 busy4k_us=61 period4k_us=249..251")
+        && reply_has("encL=-1234 encR=5678 encErrL=0 encErrR=2 imuErr=0 gyro_deg=1.50")
+        && reply_has("iL_mA=12 iR_mA=-3 batt=11.82 rxErr=0 rxDrop=0 txDrop=0"), "stats に、処理の回数・時間、エンコーダ、IMU、電流、電池、UART を 1 行で返す");
 }
 
 static void test_set(void)
@@ -218,6 +252,16 @@ static void test_set(void)
   check(reply_has("#ERR unknown name: nothing"), "知らない名前は断る");
   send("set buzzer.mute 1\n");
   check(s_mute, "buzzer.mute 1 でブザーを鳴らさない");
+  check(s_turn_heading_fix && s_gyro_scale == 1.0f, "初めは turn.fix_heading 1(直す)、imu.gyro_scale 1.0");
+  send("set turn.fix_heading 0\n");
+  check(!s_turn_heading_fix, "turn.fix_heading 0 で、ターンの向きを直さない(ctrl/run.c に渡る)");
+  check(s_heading_auto_reset, "初めは ctrl.heading_reset 1(両側の壁で基準の向きをリセットする)");
+  send("set ctrl.heading_reset 0\n");
+  check(!s_heading_auto_reset, "ctrl.heading_reset 0 で、リセットしない(ctrl/run.c に渡る)");
+  send("set imu.gyro_scale 1.012\n");
+  check(fabsf(s_gyro_scale - 1.012f) < 1e-6f, "imu.gyro_scale がジャイロに渡る");
+  send("set imu.gyro_scale 1.2\n");
+  check(reply_has("#ERR range"), "imu.gyro_scale は 0.95〜1.05 まで");
   send("get params\n");
   check(reply_has("current.limit_mA=2500") && reply_has("#OK get params"), "get params で 名前=値 と #OK get params");
   send("set slip.creep 1.5e-05\n");

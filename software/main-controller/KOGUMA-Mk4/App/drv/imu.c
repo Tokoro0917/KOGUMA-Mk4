@@ -1,7 +1,7 @@
 /*
  * imu.c
- * (ToraNeko.Mk3 の App/drv/imu.c から。MK4 も同じ LSM6DSR・SPI1。更新の速さだけ 6660 回にした)
- * ジャイロと加速度の読み取り（LSM6DSR、SPI1）
+ * (ToraNeko.Mk3 の App/drv/imu.c から。MK4 も同じ LSM6DSR(SPI は 2026-12-03 から SPI2)。更新の速さだけ 6660 回にした)
+ * ジャイロと加速度の読み取り（LSM6DSR、SPI2。2026-12-03 に SPI1 から）
  *
  * ■ LSM6DSR との通信（SPI）
  * CS を Low にして、最初の 1 バイトで「どのレジスタ（中の記憶の場所）を」「読むか書くか」を送る。
@@ -65,6 +65,10 @@ static volatile float s_gyro_z_dps = 0.0f;
 static volatile double s_angle_sum_deg = 0.0;
 static volatile float s_angle_deg = 0.0f;     /* s_angle_sum_deg の写し(読む用) */
 static volatile uint32_t s_error_count = 0;   /* SPI のやり取りに失敗した回数(sys/failsafe.c が見る) */
+/* 角速度にかける倍率(1.0 で直さない)。LSM6DSR の倍率は部品ごとに ±1% ばらつく(データシートの表 2、G_So%)。
+ * 1% ずれると 90° 曲がるたびに 0.9° ずれ、シミュレーションでは最短走行の約 3 割が柱に当たった。
+ * 実機で測って(BRINGUP.md の 7 章)、set imu.gyro_scale で入れる(2026-11-29) */
+static volatile float s_gyro_scale = 1.0f;
 static volatile float s_accel_x_mps2 = 0.0f;
 static volatile float s_accel_y_mps2 = 0.0f;
 static volatile float s_gyro_offset_dps = 0.0f;
@@ -88,7 +92,7 @@ static void write_register(uint8_t reg, uint8_t value)
 {
   uint8_t send[2] = {reg, value};
   set_cs(true);
-  HAL_SPI_Transmit(&hspi1, send, 2, SPI_TIMEOUT_MS);
+  HAL_SPI_Transmit(&hspi2, send, 2, SPI_TIMEOUT_MS);
   set_cs(false);
 }
 
@@ -98,7 +102,7 @@ static uint8_t read_register(uint8_t reg)
   uint8_t send[2] = {READ_FLAG + reg, 0};
   uint8_t receive[2] = {0, 0};
   set_cs(true);
-  HAL_SPI_TransmitReceive(&hspi1, send, receive, 2, SPI_TIMEOUT_MS);
+  HAL_SPI_TransmitReceive(&hspi2, send, receive, 2, SPI_TIMEOUT_MS);
   set_cs(false);
   return receive[1];  /* receive[0] は番号を送っているあいだのもので、意味がない */
 }
@@ -119,11 +123,11 @@ static int32_t to_signed(uint8_t low, uint8_t high)
 bool imu_init(void)
 {
   timebase_wait_ms(20);  /* LSM6DSR は電源が入ってから動けるまで約 10ms かかるので、念のため待つ */
-  /* SPI1 を先に動かしておく。HAL は最初のやり取りのときに SPI を動かし始めるが、そのときクロックの線が
+  /* SPI2 を先に動かしておく。HAL は最初のやり取りのときに SPI を動かし始めるが、そのときクロックの線が
    * Low から High（モード3 の待ちの高さ）に変わる。CS を Low にしたあとでこれが起きると、LSM6DSR は
    * 余計なクロックが 1 回来たと思い、最初のやり取りがずれる（2026-10-22 に WHO_AM_I が 0xFF になった原因）。
    * __HAL_SPI_ENABLE は SPI を動かし始めるだけの HAL の命令で、こうしておくとクロックの線は High で待つ */
-  __HAL_SPI_ENABLE(&hspi1);
+  __HAL_SPI_ENABLE(&hspi2);
   s_who_am_i = read_register(REG_WHO_AM_I);
   if (s_who_am_i != WHO_AM_I_VALUE) {
     return false;
@@ -178,7 +182,7 @@ void imu_update(void)
   uint8_t send[7] = {READ_FLAG + REG_OUTZ_L_G, 0, 0, 0, 0, 0, 0};
   uint8_t receive[7] = {0, 0, 0, 0, 0, 0, 0};
   set_cs(true);
-  HAL_StatusTypeDef status = HAL_SPI_TransmitReceive(&hspi1, send, receive, 7, SPI_TIMEOUT_MS);
+  HAL_StatusTypeDef status = HAL_SPI_TransmitReceive(&hspi2, send, receive, 7, SPI_TIMEOUT_MS);
   set_cs(false);
   if (status != HAL_OK) {
     /* 読めなかった。前の値を使い続け、失敗を数える(続いたら sys/failsafe.c が止める。エンコーダと同じ) */
@@ -200,10 +204,16 @@ void imu_update(void)
     return;
   }
 
-  s_gyro_z_dps = raw_dps - s_gyro_offset_dps;
+  s_gyro_z_dps = (raw_dps - s_gyro_offset_dps) * s_gyro_scale;
   /* 角度 = 角速度 × 時間 を足していく(1 回は 1 / CTRL_FREQ_HZ 秒 = 0.25ms) */
   s_angle_sum_deg = s_angle_sum_deg + s_gyro_z_dps / CTRL_FREQ_HZ;
   s_angle_deg = s_angle_sum_deg;
+}
+
+/* 角速度にかける倍率を決める(sys/params.c の imu.gyro_scale) */
+void imu_set_gyro_scale(float scale)
+{
+  s_gyro_scale = scale;
 }
 
 /* SPI のやり取りに失敗した回数(起動してから) */

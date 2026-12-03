@@ -35,6 +35,7 @@
 #include "ctrl/run.h"
 #include "drv/buzzer.h"
 #include "drv/flash_memory.h"
+#include "drv/imu.h"
 
 #define PARAMS_MARK 0x50524D31  /* 保存した目印("PRM1" の文字コード) */
 
@@ -69,6 +70,9 @@ static const param_entry_t s_params[PARAM_COUNT] = {
   {"turn.out135.post_mm", 0.0f, -30.0f, 30.0f, "added to the out135 post straight [mm]"},
   {"turn.v90.pre_mm", 0.0f, -30.0f, 30.0f, "added to the v90 pre straight [mm]"},
   {"turn.v90.post_mm", 0.0f, -30.0f, 30.0f, "added to the v90 post straight [mm]"},
+  {"turn.fix_heading", 1.0f, 0.0f, 1.0f, "1 = big/diagonal turns end exactly on the maze direction (fixes the start heading error)"},
+  {"imu.gyro_scale", 1.0f, 0.95f, 1.05f, "gyro scale correction (multiplied to the angular rate. BRINGUP.md chapter 7)"},
+  {"ctrl.heading_reset", 1.0f, 0.0f, 1.0f, "1 = reset the heading reference while running between two walls (explore and fast run)"},
   {"slip.creep", 0.0f, -0.0001f, 0.0001f, "turn creep coefficient (tools/tune.py fit)"},
   {"slip.angle", 0.0f, -0.0001f, 0.0001f, "turn slip angle coefficient [rad/(mm/s2)] (tools/tune.py fit)"},
 };
@@ -181,6 +185,9 @@ void params_apply(void)
   run_fast_set_turn_extra(RUN_FAST_TURN_OUT45, s_values[PARAM_TURN_OUT45_PRE_MM], s_values[PARAM_TURN_OUT45_POST_MM]);
   run_fast_set_turn_extra(RUN_FAST_TURN_OUT135, s_values[PARAM_TURN_OUT135_PRE_MM], s_values[PARAM_TURN_OUT135_POST_MM]);
   run_fast_set_turn_extra(RUN_FAST_TURN_V90, s_values[PARAM_TURN_V90_PRE_MM], s_values[PARAM_TURN_V90_POST_MM]);
+  run_set_turn_heading_fix(s_values[PARAM_TURN_FIX_HEADING] > 0.5f);
+  imu_set_gyro_scale(s_values[PARAM_IMU_GYRO_SCALE]);
+  run_set_heading_auto_reset(s_values[PARAM_CTRL_HEADING_RESET] > 0.5f);
   /* ターンの滑りの係数(ctrl/run.c が、今の組の前距離・後距離に足す分を計算し直す) */
   run_fast_set_slip(s_values[PARAM_SLIP_CREEP], s_values[PARAM_SLIP_ANGLE]);
 }

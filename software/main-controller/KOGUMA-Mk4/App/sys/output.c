@@ -3,7 +3,7 @@
  * ログ出力（MODES.md のモード7 No.1、KOGUMA_PORTING.md の B4・B5）
  *
  * RAM に残っているデータを、迷路 → 走行ログ の順に出し、最後に #DONE を出す（ないものは出さない）。
- * どれも KOGUMA のビューア（tools/viewer.html）で読める形にする。
+ * どれも KOGUMA のビューア（software/viewer/viewer.html）で読める形にする。
  * ToraNeko.Mk3 の App/sys/output.c から。迷路の出力をクラシック（16×16）に直した（2026-11-28。KOGUMA MK3 の 16×16 と同じ形）
  *
  * ■ 迷路の形（KOGUMA の Maze_Debug_Dump と同じ。ビューアが迷路の図にする）
@@ -17,7 +17,8 @@
  *   unknown walls: まだ見ていない壁の数
  *   DIJK_COST コスト
  *   DIJK_PATH: 最短走行で走る動きの並び（まだ見ていない壁は「あり」とみなす。最短走行と同じ）
- *   #END MAZE
+ *   DIJK_CELLS: そのとき通る区画の並び（x,y を空白で区切る。1 行に 16 区画ずつ、何行か。ビューアが線を描く。2026-11-29）
+ *   #END MAZE crc=… len=…
  * 値は、16 桁の 2 進数を 16 進数 8 桁で書いたもの（例：0 番目と 2 番目に壁があれば 1 + 4 = 5 → 00000005。
  * 16×16 では上の 4 桁はいつも 0。KOGUMA MK3 と同じ形。ToraNeko の 32×32 では 32 桁を 8 桁で書いていた）。
  * 線の番号は、いちばん下（南）の外周が y = 0、いちばん左（西）の外周が x = 0。
@@ -39,6 +40,7 @@
 
 #define LINE_LENGTH_MAX 120  /* 1 行の長さの上限 [文字]。出す前に、送信待ちバッファにこれだけの空きを待つ */
 #define WORD_LENGTH_MAX 32   /* 動きの名前 1 つの長さの上限 [文字] */
+#define CELLS_PER_LINE 16    /* DIJK_CELLS の 1 行に書く区画の数(1 行が LINE_LENGTH_MAX より短くなるように) */
 
 /* 最短経路（DIJK_PATH を出すときに使う） */
 static path_t s_path;
@@ -154,6 +156,31 @@ static const char *motion_name(motion_t motion)
   return "?";
 }
 
+/* 最短経路で通る区画の並びを出す(ダイクストラで見つけた道。スタート (0,0) からゴールの最初の区画まで)。
+ * ビューア(software/viewer/viewer.html)が、迷路の上に最短経路の線を描くのに使う。
+ * 形: 「DIJK_CELLS: 0,0 0,1 0,2 …」。1 行に CELLS_PER_LINE 区画ずつ書き、続きは次の DIJK_CELLS の行に書く。
+ * path_make_shortest() のすぐあとに呼ぶ(ダイクストラの道が残っているあいだ) */
+static void print_route_cells(void)
+{
+  int length = dijkstra_get_route_length();
+  int cells_in_line = 0;  /* 今の行に書いた区画の数 */
+  for (int i = 0; i < length; i++) {
+    if (cells_in_line == 0) {
+      uart_wait_free(LINE_LENGTH_MAX);
+      printf("DIJK_CELLS:");
+    }
+    printf(" %d,%d", dijkstra_get_route_x(i), dijkstra_get_route_y(i));
+    cells_in_line = cells_in_line + 1;
+    if (cells_in_line >= CELLS_PER_LINE) {
+      printf("\r\n");
+      cells_in_line = 0;
+    }
+  }
+  if (cells_in_line > 0) {
+    printf("\r\n");  /* 最後の行が途中で終わったとき */
+  }
+}
+
 /* 最短走行で走る動きの並びを出す（まだ見ていない壁は「あり」とみなす。最短走行と同じ）。
  * 直進と斜めの直進は、名前のあとに長さ（半区画の数、斜めの区画の数）を付ける */
 static void print_shortest_path(int goal_x, int goal_y)
@@ -177,6 +204,24 @@ static void print_shortest_path(int goal_x, int goal_y)
     }
   }
   printf("\r\n");
+  print_route_cells();
+}
+
+/* かたまりの中身を出し始める(#BEGIN の行を出したすぐあとに呼ぶ)。ここから確かめの数を数える(drv/uart.c) */
+void output_block_start(void)
+{
+  uart_crc_start();
+}
+
+/* かたまりを終える: 「#END 種類 crc=CRC32 len=文字の数」の行を出す(docs/ble.md の 4.1)。PC はこれで、抜けた・化けた文字に気づく */
+void output_block_end(const char *kind)
+{
+  uint32_t length = 0;
+  uint32_t crc = uart_crc_finish(&length);
+  unsigned long crc_value = crc;        /* PC のテストでも %lx・%lu で出せるように、unsigned long の変数に入れる */
+  unsigned long length_value = length;
+  uart_wait_free(LINE_LENGTH_MAX);
+  printf("#END %s crc=%08lx len=%lu\r\n", kind, crc_value, length_value);
 }
 
 /* 迷路（壁と、見たことのある壁）と最短経路を出す。ゴールは左下の区画 (goal_x, goal_y)、大きさは 2×2 */
@@ -184,6 +229,7 @@ void output_maze(int goal_x, int goal_y)
 {
   uart_wait_free(LINE_LENGTH_MAX);
   printf("\r\n#BEGIN MAZE size=%d goal_x=%d goal_y=%d\r\n", MAZE_SIZE, goal_x, goal_y);
+  output_block_start();
   printf("MAZE_DUMP_BEGIN %d\r\n", MAZE_SIZE);
 
   for (int line = 0; line <= MAZE_SIZE; line++) {
@@ -209,8 +255,7 @@ void output_maze(int goal_x, int goal_y)
 
   print_shortest_path(goal_x, goal_y);
 
-  uart_wait_free(LINE_LENGTH_MAX);
-  printf("#END MAZE\r\n");
+  output_block_end("MAZE");
 }
 
 /* ---------------------------------------------------------------------------

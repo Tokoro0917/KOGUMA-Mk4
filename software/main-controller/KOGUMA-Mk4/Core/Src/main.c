@@ -14,6 +14,7 @@
 
 #include "main.h"
 #include "adc.h"
+#include "i2c.h"
 #include "icache.h"
 #include "spi.h"
 #include "tim.h"
@@ -56,8 +57,9 @@ int main(void)
   MX_SPI2_Init();
   MX_TIM1_Init();
   MX_TIM5_Init();
-  MX_TIM16_Init();
-  MX_TIM17_Init();
+  MX_TIM3_Init();
+  MX_TIM15_Init();
+  MX_I2C1_Init();
   MX_USART1_UART_Init();
 
   /* USER CODE BEGIN 2 */
@@ -117,17 +119,19 @@ void SystemClock_Config(void)
   __HAL_FLASH_SET_PROGRAM_DELAY(FLASH_PROGRAMMING_DELAY_2);
 }
 
-/* 周辺機能の時計の元を決める: ADC = HCLK(240MHz。ADC の中で ÷4)、SPI1・SPI2 = PLL1Q(120MHz)、USART1 = PCLK2(240MHz) */
+/* 周辺機能の時計の元を決める: ADC = HCLK(240MHz。ADC の中で ÷4)、SPI1・SPI2 = PLL1Q(120MHz)、USART1 = PCLK2(240MHz)、
+ * I2C1 = PCLK1(240MHz。2026-12-03 に足した。400kHz にする値は i2c.c) */
 static void PeriphCommonClock_Config(void)
 {
   RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
 
   PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_ADCDAC | RCC_PERIPHCLK_SPI1 | RCC_PERIPHCLK_SPI2
-                                           | RCC_PERIPHCLK_USART1;
+                                           | RCC_PERIPHCLK_USART1 | RCC_PERIPHCLK_I2C1;
   PeriphClkInitStruct.AdcDacClockSelection = RCC_ADCDACCLKSOURCE_HCLK;
   PeriphClkInitStruct.Spi1ClockSelection = RCC_SPI1CLKSOURCE_PLL1Q;
   PeriphClkInitStruct.Spi2ClockSelection = RCC_SPI2CLKSOURCE_PLL1Q;
   PeriphClkInitStruct.Usart1ClockSelection = RCC_USART1CLKSOURCE_PCLK2;
+  PeriphClkInitStruct.I2c1ClockSelection = RCC_I2C1CLKSOURCE_PCLK1;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK) {
     Error_Handler();
   }

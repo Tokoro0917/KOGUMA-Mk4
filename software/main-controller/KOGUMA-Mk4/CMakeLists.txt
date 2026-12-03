@@ -48,6 +48,7 @@ set(APP_SOURCES
     App/drv/imu.c
     App/drv/led.c
     App/drv/motor.c
+    App/drv/power.c
     App/drv/switch.c
     App/drv/timebase.c
     App/drv/uart.c
@@ -58,7 +59,7 @@ set(APP_SOURCES
     App/maze/path.c
     App/maze/dijkstra.c
     App/sys/adjust.c
-    App/sys/bringup_view.c
+    App/sys/battery_guard.c
     App/sys/cmd.c
     App/sys/encoder_cal.c
     App/sys/explore.c

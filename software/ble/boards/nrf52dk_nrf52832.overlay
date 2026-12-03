@@ -1,7 +1,7 @@
 /*
  * HY0020(nRF52832)を、nRF52 DK のボードの設定で動かすための上書き(デバイスツリー)
  *
- * - uart0: P0.06 送る(→ D99 → STM32 の UART_RX)、P0.08 受ける(← STM32 の UART_TX)。
+ * - uart0: P0.06 送る(→ D99 → STM32 の UART_RX)、P0.08 受ける(← STM32 の UART_TX。中で引き上げる)。
  *   DK の初めの設定にある流れ制御の線(RTS P0.05・CTS P0.07)は外す(P0.07 は STM32 のリセットに使う)
  * - 速さは 1Mbaud(2026-11-30 に 115200 から上げた。STM32 の USART1・ブートローダと同じにする。変えるときは全部を変える。
  *   STM32 の software/main-controller/KOGUMA-Mk4/App/drv/uart.c の「速さ」)
@@ -10,8 +10,14 @@
 &pinctrl {
 	uart0_default: uart0_default {
 		group1 {
-			psels = <NRF_PSEL(UART_TX, 0, 6)>,
-				<NRF_PSEL(UART_RX, 0, 8)>;
+			psels = <NRF_PSEL(UART_TX, 0, 6)>;
+		};
+
+		/* 受ける端子は中で引き上げる(2026-11-29)。STM32 がリセット中・ブートローダから走るプログラムへ移るあいだは、
+		 * STM32 の送る端子(PB6)が浮くので、ゆれて 0 などの文字が入り、次の行の頭にくっつかないように */
+		group2 {
+			psels = <NRF_PSEL(UART_RX, 0, 8)>;
+			bias-pull-up;
 		};
 	};
 

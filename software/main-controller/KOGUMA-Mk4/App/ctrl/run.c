@@ -88,6 +88,13 @@
 #include "sys/failsafe.h"
 #include "sys/log.h"
 
+static bool s_turn_heading_fix = true;  /* run_set_turn_heading_fix() */
+static bool s_heading_auto_reset = true;  /* run_set_heading_auto_reset() */
+
+#ifndef TURN_HEADING_FIX_LIMIT_DEG  /* PC のシミュレーション(test/sim_maze.c)が -D で 0 にして、直さないときとくらべられるように */
+#define TURN_HEADING_FIX_LIMIT_DEG 5.0f  /* 大回り・斜めのターンで、迷路の向きとのずれを直すいちばん大きい角度 [deg](fast_turn()) */
+#endif
+
 #define SEARCH_LOG_INTERVAL_MS 8  /* 探索の走行ログの間隔 [ms](4096 行で約 33 秒ぶん。いっぱいになったら古い行から上書き) */
 
 /* 探索の速さ・加速度(MK4。初めは config/run_params.h の SEARCH_*。吸引探索のときだけ run_set_search_speed() で変える) */
@@ -578,7 +585,7 @@ void run_search_start(void)
     return;
   }
   start_control();
-  control_set_heading_auto_reset(true);  /* 探索は長く走るので、両側の壁が続いたら、基準の向きをリセットする（ctrl/control.c） */
+  control_set_heading_auto_reset(s_heading_auto_reset);  /* 探索は長く走るので、両側の壁が続いたら、基準の向きをリセットする（ctrl/control.c） */
   go_straight(START_OFFSET_MM + HALF_CELL_MM);
   mark_return();
 }
@@ -762,7 +769,7 @@ void run_fast_start(void)
   start_control();
   /* 両側の壁が続いたら、基準の向きをリセットする（ctrl/control.c）。2026-11-04 に、吸引したまま止めておくと、
    * ジャイロが 1 秒に約 0.14° 流れた（モード6 No.3。30 秒で 4°）ので、数秒の最短走行でも入れる */
-  control_set_heading_auto_reset(true);
+  control_set_heading_auto_reset(s_heading_auto_reset);
   s_open_area = false;
 }
 
@@ -874,13 +881,44 @@ static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left)
   if (failsafe_is_stopped()) {
     return;
   }
-  trajectory_start_slalom(angle_deg, speed_mm_s, turn.omega_deg_s * ratio, turn.alpha_deg_s2 * ratio * ratio);
+  /* 曲がる角度を、今の向きの迷路の向きからのずれの分だけ直して、ターンが迷路の向きでちょうど終わるようにする(2026-11-29)。
+   * 直進の終わりには、横の壁の補正がまん中へ戻そうとして、向きを 1〜2° 傾けていることがある。そのまま曲がると、
+   * 傾きがターンのあとにも残り、大回り・斜めのターンが続くと横のずれがたまって柱に当たる(クラシックはハーフの 2 倍の
+   * 大きさで曲がるので、同じ傾きでも 2 倍ずれる。test/sim_maze.c で、迷路 15 個のうち 9 件が当たった → 直すと 0 件)。
+   * たとえば左を向いて(+1.5°)いて左に 90° 曲がるときは、88.5° だけ曲がる。読み違いで大きく直さないように ±5° まで */
+  float heading_error_deg = control_get_heading_error_45_deg();
+  if (!s_turn_heading_fix) {
+    heading_error_deg = 0.0f;  /* 直さない(set turn.fix_heading 0。ToraNeko と同じ) */
+  }
+  if (heading_error_deg > TURN_HEADING_FIX_LIMIT_DEG) {
+    heading_error_deg = TURN_HEADING_FIX_LIMIT_DEG;
+  }
+  if (heading_error_deg < -TURN_HEADING_FIX_LIMIT_DEG) {
+    heading_error_deg = -TURN_HEADING_FIX_LIMIT_DEG;
+  }
+  trajectory_start_slalom(angle_deg - heading_error_deg, speed_mm_s, turn.omega_deg_s * ratio, turn.alpha_deg_s2 * ratio * ratio);
   wait_until_done();
   if (failsafe_is_stopped()) {
     return;
   }
   trajectory_start_straight(post_mm, speed_mm_s, speed_mm_s, SEARCH_ACCEL_MM_S2);
   wait_until_done();
+}
+
+/* 大回り・斜めのターンを、迷路の向きでちょうど終わるように直す(true)・直さない(false)。sys/params.c の turn.fix_heading で決める。
+ * ジャイロの倍率がずれていると、迷路の向き(ジャイロで決める)もずれるので、直すと少し悪くなる(README の
+ * 「迷路を通しで走るシミュレーション」)。実機で両方を走らせてくらべるため、切り替えられるようにした(2026-11-29) */
+void run_set_turn_heading_fix(bool on)
+{
+  s_turn_heading_fix = on;
+}
+
+/* 探索と最短走行で、両側の壁が続いたら基準の向きをリセットする(true)・しない(false)。sys/params.c の ctrl.heading_reset で決める。
+ * ジャイロのかたよりには効くが、倍率がずれていると逆に悪くなる(config/ctrl_gains.h の HEADING_RESET_* のコメント)。
+ * 実機で両方を走らせてくらべるため、切り替えられるようにした(2026-11-29) */
+void run_set_heading_auto_reset(bool on)
+{
+  s_heading_auto_reset = on;
 }
 
 /* 大回り・斜めのターンで使う、ターンの値の組（1〜6 のどれか。config/turn_params.h の「■ ターンの組」）。
