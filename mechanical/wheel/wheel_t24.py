@@ -12,7 +12,7 @@ t24v10(2026-12-04〜05、夜通しの改良。build_t24v10() と W): t24v9 と�
   5. 外の面のハブに、センターキャップのようなくぼみ(半径 1.5mm、底 y -29.6、底の角の丸み 0.4)。ピンの穴の底との間の板は 1.6mm
   6. くぼみの底とピンの穴の底をつなぐ逃げ穴 φ1.0。ピンを圧入するときの空気と、洗い残しの樹脂が抜ける
   7. スポークの向き: 真上がスポーク、真下が窓の真ん中(t24v9 は真上が窓)
-  FEM(docs/calc/t24_wheel_compare.py、スポークの向きを 3 つ変えた悪い方): 重さ 1.21 → 1.12g、つまむと 5.8 → 8.1 µm/N、
+  FEM(docs/calc/t24_wheel_detail.py、スポークの向きを 3 つ変えた悪い方。向きを変えた STEP は wheel_t24v10_phases.py、ログは fem_t24v10/): 重さ 1.21 → 1.12g、つまむと 5.8 → 8.1 µm/N、
   吸引 1,000g のターンの安全率 3.6 → 3.5(ピンの穴の底の尖った角を除くと 4.5)、外の端が横へ 59 → 71 µm。
   ピンの穴・71T の段・軸受の段・タイヤの座・外形は t24v9 と同じ。経緯は docs/spec.md の「ホイールの強さ」
 t24v9(2026-12-04): 外の面に 5 本スポークの円板 0.8mm を足した(外の輪の端がつまむとたわむ。wheel_variants_t24.py の E)。
@@ -142,7 +142,13 @@ def rounded_corner(p_prev, p, p_next, rad):
     u1 = unit(p_prev[0] - p[0], p_prev[1] - p[1])     # 角から前の点への向き
     u2 = unit(p_next[0] - p[0], p_next[1] - p[1])     # 角から次の点への向き
     cos_angle = u1[0] * u2[0] + u1[1] * u2[1]
-    half = math.acos(max(-1.0, min(1.0, cos_angle))) / 2     # 角の大きさの半分
+    # 計算の誤差で cos が -1〜1 の外へ少しはみ出すと acos が失敗するので、-1〜1 に収める
+    if cos_angle > 1.0:
+        cos_angle = 1.0
+    if cos_angle < -1.0:
+        cos_angle = -1.0
+    angle = math.acos(cos_angle)                             # 角の大きさ [rad]
+    half = angle / 2                                         # 角の大きさの半分
     d = rad / math.tan(half)                                 # 角から接する点までの長さ
     start = (p[0] + u1[0] * d, p[1] + u1[1] * d)
     end = (p[0] + u2[0] * d, p[1] + u2[1] * d)
@@ -178,8 +184,12 @@ def hollow_wire(W):
             k_next = 0
         start, middle, end = arcs[k]
         next_start = arcs[k_next][0]
-        edges.append(cq.Edge.makeThreePointArc(cq.Vector(start[0], start[1], 0), cq.Vector(middle[0], middle[1], 0), cq.Vector(end[0], end[1], 0)))
-        edges.append(cq.Edge.makeLine(cq.Vector(end[0], end[1], 0), cq.Vector(next_start[0], next_start[1], 0)))
+        v_start = cq.Vector(start[0], start[1], 0)
+        v_middle = cq.Vector(middle[0], middle[1], 0)
+        v_end = cq.Vector(end[0], end[1], 0)
+        v_next_start = cq.Vector(next_start[0], next_start[1], 0)
+        edges.append(cq.Edge.makeThreePointArc(v_start, v_middle, v_end))
+        edges.append(cq.Edge.makeLine(v_end, v_next_start))
     return cq.Wire.assembleEdges(edges)
 
 

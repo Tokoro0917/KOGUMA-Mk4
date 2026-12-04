@@ -1,6 +1,6 @@
 """ホイール t24v9 と t24v10 を並べた絵を作る(2026-12-05)。外から・内から・断面(車軸を通る縦の面)と、FEM の数字。
 使い方(リポジトリの一番上で): python3 mechanical/wheel/wheel_t24v10_fig.py  → docs/img/tire24/wheel_t24v10.png
-FEM の数字は docs/calc/t24_wheel_compare.py の結果を下の NUMBERS に書き写したもの(t24v10 はスポークの向きを 3 つ変えた悪い方)"""
+FEM の数字は docs/calc/t24_wheel_detail.py の結果(ログは fem_t24v10/)を下の NUMBERS に書き写したもの(t24v10 はスポークの向きを 3 つ変えた悪い方)"""
 import os
 import sys
 import numpy as np
