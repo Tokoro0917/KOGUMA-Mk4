@@ -12,7 +12,8 @@ import glob
 import numpy as np
 from skfem import Basis, ElementTetP2, ElementVector, FacetBasis, asm, LinearForm
 from skfem.models.elasticity import linear_elasticity, lame_parameters
-from scipy.sparse.linalg import splu
+from scipy.sparse.linalg import cg
+import pyamg
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -79,13 +80,35 @@ def solve_case(step):
     D = basis.get_dofs(m.facets_satisfying(on_pin, boundaries_only=True)).all()
     F_v, F_h, F_p = unit_loads(m, basis, e)
     I = np.setdiff1d(np.arange(K.shape[0]), D)
-    lu = splu(K[I][:, I].tocsc())
+    A = K[I][:, I].tocsr()
+    print(f'{os.path.basename(step)}: 自由度 {K.shape[0]}', flush=True)
+    # 直接法(splu)では 1 つの形で 9〜14GB 使い、メモリが足りず止まった(2026-12-04)。
+    # 羽根の FEM(fan_cfd/impeller_fem.py)と同じく、AMG(pyamg)で前処理した共役勾配法で解く。
+    # AMG の前処理には、剛体の動き(3 つの平行移動と 3 つの回転)を、粗い所でも表せるように渡す
+    xyz = basis.doflocs[:, I]
+    comp = np.zeros(K.shape[0], int)
+    comp[basis.nodal_dofs[1]] = 1
+    comp[basis.nodal_dofs[2]] = 2
+    comp[basis.edge_dofs[1]] = 1
+    comp[basis.edge_dofs[2]] = 2
+    comp = comp[I]
+    B = np.zeros((len(I), 6))
+    for c in range(3):
+        B[comp == c, c] = 1.0
+    B[comp == 0, 3] = -xyz[1, comp == 0]
+    B[comp == 1, 3] = xyz[0, comp == 1]
+    B[comp == 1, 4] = -xyz[2, comp == 1]
+    B[comp == 2, 4] = xyz[1, comp == 2]
+    B[comp == 2, 5] = -xyz[0, comp == 2]
+    B[comp == 0, 5] = xyz[2, comp == 0]
+    ml = pyamg.smoothed_aggregation_solver(A, B=B, max_coarse=2000)
     u = {}
     for name, F in (('縦', F_v), ('横', F_h), ('つまむ', F_p)):
         x = np.zeros(K.shape[0])
-        x[I] = lu.solve(F[I])
+        x[I], info = cg(A, F[I], rtol=1e-9, maxiter=3000, M=ml.aspreconditioner())
+        if info != 0:
+            print(f'  {name}: 共役勾配法が収束しなかった(info {info})', flush=True)
         u[name] = x
-    del lu
     return m, basis, u
 
 
