@@ -18,7 +18,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..'))
 import wheel_t24 as wt
 
-# 名前 → (説明, wheel_t24.W に足す値)
+# 名前 → (説明, wheel_t24.W_T24V9 に足す値)
 VARIANTS = [
     ('A_t24v8', '今の t24v8', {}),
     ('B_rim1.0', '外の輪を 1.0mm に厚く', dict(rim=1.0)),
@@ -39,8 +39,8 @@ RESULTS = {
 
 
 def build(extra):
-    W = dict(wt.W)
-    W['face'] = None          # t24v9 から wt.W に face が入ったので、比べは face なしから始める
+    W = dict(wt.W_T24V9)      # 2026-12-05: wt.W は t24v10(作り方が違う)になったので、t24v9 までの寸法から始める
+    W['face'] = None          # t24v9 から face が入ったので、比べは face なしから始める
     W.update(extra)
     return wt.build(W)
 

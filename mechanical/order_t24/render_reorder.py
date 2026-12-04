@@ -1,4 +1,4 @@
-"""頼み直す部品(2026-12-04: モーターマウント t24v13・ホイール t24v9)の絵を作る。
+"""頼み直す部品(2026-12-04: モーターマウント t24v13・ホイール t24v9。2026-12-05: ホイールを t24v10 に)の絵を作る。
 使い方(リポジトリの一番上で): python3 mechanical/order_t24/render_reorder.py  → mechanical/order_t24/reorder_20261204.png"""
 import os
 import struct
@@ -47,14 +47,14 @@ def draw(ax, tri, title, elev, azim, base_rgb):
 plt.rcParams['font.family'] = 'IPAPGothic'
 fig = plt.figure(figsize=(14, 7.5))
 mount = load_stl(os.path.join(HERE, '02_motor_mount_R_t24v13.stl'))
-wheel = load_stl(os.path.join(HERE, '05_wheel_t24v9.stl'))
+wheel = load_stl(os.path.join(HERE, '05_wheel_t24v10.stl'))
 WHITE = (0.93, 0.93, 0.95)      # Temp Resin(真っ白)
 BLACK = (0.62, 0.62, 0.68)      # Black Resin(見やすいように明るめ)
 draw(fig.add_subplot(2, 2, 1, projection='3d'), mount, 'モーターマウント 右 t24v13(外から)\nモーター φ8.6・軸受 φ6.0 の当たり面を寸法どおりに', 20, -70, WHITE)
 draw(fig.add_subplot(2, 2, 2, projection='3d'), mount, 'モーターマウント 右 t24v13(内から)\n左は鏡に映した形(03_motor_mount_L_t24v13)', 20, 110, WHITE)
-draw(fig.add_subplot(2, 2, 3, projection='3d'), wheel, 'ホイール t24v9(外の面、5 本スポーク)', 15, -75, BLACK)
-draw(fig.add_subplot(2, 2, 4, projection='3d'), wheel, 'ホイール t24v9(内の面: 71T を貼る円板とピンの穴 φ2.99)', 15, 105, BLACK)
-fig.suptitle('JLC3DP に頼み直す部品(2026-12-04)', fontsize=14)
+draw(fig.add_subplot(2, 2, 3, projection='3d'), wheel, 'ホイール t24v10(外の面、5 本スポーク、くぼみと逃げ穴 φ1.0)', 15, -75, BLACK)
+draw(fig.add_subplot(2, 2, 4, projection='3d'), wheel, 'ホイール t24v10(内の面: 71T を貼る円板とピンの穴 φ2.99)', 15, 105, BLACK)
+fig.suptitle('JLC3DP に頼み直す部品(2026-12-04、ホイールは 2026-12-05 に t24v10)', fontsize=14)
 fig.subplots_adjust(left=0, right=1, top=0.9, bottom=0.01, wspace=0, hspace=0.12)
 out = os.path.join(HERE, 'reorder_20261204.png')
 fig.savefig(out, dpi=110, facecolor='#dfe5ea')
