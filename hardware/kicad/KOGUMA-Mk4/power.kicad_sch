@@ -5978,7 +5978,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7k"
+		(property "Value" "1k"
 			(at 271.78 74.93 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6459,7 +6459,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (POWER)"
+		(property "Value" "APTD1608LVBC/D (POWER)"
 			(at 273.05 83.82 90)
 			(show_name no)
 			(do_not_autoplace no)

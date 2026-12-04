@@ -33,6 +33,7 @@
 | `OPV332_TT.pdf` | TT Electronics OPV332(壁センサの発光、VCSEL、Rev D)。足の間隔 約 1.0〜1.5mm、連続 12mA まで。ユーザーから(2026-11-23、ブランチ `claude/trusting-dirac-1tdt54`、`docs/bom_board.md`) |
 | `SFH229FA_ams-OSRAM.pdf` | ams OSRAM SFH 229 FA(壁センサの受光、Version 1.6)。**2025-11-28 に生産終了**。ユーザーから(2026-11-23) |
 | `APTD1608LSECK-J4-PF_Kingbright.pdf` | Kingbright APTD1608LSECK/J4-PF(LED、1608、高さ 0.95mm、1番がカソード)。ユーザーから(2026-11-23) |
+| `APTD1608LVBC-D_Kingbright.pdf` | Kingbright APTD1608LVBC/D(青の LED、1608、高さ 0.95mm、1番がカソード、2mA で VF 2.2〜2.65〜3.0V・30〜65mcd)。JLC(LCSC C5879217)から(2026-12-04)。2026-12-04 から UI と表示の LED はこれ |
 | `SMT-0540-S-R_PUI.pdf` | PUI Audio SMT-0540-S-R(ブザー、推奨ランド)。ユーザーから(2026-11-23) |
 | `TVAF06-A020B-R_Jianfu.pdf` | Jianfu TVAF06-A020B-R(タクトスイッチ、仕様書 2011101401)。ユーザーから(2026-11-23)。2026-11-26 に TS-1088-AR02016 へ替えた |
 | `TS-1088-AR_XUNPU.pdf` | XUNPU TS-1088-AR シリーズ(タクトスイッチ SW2 の TS-1088-AR02016、LCSC C720477)。3.0 × 3.9mm(つめを入れて 5.0)、高さ 2.0mm、160gf、DC 12V 50mA、位置決めの足なし。推奨ランド 2.00 × 1.05mm を外 5.50・内 3.40mm。2026-11-26 |

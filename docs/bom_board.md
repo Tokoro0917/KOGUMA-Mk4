@@ -22,7 +22,7 @@
 | SW2 Jianfu TVAF06-A020B-R(`TVAF06-A020B-R_Jianfu.pdf`、仕様書 2011101401) | ランド: 1.6 × 1.05mm のパッド2つ(外 5.5、内 3.4)、φ0.75 の穴2つ(間 1.8)→ `SW_Push_Jianfu_TVAF06` と一致。高さ 2.0mm、定格 DC 12V 50mA。**2026-11-26 に下の TS-1088-AR02016 へ替えた** |
 | SW2 XUNPU TS-1088-AR02016(`TS-1088-AR_XUNPU.pdf`、LCSC C720477、2026-11-26) | 3.0 × 3.9mm(つめを入れて 5.0)、高さ 2.0mm、160gf、DC 12V 50mA。推奨ランド: 2.00 × 1.05mm のパッド2つを外 5.50・内 3.40mm(TVAF06 と同じ中心 ±2.225)。つめの幅 1.30mm なので、今のフットプリント `SW_Push_Jianfu_TVAF06` のパッド(幅 1.6mm)のままでよい。位置決めの足がない(品番の R)ので、φ0.75 の穴2つは使わない(あっても困らない) |
 | BZ1 PUI SMT-0540-S-R(`SMT-0540-S-R_PUI.pdf`) | 推奨ランド 1.30 × 1.50mm(左の列 x −2.25〜−0.95、右 1.25〜2.55、y ±1.5〜3.0)、上から見て左上が +、左下が −、右上がつながらない足、音の穴は +x → `Buzzer_PUI_SMT-0540` と一致。定格 3V(2〜4V)、12Ω、100mA |
-| LED Kingbright APTD1608LSECK/J4-PF(`APTD1608LSECK-J4-PF_Kingbright.pdf`) | 1.6 × 0.8 × **0.95mm**。推奨ランドは 0.8 × 0.8mm を 0.85mm あけて並べる(中心の間 1.65mm)。今の `LED_0603_1608Metric`(0.8 × 0.95mm、中心の間 1.575mm)とほぼ同じなのでこのまま。**1番がカソード**(フットプリントの1番 = K と合う)。2mA で 250〜450mcd |
+| LED Kingbright **APTD1608LVBC/D**(青、`APTD1608LVBC-D_Kingbright.pdf`。2026-12-04 にオレンジの APTD1608LSECK/J4-PF(`APTD1608LSECK-J4-PF_Kingbright.pdf`)から。ユーザー: Temp Resin が真っ白だったので青) | 1.6 × 0.8 × **0.95mm**、同じ系列で形・ランドは同じ(推奨ランド 0.8 × 0.8mm を 0.85mm あけて並べる。今の `LED_0603_1608Metric` のまま)。**1番がカソード**。2mA で VF 2.2〜**2.65**〜3.0V、30〜**65**mcd。DC の最大 30mA。**VF が高いので、抵抗を替えた**: UI と表示の LED(3.3V の GPIO から)は 1k → **330Ω**(VF 2.65V で約 1.7mA、VF の幅で 0.6〜3.0mA)、電源の LED D2(3.3V から)は R6 4.7k → **1k**(約 0.6mA) |
 | OPV332(`OPV332_TT.pdf`、Rev D 2026-11) | T-1(本体 φ2.92〜3.18、つば φ3.81〜4.06)。連続 12mA まで(回路は 10mA)、VF 1.0〜2.2V(7mA)、パルス 48mA(1µs、10%)。**足は 0.38〜0.64mm の角、間隔は約 1.0〜1.5mm**(基板の穴は 2.54mm 間隔なので、ホルダの後ろで足を広げて曲げる。穴は φ1.0 にした)。**足1がアノード、足2がカソード**(フットプリントの1番(四角)はカソードのネット) |
 | SFH 229 FA(`SFH229FA_ams-OSRAM.pdf`、Version 1.6) | 足の間隔 2.54mm、本体 φ2.9〜3.1、つば最大 4.0。**2025-11-28 に生産終了**(Discontinued) — 下の「気をつけること」 |
 | Q1 AOS AO4407A(`AO4407A_AOS.pdf`、Rev 11.1 2024-03) | Pch −30V、VGS ±25V、RDS(on) 13mΩ 以下(−10V)・17mΩ 以下(−6V)、VGS(th) −1.7〜−3V、IDM −60A、Qg 約30nC(−15V)。**電源を入れた瞬間(約 0.3ms・約 18W)は SOA(図9)の 1ms の線より十分下**(1 パルスの電力の図10 では 0.3ms で約 80W まで)。SOIC-8 |
@@ -48,7 +48,7 @@ IC など品番が決まっている部品の LCSC の番号は「部品の一�
 
 | 状況 | 部品 |
 |---|---|
-| LCSC にあり、在庫あり | INA241A3(C6051860)、OPA2354AIDGKR(C95502)、LSM6DSRTR(C784817)、AO4407A(C16072、AOS。同じ品番の UMW・MSKSEMI は別物)、IRLML6344TRPBF(C53550)、SMF13A(C315998)、MBR230LSFT1G(C126673)、BLM18PG221SN1D(C80165)、DFE201610E-2R2M(C337891)、SSSS810701(C97433、約340)、APTD1608LSECK/J4-PF(C5879215、約660)、MT6835GT-STD-R(C2932578、エンコーダ基板)、CSTNE10M0G52A000R0(C907976、約2,500。2026-11-26 に Z から替えた)、RLM12FTCMR005(C316225、約125,000。2026-11-26 に PMR18EZPFU5L00 から)、PMR18EZPFU10L0(C308574、約18,000)、TS-1088-AR02016(C720477、Basic。2026-11-26 に TVAF06 から)、受動部品すべて |
+| LCSC にあり、在庫あり | INA241A3(C6051860)、OPA2354AIDGKR(C95502)、LSM6DSRTR(C784817)、AO4407A(C16072、AOS。同じ品番の UMW・MSKSEMI は別物)、IRLML6344TRPBF(C53550)、SMF13A(C315998)、MBR230LSFT1G(C126673)、BLM18PG221SN1D(C80165)、DFE201610E-2R2M(C337891)、SSSS810701(C97433、約340)、APTD1608LVBC/D(C5879217、約1,970。2026-12-04 に青へ)、MT6835GT-STD-R(C2932578、エンコーダ基板)、CSTNE10M0G52A000R0(C907976、約2,500。2026-11-26 に Z から替えた)、RLM12FTCMR005(C316225、約125,000。2026-11-26 に PMR18EZPFU5L00 から)、PMR18EZPFU10L0(C308574、約18,000)、TS-1088-AR02016(C720477、Basic。2026-11-26 に TVAF06 から)、受動部品すべて |
 | **LCSC にあるが在庫 0** | STM32H725RGV6(C5271073)・RGV3(C5271074)(**2026-11-26 に STM32H562RGV6 C24262461 に替えた**。JLC の倉庫に 9・LCSC に 5)、SMT-0540-S-R(C3812104)、OPV332(C6622198)、SFH 229 FA(C3211054) |
 | **LCSC になし** | **MP6551GQB**、NJW4615A(在庫 0。2026-11-26 に NJU6080 から替えた。Mouser に約 2,300)、**LXDC55FAAA-203**(生産終了という情報が1つあったが、村田の資料では確かめられなかった)、T521D107M025ATE040(2026-11-23 に 47µF の T521V から。在庫は未確認。47µF のときは DigiKey、納期が長い)、HY0020(DigiKey・Arrow) |
 
@@ -119,7 +119,7 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 | C74 C75 C76 C77 | 4 | 上 | 2.2p C0G | Murata GJM1555C1H2R2BB01D (50V C0G ±0.1pF) | C88886 | 0.55 | 受光アンプの帰還(2026-11-30 に 0.5pF から)。在庫 約68,900(2026-11-30) |
 | C78 C79 C80 C85 C88 C91 | 6 | 上 | 10u | Samsung CL10A106KP8NNNC (10V X5R) | C19702 | 0.9 | 厚さ 0.80±0.10。JLC Basic |
 | D1 | 1 | 上 | SMF13A | Littelfuse SMF13A | C315998 |  | 在庫 約3,835 |
-| D2 D90 D91 D92 D93 D94 D95 D96 D98 D114 D115 | 11 | 上 | APTD1608LSECK/J4-PF | Kingbright APTD1608LSECK/J4-PF | C5879215 | 0.95 | 1番がカソード。在庫 約660 |
+| D2 D90 D91 D92 D93 D94 D95 D96 D98 D114 D115 | 11 | 上 | APTD1608LVBC/D | Kingbright APTD1608LVBC/D | C5879217 | 0.95 | 1番がカソード。青 470nm。在庫 約1,970(2026-12-04) |
 | D40 | 1 | 裏 | PMEG40T30ERX | Nexperia PMEG40T30ERX | C552920 | 1.1 | 在庫 約1,610(2026-11-30)。40V 3A、IFSM 40A、Tj 175°C、SOD-123W。2026-11-30 に MBR230LSFT1G(2A、IFRM 4A)から(ファンが詰まると 4.8〜8.1A 流れるため)。同じ足の代わり: PMEG40T30ER-QX(C6256029)、PMEG4030ER-QX(C5709679) |
 | D70 D71 D72 D73 | 4 | 裏 | OPV332 | TT Electronics (Optek) OPV332 | C6622198 |  | **LCSC の在庫 0** |
 | D74 D75 D76 D77 | 4 | 裏 | SFH 229 FA | ams OSRAM SFH 229 FA(2025-11-28 生産終了。**予備を含めて在庫を確保**) | C3211054 |  | **LCSC の在庫 0** |
@@ -136,12 +136,13 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 | R2 R40 R42 R50 R78 R83 R84 R85 R97 R98 R5 | 11 | 上 | 10k | UNI-ROYAL 0402WGF1002TCE | C25744 | 0.4 | JLC Basic |
 | R3 | 1 | 上 | 1.30k 1% | UNI-ROYAL 0402WGF1301TCE | C25866 | 0.4 | DC-DC の出力の設定 |
 | R4 R82 R87 R88 | 4 | 上 | 47k 1% | UNI-ROYAL 0402WGF4702TCE | C25792 | 0.4 | JLC Basic |
-| R6 R81 R101 R24 R25 R34 R35 | 7 | 上 | 4.7k | UNI-ROYAL 0402WGF4701TCE | C25900 | 0.4 | JLC Basic |
+| R81 R101 R24 R25 R34 R35 | 6 | 上 | 4.7k | UNI-ROYAL 0402WGF4701TCE | C25900 | 0.4 | JLC Basic |
 | R21 R31 | 2 | 上 | 0 | UNI-ROYAL 0402WGF0000TCE | C17168 | 0.4 | JLC Basic |
 | R22 R32 | 2 | 上 | RLM12FTCMR005 | TA-I RLM12FTCMR005 | C316225 | 0.8 | 在庫 約125,000。2026-11-26 に PMR18EZPFU5L00(LCSC の在庫 0)から替えた。±50ppm/°C、AEC-Q200 |
 | R23 R33 R41 | 3 | 上 | 100 | UNI-ROYAL 0402WGF1000TCE | C25076 | 0.4 | JLC Basic |
 | R43 | 1 | 上 | PE1206FRM7W0R047L | Yageo PE1206FRM7W0R047L | C875682 | 0.89 | 在庫 約2,270(2026-11-30)。47mΩ ±1%、0.5W、±75ppm/°C、AEC-Q200、高さ最大 0.89mm。2026-11-30 に 10mΩ(1A で ADC 12 目盛り)から。50mΩ なら TA-I RLM12FTCMR050(C912768、在庫 約54,000、1W) |
-| R44 R90 R91 R92 R93 R94 R95 R96 R99 R114 R115 | 11 | 上 | 1k | UNI-ROYAL 0402WGF1001TCE | C11702 | 0.4 | JLC Basic |
+| R6 R44 | 2 | 上 | 1k | UNI-ROYAL 0402WGF1001TCE | C11702 | 0.4 | JLC Basic |
+| R90 R91 R92 R93 R94 R95 R96 R99 R114 R115 | 10 | 上 | 330 | UNI-ROYAL 0402WGF3300TCE | C25104 | 0.4 | JLC Basic。青の LED の抵抗(2026-12-04) |
 | R51 R80 | 2 | 上 | 2.2 | TA-I RMS04FT2R20 | C208851 | 0.4 |  |
 | R70 R71 R72 R73 | 4 | 上 | 20 1% | UNI-ROYAL 0402WGF200JTCE | C25089 | 0.4 |  |
 | R74 R75 R76 R77 | 4 | 上 | 820k | UNI-ROYAL 0402WGF8203TCE | C67558 | 0.4 |  |
