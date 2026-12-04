@@ -53,6 +53,22 @@ def build(W=W):
         body = body.union(ycyl(R - W['rim'] + 0.01, W['y_out'], W['y_out'] + W['web2']))
         body = body.union(ycyl(W['hub_r'], W['y_out'], W['web_y']))
     body = body.union(ycyl(W['hub_r'], W['hub_y0'], W['web_y']))                                      # ハブ
+    # 2026-12-04: 外の輪の外の端(円板のない側)を硬くする案(ユーザー「外の輪の端がたわむ」「車のホイールのようにする」)
+    if W.get('lip_in'):     # 外の輪の端の内側に輪(リブ)を足す: (半径の向きの高さ, 幅)
+        h, w = W['lip_in']
+        body = body.union(ycyl(R - W['rim'] + 0.01, W['y_out'], W['y_out'] + w).cut(ycyl(R - W['rim'] - h, W['y_out'] - 1, W['y_out'] + w + 1)))
+    if W.get('flange'):     # 外の輪の外の端に、車のホイールのリムのような縁(フランジ)を足す: (高さ, 幅)。タイヤの外の面に沿い、幅は外へ広がる
+        h, w = W['flange']
+        body = body.union(ycyl(R + h, W['y_out'] - w, W['y_out'] + 0.01).cut(ycyl(R - W['rim'] - 0.01, W['y_out'] - w - 1, W['y_out'] + 1)))
+    if W.get('face'):       # 外の面に、スポークの円板を足す(車のホイールの顔): (厚さ, スポークの数, スポークの幅, 窓の内の半径)
+        t, n_sp, sw, r0 = W['face']
+        r1 = R - W['rim'] - 0.6
+        body = body.union(ycyl(R - W['rim'] + 0.01, W['y_out'], W['y_out'] + t))
+        body = body.union(ycyl(W['hub_r'], W['y_out'], W['hub_y0'] + 0.01))       # ハブを外の面まで伸ばす
+        for k in range(n_sp):
+            c = 2 * math.pi * k / n_sp + math.pi / n_sp
+            half = math.pi / n_sp - (sw / 2) / r0
+            body = body.cut(window(r0, r1, c - half, c + half, W['y_out'] - 0.1, W['y_out'] + t + 0.01))
     body = body.union(ycyl(W['boss_r'], W['web_y'], W['boss_y1']))                                   # 71T の芯出しの段
     body = body.union(ycyl(W['spacer_r'], W['boss_y1'], W['spacer_y1']))                             # 軸受の内輪に当たる段
     # 円板の窓: スポークの幅が一定になるよう、内と外で角度を変えた扇形の近似(内の半径でスポーク幅を確保)
