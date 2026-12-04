@@ -9,6 +9,7 @@
 import os
 import sys
 import glob
+import json
 import numpy as np
 from skfem import Basis, ElementTetP2, ElementVector, FacetBasis, asm, LinearForm
 from skfem.models.elasticity import linear_elasticity, lame_parameters
@@ -133,6 +134,9 @@ def main(folder):
         rows.append((name, pinch_um, fem.STRENGTH_MPA / s1.max(), side_um))
         print(f'{name}: つまむと直径が {pinch_um:.0f} µm/N 縮む。吸引 1,000g のターン(縦 {n_turn:.1f}N・横 {f_turn:.1f}N): '
               f'安全率 {fem.STRENGTH_MPA / s1.max():.1f}、外の端が横へ {side_um:.0f} µm', flush=True)
+        # 評価のスクリプト(夜通しの改良のワークフロー)が読む 1 行
+        print('RESULT ' + json.dumps({'pinch_um_per_N': round(float(pinch_um), 1), 'turn_sf': round(float(fem.STRENGTH_MPA / s1.max()), 2),
+                                      'side_um': round(float(side_um), 1), 'dof': int(basis.N)}), flush=True)
     return rows
 
 
