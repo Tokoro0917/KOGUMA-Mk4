@@ -40,6 +40,7 @@ RESULTS = {
 
 def build(extra):
     W = dict(wt.W)
+    W['face'] = None          # t24v9 から wt.W に face が入ったので、比べは face なしから始める
     W.update(extra)
     return wt.build(W)
 
