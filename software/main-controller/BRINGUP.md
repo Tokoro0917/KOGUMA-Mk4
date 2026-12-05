@@ -5,7 +5,7 @@ KOGUMA MK4 のメイン基板(t24)が届いたら、上から順に進めます�
 
 - コマンドは、どれも `software/main-controller` のフォルダで打ちます(Windows のターミナル・PowerShell)
 - `COM5` は、STLINK の仮想 COM ポートの番号に読み替えます(デバイスマネージャーの「ポート (COM と LPT)」の「STMicroelectronics STLink Virtual COM Port」)
-- シリアルの画面は、ビューア(`../viewer/viewer.html` を Chrome で開いて「有線で接続」)か、`python tools/mouse.py --port COM5 listen --seconds 30` で見ます。どちらも 115200bps です
+- シリアルの画面は、ビューア(`../viewer/viewer.html` を Chrome で開いて「有線で接続」)か、`python tools/mouse.py --port COM5 listen --seconds 30` で見ます。どちらも 1Mbaud(1000000bps。2026-11-30 に 115200 から上げた)です
 - 出てきたもの(シリアルの文字・ログ)は `logs/` に残します。値を決めるときに使います
   - `#BEGIN 〜 #END` のかたまり(走行ログ・センサ値の記録など)は、ビューア(「保存先フォルダ」)も `mouse.py` も自動で保存する
   - それ以外の行(起動の行・`#STATS`・モーターの同定の表など)は、ビューアの「ぜんぶ保存」か、`python tools/mouse.py --port COM5 listen --seconds 60 --save`(届いた行を全部 `logs/日時_listen.txt` に残す)で残す
@@ -58,7 +58,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    - `software/bootloader/` で `STM32_Programmer_CLI -c port=SWD -w build/Release/KOGUMA-Mk4-bootloader.hex -v -rst`
    - STM32CubeProgrammer を入れてあるなら: 右上で **ST-LINK** → **Connect** → 左の **Erasing & programming** → **File path** に `software/bootloader/build/Release/KOGUMA-Mk4-bootloader.hex` → **Start Programming** → **Disconnect**
 4. 書けたと出たら(「File download complete」など)、機体の電源を入れ直す
-5. シリアルの画面を開く(COM5、115200)
+5. シリアルの画面を開く(COM5、1000000)
 
 **成功のしるし**
 - 状態の LED 0(D114、前の LED の左)が速く点滅する(走るプログラムがまだないので、ブートローダが書き込みを待っている)
@@ -66,7 +66,8 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 
 **だめなとき**
 - Connect できない → 線を確かめる(J7 は 1 3.3V、2 UART_TX、3 NRST、4 SWCLK、5 GND、6 SWDIO)。それでもだめなら、**TP4 を 3.3V につないだまま電源を入れて** Connect する(BOOT0 を H にして、Flash のプログラムを動かさない。`docs/pinmap.md`)
-- `#BOOT ready` が出ない → COM の番号、115200 になっているか。ブートローダの送る線は PB6 → J7 の 2 番
+- `#BOOT ready` が出ない → COM の番号、1000000(1Mbaud)になっているか。ブートローダの送る線は PB6 → J7 の 2 番
+- 線も速さも合っているのに文字が化ける・出ない → STLINK の仮想 COM ポートが 1Mbaud を使えていないかもしれない。出た文字を Claude に見せる(速さは、機体の `App/drv/uart.c`・ブートローダの `App/boot_uart.c`・HY0020・PC の道具の 4 か所で決めている。`App/drv/uart.c` の「速さ」)
 
 ## 4. 走るプログラムを書く(PC から UART で)
 
@@ -154,6 +155,9 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    - シリアルに `MOTOR_ID,voltage_V,i_L_mA,i_R_mA,v_L_mm_s,v_R_mm_s` の表が出る(0.5〜2.0V を段ごとに)
    - よい: 電圧が + のとき、**どちらのタイヤも前に進む向きに回り**、`v_L`・`v_R` が + になる。電圧に比べて速さがだいたい比例する
    - 後ろに回ったら: `App/config/robot_params.h` の `MOTOR_LEFT_SIGN`・`MOTOR_RIGHT_SIGN`
+   - **`i_L`(`i_R`)と `v_L`(`v_R`)の符号が食い違ったら、ここで止める**(電流を測る向きが逆。このまま 3 の電流の制御を使うと、電流が増える向きに働いて止まらない)。
+     回路図どおりなら起きない(2026-11-30 に `motor.kicad_sch` と MP6551・INA241 のデータシートで確かめた)。起きたら基板の配線が違うので、
+     `App/drv/current.c` の `CURRENT_SENSE_LEFT_SIGN`(右は `CURRENT_SENSE_RIGHT_SIGN`)を −1 にして、この 2 をやり直す。出た表は Claude にも見せる
    - この表を `logs/` に残す(`#BEGIN 〜 #END` の形ではないので、自動では保存されない。走らせる前に別のターミナルで `python tools/mouse.py --port COM5 listen --seconds 120 --save` を動かしておくか、ビューアの「ぜんぶ保存」)→ Claude が巻線の抵抗 R と Ke を計算し、`robot_params.h` とシミュレーションのモデルを実測の値にする
 3. **電流のステップの応答**: モード4 No.14 → 終わったら `python tools/mouse.py --port COM5 log`(kind=current のログ)
    - よい: 目標の 500mA に 1ms くらいで追いつき、行きすぎ・ゆれが小さい
@@ -192,5 +196,26 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 6. **向きの基準のリセットをくらべる**: 最短走行が走れるようになったら、`set ctrl.heading_reset 1`(初め)と `0` で同じ最短走行を何回か走らせ、ターンのあとの向き・柱とのすきまをくらべる
    - シミュレーションでは、ジャイロのかたよりには効き(ぶつかった数 28 → 11)、倍率がずれていると逆に悪くなった(61 → 76)。7 章でジャイロの倍率を合わせてからくらべる
    - センサのゆれが大きいと、リセットはほとんど起きない(README の「迷路を通しで走るシミュレーション」)。ログの `wall` が 3 のところで、`s_L`・`s_R` のゆれの大きさも見る
+
+## 11. 最短走行のターンを合わせる(2026-11-30)
+
+大回り・斜めのターンの前距離・後距離は、ターンの途中でタイヤが滑る分だけずれる。PC の `tools/tune.py` で合わせる。
+止まったところで、機体が壁センサで出口のずれを測って返す(`#BEGIN TURN_EXIT`。`docs/log.md` の 5.1)。
+
+**置き方**: 区画のまん中で止まるターン(大回り 90°・180°、斜め出 45°・135°)は、**止まる区画の左・右・前に壁を置く**。ほかは柱だけの広い所。
+どこで止まるかは `App/sys/turn_test.c` の「置き方」(大回り 90° はスタート区画に北向きに置いて (−2, 2) で西向き、大回り 180° は (−1, 0) で南向き)。
+
+1. **滑りの係数を決める**: 大回り 90° と 180° を 2 回ずつ(合わせて 4 回)走らせる。1 回ごとに「機体を置いて、前センサに手をかざして離す」と出るので、そのとおりにする
+   - `python tools/tune.py --port COM5 fit --save`
+   - よい: 「合わない分」がどれも 1.5mm より小さい。係数が機体に残り(`slip.creep`・`slip.angle`)、そのあとは機体が、どの組・どの速さのターンでも前距離・後距離を自分で直す(`App/ctrl/turn_slip.c`)
+   - `[注意] 合わない分が …` と出たら、滑りの式がこの機体に合っていない。係数は残らないので、2 で 1 つずつ合わせ、出た表を Claude に見せる
+   - 組 1〜6 の全部で、機体が足す分を見るとき: `python tools/tune.py --port COM5 fit --all-sets`
+   - 大回り 180° の横のずれ(幅)は前距離・後距離では直せない。出てくる `BIG180_WIDTH_ADJUST_MM` の値を Claude に渡す(`test_turn --calc` で作り直す)
+2. **1 つずつ確かめる**: 測れるターンを 1 回ずつ。ずれが 1mm より大きければ、くり返して合わせる(残ったずれの分だけが `turn.*` に入る)
+   - `python tools/tune.py --port COM5 big90`
+   - `python tools/tune.py --port COM5 out45 --save`(合ったら機体に残す)
+   - 測るたびに値が行ったり来たりするときは `--gain 0.5` を付ける
+   - 斜めの上で止まるターン(`in45`・`in135`・`v90`)は壁センサで測れないので、1 の係数に任せる。モード3 で走らせて、ログで見る
+3. 結果は `logs/` に残る(`…_tune_fit.txt`・`…_tune_<ターン>.txt`・`…_turn_exit.txt`)
 
 ここまで来たら、あとはモードごとの調整です(README の「実装の進め方」の表の「実機で確かめること」)。

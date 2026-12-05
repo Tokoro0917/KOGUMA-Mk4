@@ -39,6 +39,7 @@
  *     No.6 斜め出 135° ：(0, 1) のまん中で西を向く → 1 区画進んで (−1, 1) のまん中で止まる
  *     No.7 V90°        ：(0, 1) の東の辺のまん中で北西を向く → 斜めに 1 つ進んで (0, 1) の北の辺のまん中で止まる
  * 通るところに壁や柱があるとぶつかるので、迷路の中ではなく、柱だけ（または何もない）の広いところで走らせる。
+ * ただし、区画のまん中で止まるターン（No.1・2・5・6）は、止まる区画の左・右・前にだけ壁を置く（下の「出口のずれを壁センサで測る」）。
  * 止まった位置・向きがずれていたら、そのターンの前距離・後距離（config/turn_params.h）を直す。
  * ターンの調整（No.1〜7）では、斜めの補正（ctrl/control.c）を入れない（補正で曲がると、ターンのずれと混ざるため）。
  *
@@ -62,18 +63,37 @@
  * (0, 0) の東・(1, 0) の北・(1, 1) の東・(2, 1) の北・(2, 2) の東・(3, 2) の北）には壁を置かず、7 区画のほかの辺には
  * 全部壁を置く。止まるのは (3, 2) の北の辺のまん中。
  * 迷路の外の壁（南の端）にお尻が当たるので、迷路の角ではなく、まん中のあいているところに作る。
+ *
+ * ■ 出口のずれを壁センサで測る（MK4 で足した。2026-11-30、ユーザーの決定。docs/ble.md の 5 章）
+ * 区画のまん中で止まるターン（No.1 大回り 90°、No.2 大回り 180°、No.5 斜め出 45°、No.6 斜め出 135°）は、
+ * **止まる区画の左・右・前に壁を置いて**走らせる（上の「置き方」の止まる区画。そこへ入ってくる辺には置かない）。
+ * 止まる直前の 1 区画は横の壁の補正を入れない（stop_after_cell()）ので、ずれは直されずに残る。
+ * 止まったら 0.2 秒待ってから 0.2 秒、壁センサの距離と、向きのずれ（目標の向き − ジャイロの角度）を平均して、
+ * #BEGIN TURN_EXIT 〜 #END TURN_EXIT で出す（print_exit_result()。モード7 No.1 でも出す）:
+ *   left_shift_mm       区画のまん中から、左へずれた量 [mm]（左右の壁があれば (右 − 左) ÷ 2、片方だけならその壁から）
+ *   front_gap_mm        前の壁までの距離 − 84mm。+ なら手前で止まった（後距離が短い）、− なら行き過ぎた
+ *   wall_angle_deg      前の壁に対する向きのずれ [deg]。+ なら左回りにずれた（左前のほうが前の壁から遠い）
+ *   imu_angle_error_deg 目標の向き − ジャイロの角度 [deg]（制御が向きに付いていけたか）
+ *   wall_L・wall_R・wall_F  壁を見ていたか（1 = 見ていた。0 の向きの値は使えない）
+ * 斜めの上で止まるターン（No.3・4・7）は、まわりの壁が斜めなので、壁センサでは測れない（向きのずれだけ出す）。
  */
 #include "sys/turn_test.h"
 
+#include <math.h>
 #include <stdbool.h>
+#include <stdio.h>
 
 #include "config/run_params.h"
 #include "config/turn_params.h"
+#include "ctrl/control.h"
 #include "ctrl/run.h"
+#include "ctrl/wall_ctrl.h"
+#include "ctrl/wall_dist.h"
 #include "drv/fan.h"
 #include "drv/timebase.h"
 #include "sys/failsafe.h"
 #include "sys/log.h"
+#include "sys/output.h"
 #include "sys/params.h"
 #include "sys/suction.h"
 #include "sys/ui.h"
@@ -86,6 +106,29 @@
 #define TURN_TEST_SUCTION_WAIT_MS 500      /* 吸引を上げてから、走り出す前に待つ時間 [ms]（ファンの回り方を落ち着かせる） */
 #define DIAG_TEST_STEPS           6        /* 斜めの直進のテスト（No.8・9）で進む、斜めの直進の数（6 つで 764mm） */
 #define DIAG_TEST_SPEED_MM_S      SHORTEST4_DIAG_MAX_SPEED_MM_S  /* 同じく、速さ [mm/s]（最短走行 No.4 の斜めと同じ 800） */
+#define EXIT_SETTLE_MS            200      /* 止まってから測り始めるまで待つ時間 [ms]（機体のゆれが収まるのを待つ） */
+#define EXIT_MEASURE_COUNT        100      /* 出口のずれを測る回数（EXIT_MEASURE_STEP_MS ごと。0.2 秒） */
+#define EXIT_MEASURE_STEP_MS      2
+#define FRONT_SPOT_SPACING_MM     78.0f    /* 前の 2 本が前の壁に当たる所の、左右の間隔 [mm]（区画のまん中で約 ±39mm。docs/spec.md の「壁センサ」） */
+#define RAD_TO_DEG                (180.0f / 3.14159265f)
+
+/* 最後に測った出口のずれ（先頭のコメントの「出口のずれを壁センサで測る」）。電源を切ると消える */
+typedef struct {
+  bool valid;               /* 測ったか（フェイルセーフで止まったときは測らない） */
+  int number;               /* モード3 の No. */
+  int turn_set;             /* 走らせた組 */
+  bool on_diag;             /* 斜めの上で止まった（壁センサでは測れない） */
+  bool wall_left;           /* 左・右・前の壁を見ていたか */
+  bool wall_right;
+  bool wall_front;
+  float left_mm;            /* 壁までの距離 [mm]（平均） */
+  float right_mm;
+  float front_left_mm;
+  float front_right_mm;
+  float imu_angle_error_deg;  /* 目標の向き − ジャイロの角度 [deg]（平均） */
+} exit_result_t;
+
+static exit_result_t s_exit = {0};
 
 /* 吸引を上げ、制御とログを始める（まだ動かない）。start_on_diagonal は、北東を向けて置いたか（No.5〜9） */
 static void prepare(bool start_on_diagonal)
@@ -130,6 +173,111 @@ static void stop_after_diag(float speed_mm_s)
 static void run_one_turn(run_fast_turn_t turn)
 {
   run_fast_turn(turn, true, run_fast_turn_speed_mm_s(turn));
+}
+
+/* 止まったところで、出口のずれを測って s_exit に入れる（先頭のコメントの「出口のずれを壁センサで測る」） */
+static void measure_exit(int number, bool on_diag)
+{
+  ui_wait_ms(EXIT_SETTLE_MS);
+  float left_mm = 0.0f;
+  float right_mm = 0.0f;
+  float front_left_mm = 0.0f;
+  float front_right_mm = 0.0f;
+  float imu_error_deg = 0.0f;
+  for (int i = 0; i < EXIT_MEASURE_COUNT; i++) {
+    left_mm = left_mm + wall_ctrl_get_left_mm();
+    right_mm = right_mm + wall_ctrl_get_right_mm();
+    front_left_mm = front_left_mm + wall_ctrl_get_front_left_mm();
+    front_right_mm = front_right_mm + wall_ctrl_get_front_right_mm();
+    imu_error_deg = imu_error_deg + control_get_angle_error_deg();
+    ui_wait_ms(EXIT_MEASURE_STEP_MS);
+  }
+  s_exit.valid = true;
+  s_exit.number = number;
+  s_exit.turn_set = (int)params_get(PARAM_TURN_TEST_SET);
+  s_exit.on_diag = on_diag;
+  s_exit.wall_left = wall_ctrl_has_wall_left();
+  s_exit.wall_right = wall_ctrl_has_wall_right();
+  s_exit.wall_front = wall_ctrl_has_wall_front();
+  s_exit.left_mm = left_mm / EXIT_MEASURE_COUNT;
+  s_exit.right_mm = right_mm / EXIT_MEASURE_COUNT;
+  s_exit.front_left_mm = front_left_mm / EXIT_MEASURE_COUNT;
+  s_exit.front_right_mm = front_right_mm / EXIT_MEASURE_COUNT;
+  s_exit.imu_angle_error_deg = imu_error_deg / EXIT_MEASURE_COUNT;
+}
+
+/* 区画のまん中から、左へずれた量 [mm]。左右の壁があれば両方から、片方だけならその壁から。どちらもなければ 0 */
+static float exit_left_shift_mm(void)
+{
+  if (s_exit.wall_left && s_exit.wall_right) {
+    return (s_exit.right_mm - s_exit.left_mm) / 2.0f;
+  }
+  if (s_exit.wall_left) {
+    return WALL_DIST_CENTER_MM - s_exit.left_mm;
+  }
+  if (s_exit.wall_right) {
+    return s_exit.right_mm - WALL_DIST_CENTER_MM;
+  }
+  return 0.0f;
+}
+
+/* 前の壁までの距離 − 84mm(+ なら手前で止まった)。前の壁がなければ 0 */
+static float exit_front_gap_mm(void)
+{
+  if (!s_exit.wall_front) {
+    return 0.0f;
+  }
+  return (s_exit.front_left_mm + s_exit.front_right_mm) / 2.0f - WALL_DIST_CENTER_MM;
+}
+
+/* 前の壁に対する向きのずれ [deg](+ なら左回りにずれた)。左前と右前の距離の差を、当たる所の間隔で割って角度にする。
+ * 前の壁がなければ 0 */
+static float exit_wall_angle_deg(void)
+{
+  if (!s_exit.wall_front) {
+    return 0.0f;
+  }
+  return atan2f(s_exit.front_left_mm - s_exit.front_right_mm, FRONT_SPOT_SPACING_MM) * RAD_TO_DEG;
+}
+
+/* bool を 0・1 にする(printf で出すため) */
+static int to_01(bool value)
+{
+  if (value) {
+    return 1;
+  }
+  return 0;
+}
+
+/* 最後に測った出口のずれを出す（ターンのあとすぐと、モード7 No.1）。斜めの上で止まったときは、壁の値を 0 にする */
+void turn_test_print_last_result(void)
+{
+  if (!s_exit.valid) {
+    return;
+  }
+  float left_shift_mm = 0.0f;
+  float front_gap_mm = 0.0f;
+  float wall_angle_deg = 0.0f;
+  int wall_left = 0;
+  int wall_right = 0;
+  int wall_front = 0;
+  if (!s_exit.on_diag) {
+    left_shift_mm = exit_left_shift_mm();
+    front_gap_mm = exit_front_gap_mm();
+    wall_angle_deg = exit_wall_angle_deg();
+    wall_left = to_01(s_exit.wall_left);
+    wall_right = to_01(s_exit.wall_right);
+    wall_front = to_01(s_exit.wall_front);
+  }
+  printf("\r\n#BEGIN TURN_EXIT no=%d set=%d diag=%d\r\n", s_exit.number, s_exit.turn_set, to_01(s_exit.on_diag));
+  output_block_start();  /* ここから確かめの数を数える(#END の行の crc・len。docs/ble.md の 4.1) */
+  printf("left_shift_mm,front_gap_mm,wall_angle_deg,imu_angle_error_deg,wall_L,wall_R,wall_F,"
+         "left_mm,right_mm,front_left_mm,front_right_mm\r\n");
+  printf("%.1f,%.1f,%.2f,%.2f,%d,%d,%d,%.1f,%.1f,%.1f,%.1f\r\n",
+         left_shift_mm, front_gap_mm, wall_angle_deg, s_exit.imu_angle_error_deg,
+         wall_left, wall_right, wall_front,
+         s_exit.left_mm, s_exit.right_mm, s_exit.front_left_mm, s_exit.front_right_mm);
+  output_block_end("TURN_EXIT");
 }
 
 /* 終わったことを LED で知らせる。フェイルセーフで止まったときは、スイッチが押されるまで待って解除する */
@@ -220,10 +368,18 @@ void turn_test_run(int number)
   run_fast_end_open_area();  /* 止まるところでは、今までどおり向きを戻さない（止まったときの向きでターンを見る） */
 
   /* 止まる */
-  if (ends_on_diag(turn)) {
+  bool on_diag = ends_on_diag(turn);
+  if (on_diag) {
     stop_after_diag(speed_mm_s);
   } else {
     stop_after_cell(speed_mm_s);
+  }
+
+  /* 出口のずれを測って出す（吸ったまま、止まった形で測る。フェイルセーフで止まったときは測らない） */
+  s_exit.valid = false;
+  if (!failsafe_is_stopped()) {
+    measure_exit(number, on_diag);
+    turn_test_print_last_result();
   }
 
   fan_stop();  /* 吸引を止める（フェイルセーフで止まったときは、もう止まっている） */

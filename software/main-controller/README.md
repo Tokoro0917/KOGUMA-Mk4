@@ -13,6 +13,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 - コマンドで動かす道具: [tools/mouse.py](tools/mouse.py)(状態・コマンド・走らせてログを取る・書き込み・ログのまとめ。Claude が作者の PC の上で動かせるように作った)。試すときは、にせの機体 [tools/fake_mouse.py](tools/fake_mouse.py) を相手にする([test/check_bringup_commands.py](test/check_bringup_commands.py) が、BRINGUP.md の PC の命令を、にせの機体で全部打ってみる。CI でも走る)
 - 実機の出力を残すフォルダ: [logs/](logs/README.md)(ビューア・`mouse.py` が保存する。`git logs` で GitHub に送る: [tools/push_logs.sh](tools/push_logs.sh))
 - 壁までの距離の表を作る道具: [tools/wall_table.py](tools/wall_table.py)(`mouse.py sensor` で保存したセンサ値の記録から、表と、横の壁の補正の強さを出す。BRINGUP.md の 10 章)
+- ターンの前距離・後距離を合わせる道具: [tools/tune.py](tools/tune.py)(`run turn_test` で走らせ、届いた `TURN_EXIT` から次の値を計算してくり返す。`fit` なら大回り 90°・180° の 2 本から滑りの係数を決めて機体に残す。機体はどの組・どの速さのターンでも前距離・後距離を自分で直す(`App/ctrl/turn_slip.c`)。PC の計算は [tools/turn_slip.py](tools/turn_slip.py)。2026-11-30)
 - コードの書き方: リポジトリの一番上の [CLAUDE.md](../../CLAUDE.md)(ToraNeko と同じ)
 
 
@@ -40,7 +41,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | | 2 | U ターン | 前の区画が行き止まり | 同上 |
 | | 3 | その場 180° 旋回 | 区画のまん中 | 同上 |
 | | 4 | 壁合わせだけ | 前に壁がある向き。スイッチを 1 秒以上押し続けて始める | 同上 |
-| **3 最短走行のターン調整**(左だけ。組は `set turn.test_set`、初めは組 1) | 1〜7 | 大回り 90°・180°、斜め入り 45°・135°、斜め出 45°・135°、V90° | ToraNeko と同じ置き方 | モード7 No.1。`run turn_test <No.> turn.big90.post_mm=2.5` のように、前距離・後距離に足す分を変えて PC から走らせ、ログを受ける |
+| **3 最短走行のターン調整**(左だけ。組は `set turn.test_set`、初めは組 1) | 1〜7 | 大回り 90°・180°、斜め入り 45°・135°、斜め出 45°・135°、V90° | ToraNeko と同じ置き方。**No.1・2・5・6 は止まる区画の左・右・前に壁を置く**(出口のずれを壁センサで測る。2026-11-30) | 止まったらすぐ `#BEGIN TURN_EXIT`(横・前・向きのずれ。`docs/log.md` の 5.1)、モード7 No.1 でも。`run turn_test <No.> turn.big90.post_mm=2.5` のように、前距離・後距離に足す分を変えて PC から走らせ、ログと `TURN_EXIT` を受ける |
 | | 8・9 | 斜めの直進のテスト(補正なし・あり) | 同上 | 同上 |
 | **4 実験用** | 1〜13 | 加速度テスト(574mm。No.1〜5 は吸引なし 2000〜4000mm/s²、No.6〜13 は吸引あり 4000〜21000mm/s²) | スタート区画に、お尻を後ろの壁に付けて置く | モード7 No.1 |
 | | **14** | **電流のステップの応答**(左右に 500mA を 0.2 秒。電流のログ 20kHz) | **タイヤを浮かせる** | `get log`(kind=current) |
@@ -75,7 +76,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | クロック | HSE 10MHz → 240MHz | 上限は 250MHz。TIM1 の 80kHz・20kHz が割り切れる |
 | 時刻の元 | TIM1(モーターの PWM 80kHz、センターアラインド) | 20kHz で ADC1・ADC2 の injected を起動 → **ADC2 の割り込みが 20kHz の処理**(電流の制御・壁センサの順番)→ 5 回に 1 回 TIM6 の割り込みで **4kHz の処理**(エンコーダ・IMU・速度・角度の制御) |
 | DMA | **使わない**(2026-11-28) | ADC は injected、SPI は 4kHz の処理で直接、UART は割り込み(`CUBEMX_SETUP.md` の 0 章) |
-| UART | USART1(PB6・PB7)、115200bps、送る・受ける | 有線(TP1)と BLE を同じ 1 本で。XON・XOFF を見る |
+| UART | USART1(PB6・PB7)、**1Mbaud**(2026-11-30)、送る・受ける、FIFO あり、割り込みの優先度 1 | 有線(TP1)と BLE を同じ 1 本で。XON・XOFF を見る。ブートローダ・HY0020・PC の道具も同じ速さ(`App/drv/uart.c` の「速さ」) |
 | 迷路 | **クラシック 16 × 16、1 区画 180mm** | ToraNeko(ハーフ 32 × 32、90mm)から直した |
 | 機体の値 | タイヤ 24mm の機体(t24) | `config/robot_params.h` |
 
@@ -97,6 +98,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | `App/sys/cmd.c`・`params.c` | コマンドと、コマンドで変える値・Flash への保存 |
 | `App/sys/motor_test.c`・`encoder_cal.c` | モード4 No.14・15、モード6 No.5 |
 | `test/test_current.c`・`test_cmd.c`・`test_uart.c` | 電流の制御、コマンド、UART(本物の `drv/uart.c`。2026-11-29)の PC のテスト |
+| `App/ctrl/turn_slip.c` | ターンの滑りで出口がずれる分を打ち消す前距離・後距離の計算(`slip.creep`・`slip.angle`。`docs/control.md` の「ターン中の滑り」) |
 | `test/sim_control.c`・`tools/sim_sweep.py`・`sim_plot.py` | 制御のシミュレーション(1 つの動き。機体のモデルで、制御の係数を確かめる。2026-11-29) |
 | `test/sim_maze.c`・`tools/sim_maze_plot.py` | 迷路を通しで走るシミュレーション(探索 → 最短走行。壁センサのモデルも入れて、実機と同じ走る手順・探索・壁の読み方を走らせる。2026-11-29) |
 
@@ -218,13 +220,13 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 ## 実装の進め方
 
 各ステップで「ToraNeko の該当するコードを読む → MK4 で変える点を決める → 作る → 実機・PC で確かめる」。中身は [../../docs/software.md](../../docs/software.md) の13章。
-**2026-11-28: 0〜13 のコードを一通り書いた**(ユーザー: 全部を順に)。PC のテスト(`test/` の `make`、11 本)とビルド(警告 0)まで。**実機は全部これから**なので、下の「確かめること」を順に試す。
+**2026-11-28: 0〜13 のコードを一通り書いた**(ユーザー: 全部を順に)。PC のテスト(`test/` の `make`、11 本)とビルド(警告 0)まで。**実機は全部これから**なので、下の「確かめること」を順に試す。手順は [BRINGUP.md](BRINGUP.md)。
 
 | # | 内容 | 状態 | 実機で確かめること |
 |---|---|---|---|
 | 0 | `Core/`(240MHz、LDO・VOS0) | 書いた | 書き込めて動く(ブートローダ → 0x08010000)。だめなら TP4 で復旧 |
 | 1 | LED・ブザーとシリアル | 書いた | 起動の表示(`KOGUMA-Mk4 boot`)、ロード中、音 |
-| 2 | TIM1 と 20kHz・4kHz の処理 | 書いた | 処理の時間と間隔(`scheduler_take_stats`) |
+| 2 | TIM1 と 20kHz・4kHz の処理 | 書いた | 処理の時間と間隔(`stats` のコマンド。BRINGUP.md の 6 章) |
 | 3 | エンコーダ(MT6835) | 書いた | 手で回した向き(`ENCODER_*_SIGN`)、CRC のエラー 0、校正(モード6 No.5) |
 | 4 | IMU(LSM6DSR) | 書いた(ToraNeko のまま、6660 回) | 回したときの符号、静止のノイズ |
 | 5 | モーターの PWM と電流の読み取り | 書いた | 回る向き(`MOTOR_*_SIGN`)、0A の値、電流の向き |
@@ -235,7 +237,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | 9 | 探索走行、モード、ログ、フェイルセーフ、保存 | 書いた | 16 × 16 で通す。電源を切っても迷路が残る |
 | 10 | コマンドと値の保存 | 書いた(`get params` で一覧) | `set` → `save` → 入れ直しても残る |
 | 11 | BLE | `@link` を見て状態の LED 0 に出す。走り終わりに自動で送る | 無線で同じことができる |
-| 12 | ターンの自動調整 | `run turn_test <No.> turn.<ターン>.pre_mm=… post_mm=…` で走り、ログが戻る | PC から値を変えてくり返す |
+| 12 | ターンの自動調整 | `run turn_test <No.> turn.<ターン>.pre_mm=… post_mm=…` で走り、ログと出口のずれ(`TURN_EXIT`)が戻る。PC の `tools/tune.py` が次の値を計算してくり返す(にせの機体で試した) | `tune.py` で、ずれが 1mm より小さくなる |
 | 13 | ブートローダと無線の書き込み | 走るプログラムの側(0x08010000、`fw begin` で印を書いてリセット、起動の `#STATUS`)も書いた | `fw.py`・ビューアで書ける |
 
 2026-11-29 に足したもの: 探索の判断のログ(`get explore`)、ログを Flash に残す(走り終わりに自動。電源を入れ直しても `get log`・`get explore` で出せる)、ターンの前距離・後距離を `set` で変える(`turn.*`)、電池の電流の見張り(7.5A)・モーターの温度の見張り(I²t)・回生の制限(`ctrl/current_ctrl.c`)、速さのフィードバックに加速度を使う切り替え(`set ctrl.use_accel 1`)、吸引探索(モード0 No.7・8)。

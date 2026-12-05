@@ -32,6 +32,11 @@
 | `fw end` | `#OK fw end` | 全体の CRC32 を確かめ、合えば先頭の 1KB を書いて、走るプログラムへ |
 | `status` | `#BOOT ready` | ブートローダにいることを知らせる |
 
+**中身は 4KB ためてから書く**(2026-11-30。UART を 1Mbaud にしたため): Flash を書いているあいだ(16 バイトで 31µs、長いと 100µs)は、
+同じバンク 1 にいる CPU が止まり、文字を受けられない(1Mbaud では 100µs に 10 文字届く)。PC は 4KB の区切りを越えるまでの行を送ったら
+`#OK fw <位置>` を待つので、`fw` の行の中身は RAM にため、まとまりの最後の行を受けたところでまとめて書いてから返事をする(`App/boot_lines.c`)。
+返事が PC に届かずにまとまりごと送り直されたときは、書かずに同じ返事を返し直す(前は返し直さず、PC が 3 回でやめていた)。
+
 **書いている途中で切れても、こわれたプログラムに飛ばない工夫**: `fw begin` で先に全部消し、先頭の 1KB(ベクタテーブル)は RAM にためておいて、
 `fw end` で CRC が合ったときだけ最後に書く。途中で切れると先頭が消えたままなので、次の起動で「正しくない」になり、書き込みを待つ。
 同じ行が送り直されても、Flash に同じ中身があれば書かずに進む(H562 の Flash は、一度書いた 16 バイトを消さずに書き直せないため)。
@@ -43,7 +48,7 @@
 | `App/boot_main.c` | 起動したときの判断、書き込みの待ち、LED |
 | `App/boot_lines.c` | 受けた行の処理(fw begin・fw・fw end・status) |
 | `App/boot_flash.c` | Flash を消す・書く・CRC、走るプログラムが正しいか、走るプログラムへ移る |
-| `App/boot_uart.c` | USART1(PB6・PB7、115200)。1 文字ごとの割り込みでリングバッファに |
+| `App/boot_uart.c` | USART1(PB6・PB7、1Mbaud、FIFO あり)。割り込みで、届いた文字を HAL を通さずに読み、リングバッファに(起動のままの 32MHz では、HAL の処理が 1Mbaud に間に合わないため) |
 | `App/base64.c`・`App/crc32.c` | base64 を戻す、CRC32(zlib と同じ) |
 | `App/boot_config.h` | 番地・大きさ・時間 |
 | `Core/` | 割り込み(SysTick・USART1)、ST の起動のコード(`startup_stm32h562xx.s`、`system_stm32h5xx.c`)、HAL の設定 |
@@ -64,7 +69,18 @@ cmake --preset Release && cmake --build --preset Release
 できるもの: `build/Release/KOGUMA-Mk4-bootloader.elf`・`.hex`・`.bin`。大きさ(2026-11-28)は Release で 19KB、Debug で 36KB(64KB の中)。
 いるもの: arm-none-eabi-gcc、CMake、Ninja(VS Code の STM32Cube の拡張で入るもの)。
 
-PC の道具とブートローダの行の処理は、PC の上で試した(`boot_lines.c`・`base64.c`・`crc32.c` を PC でコンパイルし、Flash を配列にして、
+**行の処理の試験**(`test/`。2026-11-30): `App/boot_lines.c` を PC でコンパイルし(Flash は配列)、`tools/fw.py` と同じ送り方で、
+行を落とす・返事が届かない、などの 6 つの場合に、最後まで書けて CRC が合うこと、Flash に書くのが 1 まとまりに 1 回だけであることを見る。
+
+```bash
+cd software/bootloader/test
+cc -std=c11 -Wall -Wextra -I../App -o test_lines test_lines.c ../App/boot_lines.c ../App/base64.c ../App/crc32.c
+python3 run_test.py ./test_lines
+```
+
+「すべて成功」と出れば合っている。
+
+前に、PC の道具とブートローダの行の処理を、PC の上で試した(`boot_lines.c`・`base64.c`・`crc32.c` を PC でコンパイルし、Flash を配列にして、
 `tools/fw.py --port socket://localhost:5000` で 50KB を送る。行を落とさないとき・途中の行を落としたとき・最後の行を落としたときに、書けた中身が元と同じ)。**実機では未確認。**
 
 ## PC で試す(2026-11-29)
