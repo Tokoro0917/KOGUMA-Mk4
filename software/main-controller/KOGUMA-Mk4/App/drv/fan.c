@@ -1,10 +1,10 @@
 /*
  * fan.c
- * 吸引ファン(モーター NFP-D8620。TIM16 CH1 の PWM、PB8。N チャネル MOSFET で、電池からローサイドで回す)と、ファンの電流
+ * 吸引ファン(モーター NFP-D8620。TIM3 CH2 の PWM、PB5(2026-12-03 に TIM16・PB8 から)。N チャネル MOSFET で、電池からローサイドで回す)と、ファンの電流
  * ToraNeko.Mk3 の App/drv/fan.c から(2026-11-28)。ファンの電流の読み取りを足した
  *
  * ■ PWM
- * TIM16 は 240MHz で 0〜2999 を数える(80kHz。モーターの TIM1 と同じ周期。Core/Src/tim.c)。
+ * TIM3 は 240MHz で 0〜2999 を数える(80kHz。モーターの TIM1 と同じ周期。Core/Src/tim.c)。
  * 比べる数(CCR)より小さいあいだ High を出し、そのあいだ MOSFET が ON になってファンに電池の電圧がかかる。
  * CCR を 0 にすると止まり、3000 にすると、ずっと ON になる。
  *
@@ -18,8 +18,10 @@
  *
  * ■ ファンの電流
  * ADC1 の regular の 1 本(FAN_ISENSE、PB0)。20kHz の処理で読み、次の変換を始める。
- * シャントの電圧を RC で平均したものなので、さらに 20 回(1ms)足して平均する(12 ビットで 1A ≒ 12 カウントと粗いため)。
- * シャントは 10mΩ(仮。docs/spec.md の「ファンの電流の計測」。回路図で確かめる)。
+ * シャントの電圧を RC で平均したものなので、さらに 20 回(1ms)足して平均する(細かいゆれを減らすため)。
+ * シャントは R43 の 47mΩ(2026-11-30 に 10mΩ から替えた。docs/spec.md の「ファンの電流の計測」)。1A で 47mV、約 58 カウント。
+ * 読めるのは「電池から出るファンの電流」(PWM の ON のあいだだけシャントに流れるので、その平均)。
+ * ファンのモーターに流れている電流は、これを ON の割合で割ったもの。
  */
 #include "drv/fan.h"
 
@@ -30,11 +32,11 @@
 #include "main.h"
 #include "tim.h"
 
-#define FAN_PWM_PERIOD    3000   /* TIM16 が 1 周で数える数(ARR 2999 + 1) */
+#define FAN_PWM_PERIOD    3000   /* TIM3 が 1 周で数える数(ARR 2999 + 1) */
 #define FAN_LIMIT_V       7.4f   /* ふだんの上限 [V](モーターの定格) */
 #define FAN_HIGH_LIMIT_V  8.5f   /* 最短走行のときの上限 [V](案) */
 #define FAN_BATTERY_MIN_V 5.0f   /* 電池の電圧がこれより低く読めたら回さない(まだ測れていない、など) */
-#define FAN_SHUNT_MOHM    10.0f  /* ファンの電流を測るシャント [mΩ](仮) */
+#define FAN_SHUNT_MOHM    47.0f  /* ファンの電流を測るシャント [mΩ](回路図の R43。2026-12-03 に 10 から直した) */
 #define ADC_MV_PER_COUNT  (3300.0f / 4096.0f)
 #define FAN_AVERAGE_COUNT 20     /* ファンの電流を平均する回数(20kHz で 1ms) */
 
@@ -53,8 +55,8 @@ static volatile float s_current_mA = 0.0f;    /* 平均したファンの電流 
 void fan_init(void)
 {
   s_target_v = 0.0f;
-  __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, 0);
-  HAL_TIM_PWM_Start(&htim16, TIM_CHANNEL_1);
+  __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, 0);
+  HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
   HAL_ADC_Start(&hadc1);  /* ファンの電流(regular)の最初の変換 */
 }
 
@@ -93,8 +95,8 @@ void fan_allow_high_voltage(bool on)
 void fan_stop(void)
 {
   s_target_v = 0.0f;
-  if (htim16.Instance != NULL) {  /* 起動の途中(TIM16 をまだ用意していない)で困ったときに呼ばれても大丈夫なように */
-    __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, 0);
+  if (htim3.Instance != NULL) {  /* 起動の途中(TIM3 をまだ用意していない)で困ったときに呼ばれても大丈夫なように */
+    __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, 0);
   }
 }
 
@@ -121,14 +123,14 @@ void fan_update(void)
     s_target_v = 0.0f;  /* フェイルセーフで止めている(s_locked のコメント) */
   }
   if (s_target_v <= 0.0f || battery_v < FAN_BATTERY_MIN_V) {
-    __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, 0);
+    __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, 0);
     return;
   }
   int on_count = s_target_v / battery_v * FAN_PWM_PERIOD + 0.5f;  /* 0.5 を足して、四捨五入する */
   if (on_count > FAN_PWM_PERIOD) {
     on_count = FAN_PWM_PERIOD;
   }
-  __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, on_count);
+  __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, on_count);
 }
 
 /* 20kHz の処理から呼ぶ(割り込みの中)。ファンの電流を読んで足し、次の変換を始める。20 回たまったら平均する */

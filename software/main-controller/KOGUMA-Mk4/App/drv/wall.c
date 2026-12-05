@@ -66,6 +66,13 @@ void wall_init(void)
   HAL_ADCEx_InjectedStart(&hadc1);
 }
 
+/* 発光を全部消す。マイコンを止める前(sys/scheduler.c の scheduler_sleep_forever())に、20kHz の処理を止めてから呼ぶ
+ * (止めたあとはピンがそのまま残るので、点いたままにならないように) */
+void wall_all_leds_off(void)
+{
+  set_led(0);
+}
+
 /* 受光 num(1〜4)の、今の変換の値を読む。
  * ADC1 の順番 1〜4 は FL・L・R・FR なので、受光の番号(FL・R・L・FR)から順番を選ぶ */
 static uint16_t read_sensor(int num)

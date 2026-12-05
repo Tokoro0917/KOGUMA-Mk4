@@ -58,7 +58,7 @@ FIXED = {'STM32H562RGVx': 'ST STM32H562RGV6', 'MP6551GQB': 'MPS MP6551GQB', 'INA
          'SMF13A': 'Littelfuse SMF13A', 'PMEG40T30ERX': 'Nexperia PMEG40T30ERX', 'BLM18PG221SN1D': 'Murata BLM18PG221SN1D',
          '2.2u DFE201610E-2R2M': 'Murata DFE201610E-2R2M=P2', 'CSTNE10M0G52A000R0': 'Murata CSTNE10M0G52A000R0',
          'T521D107M025ATE040 (100u 25V)': 'KEMET T521D107M025ATE040', 'RLM12FTCMR005 (5m 1%)': 'TA-I RLM12FTCMR005', 'PE1206FRM7W0R047L (47m 1%)': 'Yageo PE1206FRM7W0R047L',
-         'SSSS810701': 'Alps Alpine SSSS810701', 'OPV332': 'TT Electronics (Optek) OPV332', 'SFH 229 FA': 'ams OSRAM SFH 229 FA(2025-11-28 生産終了。**予備を含めて在庫を確保**)', 'TS-1088-AR02016': 'XUNPU TS-1088-AR02016', 'SMT-0540-S-R': 'PUI Audio SMT-0540-S-R'}
+         'SSSS810701': 'Alps Alpine SSSS810701', 'OPV332': 'TT Electronics (Optek) OPV332', 'SFH 229 FA': 'ams OSRAM SFH 229 FA(2025-11-28 生産終了。**予備を含めて在庫を確保**)', 'TS-1088-AR02016': 'XUNPU TS-1088-AR02016', 'SMT-0540-S-R': 'PUI Audio SMT-0540-S-R', 'LP5009': 'TI LP5009RUKR'}
 # IC など品番が決まっている部品の LCSC の番号と在庫(2026-11-23、LCSC・JLCPCB の製品ページで確かめた。在庫は LCSC の数で、JLC の組み立ての在庫とは別)
 LCSC = {'STM32H562RGVx': ('C24262461', '2026-11-26 に STM32H725RGV6(どこも在庫 0)から替えた。JLC の倉庫に 9・LCSC に 5(2026-11-26)。**事前購入で確保する**'), 'INA241A3': ('C6051860', '在庫 約6,470'),
         'OPA2354': ('C95502', 'OPA2354AIDGKR、在庫 約4,360'), 'LSM6DSR': ('C784817', 'LSM6DSRTR、在庫 約4,200'),
@@ -70,7 +70,8 @@ LCSC = {'STM32H562RGVx': ('C24262461', '2026-11-26 に STM32H725RGV6(どこも�
         'MP6551GQB': ('', '**LCSC になし**(ほかの代理店で)'), 'NJU6080': ('', '**LCSC になし**(日清紡の品番は NJU6080F1)'), 'NJW4615A': ('C3193134', 'LCSC は在庫 0・Mouser に約 2,300(2026-11-26)。NJU6080 と同じピン・同じ抵抗(在庫がない NJU6080 から 2026-11-26 に替えた)'),
         'LXDC55FAAA-203': ('', '**LCSC になし。生産終了の情報あり(未確認)。自分ではんだ付け**(2026-11-26、ユーザー。JLC の BOM・CPL には入れない)'), 'CSTNE10M0G52A000R0': ('C907976', '在庫 約2,500。2026-11-26 に CSTNE10M0G52Z000R0(LCSC になし)から替えた。仕様は同じで車載用'),
         'T521D107M025ATE040 (100u 25V)': ('', '在庫は未確認(47µF の T521V は LCSC になし)。裏の面に手ではんだ付け'), 'TS-1088-AR02016': ('C720477', 'JLC の Basic 部品、在庫 約450,000。2026-11-26 に TVAF06-A020B-R(LCSC になし)から替えた。ランドは同じ、位置決めの穴は使わない'),
-        'HY0020': ('', '**LCSC になし**(DigiKey・Arrow)')}
+        'HY0020': ('', '**LCSC になし**(DigiKey・Arrow)'),
+        'LP5009': ('C701960', '在庫 約3,000(2026-12-03)。表示の LED 7 個の I2C の定電流ドライバ(WQFN-20 3 × 3mm)')}
 HAND_SOLDER = ['U1']   # 自分ではんだ付けする上の面の部品(名前がぴったり同じものだけ)。U1 は LXDC55(2026-11-26、ユーザー: LXDC55 は自分ではんだ付け)
 NOT_SMT = ('J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'NT1', 'TP', 'D70', 'D71', 'D72', 'D73', 'D74', 'D75', 'D76', 'D77')
 
@@ -99,7 +100,7 @@ def main():
                 if k in LCSC:
                     lcsc, memo = LCSC[k][0], LCSC[k][1]
                     break
-            h = {'AO4407A': 1.75, 'T521D107M025ATE040 (100u 25V)': 3.1, 'RLM12FTCMR005 (5m 1%)': 0.8, 'PE1206FRM7W0R047L (47m 1%)': 0.89, 'PMEG40T30ERX': 1.1, 'BLM18PG221SN1D': 0.95}.get(v, h)
+            h = {'AO4407A': 1.75, 'T521D107M025ATE040 (100u 25V)': 3.1, 'RLM12FTCMR005 (5m 1%)': 0.8, 'PE1206FRM7W0R047L (47m 1%)': 0.89, 'PMEG40T30ERX': 1.1, 'BLM18PG221SN1D': 0.95, 'LP5009': 0.8}.get(v, h)
             if r_is_pad(refs):
                 mpn, memo = '(基板のパッド。部品なし)', {'J1': '電池の線 BT2.0 のケーブルをはんだ付け', 'J2': 'モーターの線(裏)', 'J3': 'モーターの線(裏)', 'J4': 'ファンの線',
                                                      'J5': 'エンコーダ基板をはんだ付け', 'J6': 'エンコーダ基板をはんだ付け', 'NT1': 'PGND と GND の1点', 'TP1': '', 'TP2': '', 'TP3': ''}.get(refs[0], '')

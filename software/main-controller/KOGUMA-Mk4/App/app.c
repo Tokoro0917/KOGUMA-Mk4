@@ -8,6 +8,7 @@
  */
 #include "app.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 
 #include "config/robot_params.h"
@@ -21,6 +22,7 @@
 #include "drv/timebase.h"
 #include "drv/uart.h"
 #include "drv/watchdog.h"
+#include "sys/battery_guard.h"
 #include "sys/cmd.h"
 #include "sys/log.h"
 #include "sys/mode.h"
@@ -29,6 +31,8 @@
 #include "sys/ui.h"
 
 #define ZERO_MEASURE_TIMEOUT_MS 300  /* 電流の 0A の値を測り終えるのを待つ上限 [ms](ふつうは 0.1 秒) */
+
+static bool s_woke_by_watchdog = false;  /* 前の起動がウォッチドッグのリセットで終わったか(check_battery() で使う) */
 
 /* シリアルに出す文字は英数字だけにする(日本語は、表示するソフトによって文字化けするため。ToraNeko と同じ) */
 
@@ -42,7 +46,9 @@ static void measure_current_zero(void)
   printf("Current zero L %u R %u (2048 = 1.65V)\r\n", current_get_left_raw(), current_get_right_raw());
 }
 
-/* 電池の電圧を調べ、下限より低ければ、知らせて止まる(戻らない)。電池を調べるのは電源を入れたときだけ(KOGUMA・ToraNeko と同じ) */
+/* 電池の電圧を調べ、下限より低ければ、知らせて止まる(戻らない)。電池を調べるのは電源を入れたときだけ(KOGUMA・ToraNeko と同じ)。
+ * ウォッチドッグのリセットで起きたときに電池が低ければ、電池が少なくてマイコンを止めていて、約 2 分後に起きたところ
+ * (sys/battery_guard.c)。短く 1 回鳴らして、また止める(電源を切るまで、約 2 分ごとにくり返す) */
 static void check_battery(void)
 {
   float battery_v = current_get_battery_v();
@@ -50,6 +56,9 @@ static void check_battery(void)
   if (battery_v < BATTERY_LOW_V) {
     printf("Battery low (below %.1f V). Replace the battery\r\n", BATTERY_LOW_V);
     current_ctrl_stop();
+    if (s_woke_by_watchdog) {
+      battery_guard_sleep(1);
+    }
     ui_stop_for_low_battery();
   }
 }
@@ -64,6 +73,12 @@ void app_init(void)
   printf("\r\nKOGUMA-Mk4 boot (SYSCLK %lu Hz)\r\n", timebase_get_sysclk_hz());
   if (watchdog_was_reset()) {
     printf("Watchdog reset happened before this boot\r\n");
+    s_woke_by_watchdog = true;
+  }
+  if (led_driver_is_ok()) {
+    printf("LED driver OK (LP5009)\r\n");
+  } else {
+    printf("LED driver NG (LP5009 does not answer on I2C)\r\n");
   }
   encoder_init();
   odometry_init();

@@ -5,10 +5,13 @@
   * @brief   ADC1・ADC2 の設定(../../CUBEMX_SETUP.md の 5 章。2026-11-28 に DMA から injected に変えた)
   ******************************************************************************
   * ■ 読み方(DMA を使わない)
-  * 20kHz ごとに読むもの(壁センサ 4 本、モーターの電流 2 本と CMS 2 本)は、どちらの ADC も
+  * 20kHz ごとに読むもの(壁センサ 4 本、モーターの電流 2 本)は、どちらの ADC も
   * 「injected」の組(4 本まで。結果は 4 つの JDR レジスタに別々に入る)にして、TIM1 の TRGO で同時に起動する。
-  * 4 本の変換が終わると ADC2 の割り込み(JEOS)が来るので、そこで 8 つの値を読む(drv/current.c・drv/wall.c、
+  * 4 本の変換が終わると ADC2 の割り込み(JEOS)が来るので、そこで ADC1・ADC2 の値を読む(drv/current.c・drv/wall.c、
   * sys/scheduler.c)。結果のレジスタが分かれているので、DMA も、読み終わるまでの待ちも要らない。
+  * ADC2 も 4 本にしているのは、ADC1(壁センサ 4 本)と同じときに終わるようにするため。2 本だと ADC2 が 0.8µs 早く
+  * 終わり、その割り込みの中で ADC1 の 3・4 本目がまだ読めていない。ADC2 の 3・4 本目は、左右の電流をもう 1 回
+  * 読むだけで、使わない(MP6551 の CM(CMS)を読んでいたが、2026-12-03 にやめた)。
   * 5 本目のもの(ファンの電流 = ADC1、電池 = ADC2)は「regular」の組にして、20kHz の処理の中で次の変換を
   * ソフトで起動し、次の回に結果を読む(ゆっくり変わる値なので、50µs 古くてよい)。
   *
@@ -90,27 +93,28 @@ static void injected_channel(ADC_HandleTypeDef *hadc, uint32_t channel, uint32_t
   }
 }
 
-/* ADC1: injected = 壁センサ FL・L・R・FR、regular = ファンの電流 */
+/* ADC1: injected = 壁センサ FL・L・R・FR、regular = ファンの電流。
+ * チャンネルの番号は 2026-12-03 にピンを並べ直して変わった(ST のピンのデータ STM32_open_pin_data で確かめた) */
 void MX_ADC1_Init(void)
 {
   adc_common_init(&hadc1, ADC1);
-  regular_channel(&hadc1, ADC_CHANNEL_9, ADC_SAMPLETIME_12CYCLES_5);   /* PB0 FAN_ISENSE */
-  injected_channel(&hadc1, ADC_CHANNEL_13, ADC_INJECTED_RANK_1);        /* PC3 WALL_FL(2026-11-30 に PC0 から) */
-  injected_channel(&hadc1, ADC_CHANNEL_11, ADC_INJECTED_RANK_2);        /* PC1 WALL_L */
-  injected_channel(&hadc1, ADC_CHANNEL_12, ADC_INJECTED_RANK_3);        /* PC2 WALL_R */
-  injected_channel(&hadc1, ADC_CHANNEL_10, ADC_INJECTED_RANK_4);        /* PC0 WALL_FR(2026-11-30 に PC3 から) */
+  regular_channel(&hadc1, ADC_CHANNEL_11, ADC_SAMPLETIME_12CYCLES_5);  /* PC1 FAN_ISENSE */
+  injected_channel(&hadc1, ADC_CHANNEL_8, ADC_INJECTED_RANK_1);         /* PC5 WALL_FL */
+  injected_channel(&hadc1, ADC_CHANNEL_12, ADC_INJECTED_RANK_2);        /* PC2 WALL_L */
+  injected_channel(&hadc1, ADC_CHANNEL_4, ADC_INJECTED_RANK_3);         /* PC4 WALL_R */
+  injected_channel(&hadc1, ADC_CHANNEL_13, ADC_INJECTED_RANK_4);        /* PC3 WALL_FR */
 }
 
-/* ADC2: injected = 左右のモーターの電流・CMS、regular = 電池の電圧 */
+/* ADC2: injected = 左右のモーターの電流(3・4 本目は同じものをもう 1 回。先頭の説明)、regular = 電池の電圧 */
 void MX_ADC2_Init(void)
 {
   adc_common_init(&hadc2, ADC2);
   /* 電池は 47k・10k の分圧を C9 10nF で受けているので、サンプルの時間を長めに */
-  regular_channel(&hadc2, ADC_CHANNEL_5, ADC_SAMPLETIME_47CYCLES_5);   /* PB1 BATT */
-  injected_channel(&hadc2, ADC_CHANNEL_4, ADC_INJECTED_RANK_1);        /* PC4 MOT_L_I */
-  injected_channel(&hadc2, ADC_CHANNEL_18, ADC_INJECTED_RANK_2);       /* PA4 MOT_R_I */
-  injected_channel(&hadc2, ADC_CHANNEL_8, ADC_INJECTED_RANK_3);        /* PC5 MOT_L_CMS */
-  injected_channel(&hadc2, ADC_CHANNEL_15, ADC_INJECTED_RANK_4);       /* PA3 MOT_R_CMS */
+  regular_channel(&hadc2, ADC_CHANNEL_10, ADC_SAMPLETIME_47CYCLES_5);  /* PC0 BATT */
+  injected_channel(&hadc2, ADC_CHANNEL_5, ADC_INJECTED_RANK_1);         /* PB1 MOT_L_I */
+  injected_channel(&hadc2, ADC_CHANNEL_9, ADC_INJECTED_RANK_2);         /* PB0 MOT_R_I */
+  injected_channel(&hadc2, ADC_CHANNEL_5, ADC_INJECTED_RANK_3);         /* PB1 MOT_L_I(時間をそろえるため。使わない) */
+  injected_channel(&hadc2, ADC_CHANNEL_9, ADC_INJECTED_RANK_4);         /* PB0 MOT_R_I(時間をそろえるため。使わない) */
 }
 
 /* アナログの入力のピンにする */
@@ -142,8 +146,6 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef *adcHandle)
   } else if (adcHandle->Instance == ADC2) {
     analog_pin(MOT_L_I_GPIO_Port, MOT_L_I_Pin);
     analog_pin(MOT_R_I_GPIO_Port, MOT_R_I_Pin);
-    analog_pin(MOT_L_CMS_GPIO_Port, MOT_L_CMS_Pin);
-    analog_pin(MOT_R_CMS_GPIO_Port, MOT_R_CMS_Pin);
     analog_pin(BATT_GPIO_Port, BATT_Pin);
     /* 20kHz の処理の割り込み。いちばん高い優先度(0) */
     HAL_NVIC_SetPriority(ADC2_IRQn, 0, 0);

@@ -21,6 +21,7 @@
 #define WALL_SENSOR_COUNT 4  /* 受光の数 */
 
 void wall_init(void);
+void wall_all_leds_off(void);
 bool wall_read_adc(void);
 
 /* 受光 num(1〜4)の AD 値(0〜4095)。自分の発光を点けたとき・全部消したとき */

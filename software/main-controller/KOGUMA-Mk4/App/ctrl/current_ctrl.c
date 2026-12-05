@@ -35,7 +35,7 @@
  * 動かし方(s_mode)は、値を全部書いてから最後に変える。
  *
  * ■ 止めたままにする印(2026-11-29 のコードの見直しで直した)
- *   - s_tripped: 電流の守り(6A)で止めた。current_ctrl_stop() では消えない
+ *   - s_tripped: 電流の守り(5.5A)で止めた。current_ctrl_stop() では消えない
  *   - s_locked: フェイルセーフで止めた(sys/failsafe.c が current_ctrl_lock() を呼ぶ)
  * どちらかが立っているあいだは、current_ctrl_set_*() を呼んでもモーターは回らない。20kHz の処理も、毎回 OFF にする。
  * 消すのは current_ctrl_unlock() だけ(フェイルセーフを解除したとき。sys/failsafe.c の failsafe_clear())。
@@ -84,7 +84,7 @@ static volatile wheel_state_t s_left;
 static volatile wheel_state_t s_right;
 static volatile current_ctrl_mode_t s_mode = CURRENT_CTRL_OFF;
 static volatile float s_limit_mA = CURRENT_LIMIT_MA;
-static volatile bool s_tripped = false;   /* 守り(6A)で止めたら true(current_ctrl_unlock() で戻る) */
+static volatile bool s_tripped = false;   /* 守り(5.5A)で止めたら true(current_ctrl_unlock() で戻る) */
 static volatile bool s_locked = false;    /* フェイルセーフで止めたら true(current_ctrl_unlock() で戻る) */
 static volatile float s_battery_mA = 0.0f;     /* 電池から出る電流の見積もり [mA] */
 static volatile float s_battery_scale = 1.0f;  /* 電池の見張りで、電流の上限にかける割合(1 なら下げていない) */

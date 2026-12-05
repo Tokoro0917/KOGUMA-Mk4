@@ -27,6 +27,18 @@ void watchdog_start(void)
   HAL_IWDG_Init(&s_iwdg);
 }
 
+/* IWDG の時間を約 2 分に延ばす。電池が少なくてマイコンを止めるとき(sys/scheduler.c の scheduler_sleep_forever())に呼ぶ。
+ * IWDG は止められず、マイコンを止めている(STOP モード)あいだも数え続ける。そこで時間をいちばん長くして、
+ * 約 2 分ごとにリセットで起こしてもらう(起きたら電池を見て、まだ少なければまた止める。app.c)。
+ * 時計の LSI(32kHz)を ÷1024 で 31.25Hz にし、4095(いちばん大きい数)数えたらリセット: 4095 ÷ 31.25 = 約 131 秒。
+ * ms を数える SysTick が動いているうちに呼ぶ(HAL_IWDG_Init が書き終わるのを ms で待つため) */
+void watchdog_set_long(void)
+{
+  s_iwdg.Init.Prescaler = IWDG_PRESCALER_1024;
+  s_iwdg.Init.Reload = 4095;
+  HAL_IWDG_Init(&s_iwdg);
+}
+
 /* 「まだ動いている」の合図(IWDG の数を初めに戻す) */
 void watchdog_refresh(void)
 {

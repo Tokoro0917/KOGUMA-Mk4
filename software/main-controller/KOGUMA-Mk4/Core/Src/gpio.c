@@ -52,15 +52,7 @@ void MX_GPIO_Init(void)
   __HAL_RCC_GPIOE_CLK_ENABLE();
   __HAL_RCC_GPIOH_CLK_ENABLE();
 
-  /* モードの LED(4・2・1) */
-  output_pin(LED_MODE0_GPIO_Port, LED_MODE0_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  output_pin(LED_MODE1_GPIO_Port, LED_MODE1_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  output_pin(LED_MODE2_GPIO_Port, LED_MODE2_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  /* No. の LED(8・4・2・1) */
-  output_pin(LED_NUM0_GPIO_Port, LED_NUM0_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  output_pin(LED_NUM1_GPIO_Port, LED_NUM1_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  output_pin(LED_NUM2_GPIO_Port, LED_NUM2_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  output_pin(LED_NUM3_GPIO_Port, LED_NUM3_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  /* 表示の LED 7 個(モード・No.)は、2026-12-03 から I2C の LED ドライバ LP5009(U8)で点ける(drv/led.c、i2c.c) */
   /* 状態の LED・前の LED */
   output_pin(LED_STATUS0_GPIO_Port, LED_STATUS0_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   output_pin(LED_STATUS1_GPIO_Port, LED_STATUS1_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
@@ -70,21 +62,28 @@ void MX_GPIO_Init(void)
   output_pin(WALL_LED_R_GPIO_Port, WALL_LED_R_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
   output_pin(WALL_LED_L_GPIO_Port, WALL_LED_L_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
   output_pin(WALL_LED_FR_GPIO_Port, WALL_LED_FR_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_HIGH);
-  /* モータードライバ(L でスリープ。モーターは止まったまま) */
+  /* モータードライバ(L でスリープ。モーターは止まったまま。PA12) */
   output_pin(MOT_EN_GPIO_Port, MOT_EN_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   /* エンコーダ・IMU の CS(H = 選ばない) */
   output_pin(ENC_L_CS_GPIO_Port, ENC_L_CS_Pin, GPIO_PIN_SET, GPIO_SPEED_FREQ_HIGH);
-  output_pin(ENC_R_CS_GPIO_Port, ENC_R_CS_Pin, GPIO_PIN_SET, GPIO_SPEED_FREQ_HIGH);
+  output_pin(ENC_R_CS_GPIO_Port, ENC_R_CS_Pin, GPIO_PIN_SET, GPIO_SPEED_FREQ_LOW);  /* PC13 は 2MHz までのピン(2026-12-03 から) */
   output_pin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET, GPIO_SPEED_FREQ_HIGH);
   /* エンコーダの校正(ふだんは L。PC15 は 2MHz までのピン) */
   output_pin(ENC_CAL_GPIO_Port, ENC_CAL_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
 
-  /* 使わないピン PA0・PC11・PC13(2026-11-30 に壁の表示 LED をやめて空いた。浮かせないように L を出す。PC13 は 2MHz までのピン) */
-  output_pin(SPARE_PA0_GPIO_Port, SPARE_PA0_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  /* 使わないピン(2026-12-03 にピンを並べ直して空いた。浮かせないように L を出す) */
+  output_pin(SPARE_PB2_GPIO_Port, SPARE_PB2_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  output_pin(SPARE_PC7_GPIO_Port, SPARE_PC7_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  output_pin(SPARE_PC8_GPIO_Port, SPARE_PC8_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  output_pin(SPARE_PA15_GPIO_Port, SPARE_PA15_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  output_pin(SPARE_PC10_GPIO_Port, SPARE_PC10_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
   output_pin(SPARE_PC11_GPIO_Port, SPARE_PC11_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
-  output_pin(SPARE_PC13_GPIO_Port, SPARE_PC13_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  output_pin(SPARE_PC12_GPIO_Port, SPARE_PC12_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  output_pin(SPARE_PB3_GPIO_Port, SPARE_PB3_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  output_pin(SPARE_PB4_GPIO_Port, SPARE_PB4_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
+  output_pin(SPARE_PE0_GPIO_Port, SPARE_PE0_Pin, GPIO_PIN_RESET, GPIO_SPEED_FREQ_LOW);
 
-  /* 入力: スイッチ SW2(押すと L)、モータードライバの異常(L で異常)、IMU の INT1。
+  /* 入力: スイッチ SW2(押すと L)、モータードライバの異常(L で異常)、IMU の INT1(PD11。2026-12-03 に PB11 から)。
    * IMU の INT1 は、今は割り込みにしない(4kHz の処理の中で読む。drv/imu.c) */
   input_pin(SW_GPIO_Port, SW_Pin);
   input_pin(MOT_nFAULT_GPIO_Port, MOT_nFAULT_Pin);

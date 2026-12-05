@@ -17,6 +17,7 @@
  * ■ MK4 で足したもの(2026-11-28。ToraNeko.Mk3 の App/sys/ui.c から)
  *   - ブザー: 合図と一緒に短い音を出す(決定・スタート・うまくいった・できなかった・フェイルセーフ。MODES.md)
  *   - 待っているあいだ(ui_wait_ms)に、PC・BLE から届いたコマンドを処理する(sys/cmd.c)
+ *   - 待っているあいだ(ui_wait_ms)に、電池が少ないまま置かれていないかを見る(sys/battery_guard.c。2026-12-03)
  *   - 状態の LED 0(D114): BLE の状態(点灯 = PC とつながっている、ゆっくり点滅 = PC を待っている)
  *     状態の LED 1(D115): 機体の状態(速い点滅 = フェイルセーフで止まった、ゆっくり点滅 = 電池が少ない)
  *   - 壁の表示 LED(D110〜D113)は 2026-11-30 にやめた
@@ -31,6 +32,7 @@
 #include "drv/led.h"
 #include "drv/switch.h"
 #include "drv/timebase.h"
+#include "sys/battery_guard.h"
 #include "sys/cmd.h"
 #include "sys/failsafe.h"
 
@@ -310,6 +312,7 @@ void ui_wait_ms(uint32_t wait_ms)
   while (timebase_get_ms() - start_ms < wait_ms) {
     cmd_poll();
     ui_update_status_leds();
+    battery_guard_update();  /* 電池が少ないまま置かれていたら、マイコンを止める(戻らない。sys/battery_guard.c) */
     uint32_t rest_ms = wait_ms - (timebase_get_ms() - start_ms);
     if (rest_ms > wait_ms) {
       break;  /* 待っているあいだに時間を過ぎた(引き算がマイナスになり、大きな数になった) */

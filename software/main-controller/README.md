@@ -84,7 +84,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | ファイル | 中身 |
 |---|---|
 | `KOGUMA-Mk4/Core/`・`Drivers/`・`cmake/`・`STM32H562RGVX_FLASH.ld`・`startup_stm32h562xx.s` | CubeMX と同じ形の初期化(手で書いた)と ST の HAL(`STMicroelectronics/stm32h5xx-hal-driver`・`cmsis-device-h5` から) |
-| `App/drv/current.c` | モーターの電流・CMS・電池(ADC2) |
+| `App/drv/current.c` | モーターの電流・電池(ADC2) |
 | `App/drv/wall.c` | 壁センサ(ADC1)と発光の 5 つの順番 |
 | `App/drv/encoder.c` | MT6835(21 ビット、CRC) |
 | `App/drv/motor.c`・`fan.c`・`buzzer.c`・`led.c` | TIM1・TIM16・TIM17、MK4 の LED(壁の表示・状態) |
