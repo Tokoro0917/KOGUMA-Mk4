@@ -4165,7 +4165,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "330"
 			(at 0 1.17 0)
 			(layer "F.Fab")
 			(uuid "19be2fd6-e142-4aff-918c-d313c2067337")
@@ -5126,7 +5126,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (NUM0)"
+		(property "Value" "APTD1608LVBC/D (NUM0)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "b7ff7751-d221-4924-9c56-c5805f75e120")
@@ -7684,7 +7684,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (STATUS1)"
+		(property "Value" "APTD1608LVBC/D (STATUS1)"
 			(at 0 1.43 270)
 			(layer "F.Fab")
 			(uuid "7d817ef4-6d08-47f1-900a-695e4bb0ae8d")
@@ -8333,7 +8333,7 @@
 				)
 			)
 		)
-		(property "Value" "4.7k"
+		(property "Value" "1k"
 			(at 0 1.17 180)
 			(layer "F.Fab")
 			(uuid "ecdc8e6c-0eb3-4579-87b0-432a4bb486b3")
@@ -8483,7 +8483,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (NUM1)"
+		(property "Value" "APTD1608LVBC/D (NUM1)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "d86a267b-9e50-40e1-a32d-c72d303a2581")
@@ -10028,7 +10028,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (FRONT)"
+		(property "Value" "APTD1608LVBC/D (FRONT)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "d75d40b3-1f07-405e-9b9b-ffb017c4950e")
@@ -10227,7 +10227,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "330"
 			(at 0 1.17 0)
 			(layer "F.Fab")
 			(uuid "f2142ce4-2ece-4054-9be2-57d1eba1e589")
@@ -10527,7 +10527,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (NUM2)"
+		(property "Value" "APTD1608LVBC/D (NUM2)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "99e40a51-2f57-41d0-8760-0351d1756558")
@@ -15464,7 +15464,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (MODE1)"
+		(property "Value" "APTD1608LVBC/D (MODE1)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "1bda5ff8-c7df-43f0-a9d1-fb282c8c60aa")
@@ -17845,7 +17845,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (NUM3)"
+		(property "Value" "APTD1608LVBC/D (NUM3)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "e9dadd85-5198-4abf-a1be-6c30262ed59a")
@@ -18194,7 +18194,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "330"
 			(at 0 1.17 90)
 			(layer "F.Fab")
 			(uuid "459974ff-2a20-4876-9b46-6cd495b57af8")
@@ -21940,7 +21940,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (STATUS0)"
+		(property "Value" "APTD1608LVBC/D (STATUS0)"
 			(at 0 1.43 90)
 			(layer "F.Fab")
 			(uuid "788a12e6-de97-4d31-9874-f8d675dab3e1")
@@ -22649,7 +22649,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (MODE0)"
+		(property "Value" "APTD1608LVBC/D (MODE0)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "c9aa8676-7333-41f4-a563-2ee529b6ce67")
@@ -26145,7 +26145,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (MODE2)"
+		(property "Value" "APTD1608LVBC/D (MODE2)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "e3c0b9fc-e636-44cd-a747-9c94770537f1")
@@ -26901,7 +26901,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (POWER)"
+		(property "Value" "APTD1608LVBC/D (POWER)"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "a0d2f86e-3db8-4c89-a8ae-58b5a5282a61")
