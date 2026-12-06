@@ -49,3 +49,11 @@
 (rule "Analog near U4 pins"
   (constraint clearance (min 0.15mm))
   (condition "A.hasNetclass('Analog') && A.intersectsCourtyard('U4') && B.intersectsCourtyard('U4')"))
+
+# 上の面の GND のベタ(GND_F、2026-12-07)は、裏の GND を補うためのもの。混んだ所の GND のパッド
+# (R79・U70・C86・C59・U76・J7 など)は、もう自分のビア・線で GND につながっていて、上のベタとはスポーク 1 本しかとれない。
+# ベタとのつなぎはおまけなので、上の面の GND のパッドはスポーク 1 本でよいことにする
+(rule "GND_F spokes"
+  (layer F.Cu)
+  (constraint min_resolved_spokes 1)
+  (condition "A.Type == 'Pad' && A.NetName == 'GND'"))
