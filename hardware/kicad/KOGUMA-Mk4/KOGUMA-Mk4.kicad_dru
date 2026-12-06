@@ -43,3 +43,9 @@
   (severity warning)
   (constraint annular_width (min 0.18mm))
   (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'"))
+
+# Analog(WALL_* など)の線は 0.25mm 離すが、U4 の 0.4mm ピッチのピンのそばでは、となりのピン・EP・となりのピンから出る線と 0.25mm をとれない
+# (ピンの間 0.15mm、ピンの先と EP のあいだ 0.225mm)。U4 の courtyard にかかる所(パッドと、そこから出る最初の線)だけ 0.15mm まで許す(2026-12-06)
+(rule "Analog near U4 pins"
+  (constraint clearance (min 0.15mm))
+  (condition "A.hasNetclass('Analog') && A.intersectsCourtyard('U4') && B.intersectsCourtyard('U4')"))
