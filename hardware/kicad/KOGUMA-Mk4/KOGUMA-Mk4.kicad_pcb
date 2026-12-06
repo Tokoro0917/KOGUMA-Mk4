@@ -15299,11 +15299,11 @@
 	(footprint "Resistor_SMD:R_0402_1005Metric"
 		(layer "F.Cu")
 		(uuid "9a9add7f-f1cc-4a58-9c44-46eaa26368f1")
-		(at 150.65 96)
+		(at 126.4 113.965 180)
 		(descr "Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R50"
-			(at 0 -1.17 0)
+			(at 0 -1.17 180)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "22469c93-3f56-4208-bae6-edd4fedc3500")
@@ -15315,7 +15315,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 0 1.17 0)
+			(at 0 1.17 180)
 			(layer "F.Fab")
 			(uuid "303ca506-0cc4-49f4-82d7-660aa7adb7e5")
 			(effects
@@ -15326,7 +15326,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 0 0)
+			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "86b936b7-c806-40d9-a208-e19f55eeb101")
@@ -15337,7 +15337,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 0 0 0)
+			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "9e7a8b6f-6148-44c8-9190-505d6bf0dfce")
@@ -15348,7 +15348,7 @@
 			)
 		)
 		(property "KiLib_Generator" "SMD_2terminal_chip_molded"
-			(at 0 0 0)
+			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "e89a6ef9-5143-4ec9-9d1b-875f42259014")
@@ -15365,16 +15365,6 @@
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
-			(start -0.153641 -0.38)
-			(end 0.153641 -0.38)
-			(stroke
-				(width 0.12)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "6cae88a7-b9b1-425f-a68e-22561820d314")
-		)
-		(fp_line
 			(start -0.153641 0.38)
 			(end 0.153641 0.38)
 			(stroke
@@ -15383,6 +15373,16 @@
 			)
 			(layer "F.SilkS")
 			(uuid "496a27e8-4d73-464c-8f41-98e9580b2238")
+		)
+		(fp_line
+			(start -0.153641 -0.38)
+			(end 0.153641 -0.38)
+			(stroke
+				(width 0.12)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "6cae88a7-b9b1-425f-a68e-22561820d314")
 		)
 		(fp_rect
 			(start -0.93 -0.47)
@@ -15407,7 +15407,7 @@
 			(uuid "99a0f1ea-a641-4d71-910e-67e1603d4a12")
 		)
 		(fp_text user "${REFERENCE}"
-			(at 0 0 0)
+			(at 0 0 180)
 			(layer "F.Fab")
 			(uuid "cc388b95-3cde-46a5-81b8-e257661648a0")
 			(effects
@@ -15418,7 +15418,7 @@
 			)
 		)
 		(pad "1" smd roundrect
-			(at -0.51 0)
+			(at -0.51 0 180)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -15426,7 +15426,7 @@
 			(uuid "ef798448-83e0-44ad-8189-272b9c1878c3")
 		)
 		(pad "2" smd roundrect
-			(at 0.51 0)
+			(at 0.51 0 180)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -46119,6 +46119,14 @@
 		(uuid "27274c20-ac1a-4e1d-a44f-9b81067632ca")
 	)
 	(segment
+		(start 125.89 113.965)
+		(end 124.65 113.965)
+		(width 0.2)
+		(layer "F.Cu")
+		(net "GND")
+		(uuid "2984a183-ae57-4806-b6fa-709f8ad84d50")
+	)
+	(segment
 		(start 151.52 115.2)
 		(end 151.6 115.85)
 		(width 0.25)
@@ -46413,14 +46421,6 @@
 		(layer "F.Cu")
 		(net "GND")
 		(uuid "90340001-0087-4dd5-aa49-29b866698b55")
-	)
-	(segment
-		(start 151.16 96)
-		(end 151.425 95.15)
-		(width 0.3)
-		(layer "F.Cu")
-		(net "GND")
-		(uuid "94049d7d-17b6-4251-a373-6b6b935f78b6")
 	)
 	(segment
 		(start 151.6 116.3)
@@ -47039,6 +47039,14 @@
 		(uuid "54fa682c-7b21-45c4-b30c-b087a42ca066")
 	)
 	(via
+		(at 124.65 113.965)
+		(size 0.5)
+		(drill 0.3)
+		(layers "F.Cu" "B.Cu")
+		(net "GND")
+		(uuid "5e81b959-0ce4-49a3-9dbf-9ae9005fd3b7")
+	)
+	(via
 		(at 165.225 123.825)
 		(size 0.5)
 		(drill 0.3)
@@ -47373,14 +47381,6 @@
 		(layers "F.Cu" "B.Cu")
 		(net "GND")
 		(uuid "fa69c9a7-9ef1-41e1-8348-91a55d893bfb")
-	)
-	(via
-		(at 151.425 95.15)
-		(size 0.6)
-		(drill 0.3)
-		(layers "F.Cu" "B.Cu")
-		(net "GND")
-		(uuid "fd67899a-4929-423d-946c-7fb16dd17cf6")
 	)
 	(segment
 		(start 151.6 116.3)
@@ -54965,6 +54965,14 @@
 		(layer "F.Cu")
 		(net "BOOT0")
 		(uuid "93e321b3-b503-41a4-b269-6abaebb0ec78")
+	)
+	(segment
+		(start 126.91 113.965)
+		(end 129.4 114)
+		(width 0.15)
+		(layer "F.Cu")
+		(net "BOOT0")
+		(uuid "9a57d73c-07dc-4d19-a5b0-0258a08a8b8c")
 	)
 	(segment
 		(start 133.75 104.25)
