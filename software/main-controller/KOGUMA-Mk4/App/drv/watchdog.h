@@ -9,6 +9,7 @@
 
 void watchdog_start(void);
 void watchdog_refresh(void);
+void watchdog_set_long(void);
 bool watchdog_was_reset(void);
 
 #endif /* DRV_WATCHDOG_H */

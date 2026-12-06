@@ -745,9 +745,8 @@ float fan_get_current_mA(void) { return 0.0f; }
 void fan_stop(void) { s_fan_v = 0.0f; }
 void suction_ramp_up_to(float voltage_v) { s_fan_v = voltage_v; }
 
-/* 壁センサ: 受光 1・2 は組A、3・4 は組B で読む(drv/wall.h)。どちらも update_sensors() が作った値 */
-int32_t wall_get_a_minus_dark(int num) { return s_sensor_value[num]; }
-int32_t wall_get_b_minus_dark(int num) { return s_sensor_value[num]; }
+/* 壁センサ: 受光 1〜4(drv/wall.h)。update_sensors() が作った値 */
+int32_t wall_get_lit_minus_dark(int num) { return s_sensor_value[num]; }
 
 void failsafe_stop(void) { s_failsafe = true; }
 

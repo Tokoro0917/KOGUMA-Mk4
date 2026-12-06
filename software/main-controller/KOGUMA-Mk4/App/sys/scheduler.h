@@ -21,6 +21,8 @@ typedef struct {
 
 void scheduler_start(void);
 void scheduler_emergency_stop(void);
+/* 電池が少ないまま置かれたときに、出力を切ってマイコンを止める。戻らない(約 2 分後にウォッチドッグのリセットで起きる) */
+void scheduler_sleep_forever(void);
 void scheduler_take_stats(scheduler_stats_t *stats);
 
 /* 割り込みの入口(Core/Src/stm32h5xx_it.c から呼ばれる) */

@@ -1,6 +1,6 @@
 /*
  * buzzer.h
- * ブザー(TIM17 の PWM、PB9)。MK4 で足したもの(ToraNeko にはない。KOGUMA にはある)
+ * ブザー(TIM15 の PWM、PA2。2026-12-03 に TIM17・PB9 から)。MK4 で足したもの(ToraNeko にはない。KOGUMA にはある)
  */
 #ifndef DRV_BUZZER_H
 #define DRV_BUZZER_H

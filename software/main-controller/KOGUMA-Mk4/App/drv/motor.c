@@ -13,7 +13,7 @@
  * こうすると、電流の測り方(INA241A3)がどちらの向きでも同じになる。
  * ToraNeko は「片方を High のままにして、もう片方の Low の時間で回す」(ブレーキの側で減る)だった。
  *
- * ■ MOT_EN(PB2)
+ * ■ MOT_EN(PA12。2026-12-03 に PB2 から)
  * L のあいだ、MP6551 はスリープ(出力はどちらも切れる)。走る前に motor_enable(true) で H にする。
  *
  * ■ 向き
@@ -33,14 +33,14 @@
 #define DUTY_MAX   0.95f       /* duty の上限(MP6551 の上の FET のゲートを動かす電気をためる時間を残すため) */
 
 /* 起動時に 1 回だけ呼ぶ。duty 0 にしてから PWM を出し始める(TIM1 の更新で ADC も起動し始める)。
- * TIM16(吸引ファン)も同じ時に動かし始めると、壁センサを読む位置が、車輪とファンの PWM のいつも同じ所になる
+ * TIM3(吸引ファン)も同じ時に動かし始めると、壁センサを読む位置が、車輪とファンの PWM のいつも同じ所になる
  * (drv/fan.c の fan_init() をこのすぐあとに呼ぶ) */
 void motor_init(void)
 {
-  /* デバッガで止めたとき(ブレークポイント)は TIM1・TIM16 も止める。止めないと、最後の duty のまま回り続ける。
+  /* デバッガで止めたとき(ブレークポイント)は TIM1・TIM3 も止める。止めないと、最後の duty のまま回り続ける。
    * TIM1 は止まると、出力も切れる(MOE を 0 にしたのと同じ)。IWDG も止まるので、リセットにも頼れない */
   __HAL_DBGMCU_FREEZE_TIM1();
-  __HAL_DBGMCU_FREEZE_TIM16();
+  __HAL_DBGMCU_FREEZE_TIM3();
   motor_enable(false);
   motor_stop();
   HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);

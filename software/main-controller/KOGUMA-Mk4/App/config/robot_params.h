@@ -24,6 +24,10 @@
  * 3 セルのリポで、1 セル 3.7V(仮。ToraNeko は 2 セルで 1 セル 3.75V) */
 #define BATTERY_LOW_V 11.1f
 
+/* 止まっているあいだに、電池が BATTERY_LOW_V より低いままこれだけたったら、ブザーで知らせてマイコンを止める [ms]
+ * (sys/battery_guard.c。電源を入れたまま置いて、電池が空になるまで減らさないため。2026-12-03) */
+#define BATTERY_SLEEP_AFTER_MS 60000
+
 /* タイヤの直径 [mm]。長い直進(モード6 No.6)で、ものさしの距離に合わせて直す(ToraNeko の robot_params.h の
  * 「新しい直径 = 今の直径 × ものさしの距離 ÷ encoder の距離」) */
 #define TIRE_DIAMETER_MM 24.0f
@@ -56,8 +60,10 @@
 /* 電流の上限 [mA](docs/control.md の 4 章)。ふだんは 3A、ターンの入りなどで 5A(MP6551 の上限)まで上げられる */
 #define CURRENT_LIMIT_MA 3000.0f
 #define CURRENT_LIMIT_MAX_MA 5000.0f
-/* これを超えた電流が CURRENT_TRIP_TICKS 回(20kHz の処理。20 回 = 1ms)続いたら、すぐ止める(docs/software.md の 7 章) */
-#define CURRENT_TRIP_MA 6000.0f
+/* これを超えた電流が CURRENT_TRIP_TICKS 回(20kHz の処理。20 回 = 1ms)続いたら、すぐ止める(docs/software.md の 7 章)。
+ * 2026-12-03 に 6000 → 5500。INA241A3 の出力は + の向きで 5.6A(最悪)〜6.2A で頭打ちになり、6A では
+ * 超えたと読めないことがあるため(docs/review_2026-12-03_motor.md の 7.2 の A)。上限 5A の上に 0.5A の余裕 */
+#define CURRENT_TRIP_MA 5500.0f
 #define CURRENT_TRIP_TICKS 20
 
 /* 電流の見張り(docs/control.md の 4 章「電流」。ctrl/current_ctrl.c)。値は仮(実機で電池・モーターの温度を測って決める) */

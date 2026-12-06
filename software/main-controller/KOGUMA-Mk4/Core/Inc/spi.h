@@ -14,8 +14,8 @@ extern "C" {
 
 /* USER CODE END Includes */
 
-extern SPI_HandleTypeDef hspi1;   /* IMU(LSM6DSR) */
-extern SPI_HandleTypeDef hspi2;   /* エンコーダ(MT6835 × 2) */
+extern SPI_HandleTypeDef hspi1;   /* エンコーダ(MT6835 × 2)。2026-12-03 に SPI2 から */
+extern SPI_HandleTypeDef hspi2;   /* IMU(LSM6DSR)。2026-12-03 に SPI1 から */
 
 void MX_SPI1_Init(void);
 void MX_SPI2_Init(void);

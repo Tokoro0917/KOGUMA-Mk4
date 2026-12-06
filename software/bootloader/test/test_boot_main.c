@@ -39,7 +39,7 @@
 int boot_main_run(void);   /* boot_main.c の main(Makefile の -Dmain=boot_main_run で名前をかえた) */
 
 GPIO_TypeDef fake_gpiob;
-GPIO_TypeDef fake_gpioc;
+GPIO_TypeDef fake_gpioa;
 TAMP_TypeDef fake_tamp;
 
 #define INPUT_MAX 64

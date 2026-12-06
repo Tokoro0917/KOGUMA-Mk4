@@ -20,7 +20,7 @@ void HAL_MspInit(void)
 {
   /* USER CODE BEGIN MspInit 0 */
   /* USB-C(UCPD1)の「電池切れのときの下げの抵抗」(dead battery)を切る(2026-11-29)。
-   * PB13(LED_NUM3)と PB14(ENC_MISO)は UCPD1_CC1・CC2 を兼ねるピン(データシート DS14258 のピンの表)で、
+   * PB13(IMU_SCK)と PB14(IMU_MISO。2026-12-03 から)は UCPD1_CC1・CC2 を兼ねるピン(データシート DS14258 のピンの表)で、
    * リセットのあとはこの機能が入っていて、ピンが弱く下げられることがある。MK4 は USB-C を使わない。
    * HAL の説明(stm32h5xx_hal_pwr_ex.c の HAL_PWREx_DisableUCPDDeadBattery)も「どの場合も切るのを勧める」 */
   HAL_PWREx_DisableUCPDDeadBattery();

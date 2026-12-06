@@ -581,6 +581,10 @@ bool cmd_is_link_up(void)
 {
   return false;
 }
+/* 電池が少ないまま置かれたときの守り(sys/battery_guard.c)。test_battery_guard.c で調べるので、ここでは何もしない(2026-12-03) */
+void battery_guard_update(void)
+{
+}
 void cmd_set_running(bool running)
 {
   (void)running;
@@ -607,16 +611,13 @@ void led_set_status0(bool on)
 {
   (void)on;
 }
-void led_set_status1(bool on)
+void led_set_front(bool on)
 {
   (void)on;
 }
-void led_set_wall(bool front_left, bool left, bool right, bool front_right)
+void led_set_status1(bool on)
 {
-  (void)front_left;
-  (void)left;
-  (void)right;
-  (void)front_right;
+  (void)on;
 }
 bool wall_ctrl_has_wall_front(void)
 {

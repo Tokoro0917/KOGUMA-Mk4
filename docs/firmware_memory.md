@@ -33,7 +33,7 @@
 | ふつうの変数、スタック、制御の計算 | SRAM1 + SRAM2(リンカの `RAM` は 320KB。スタックは SRAM2 の終わりの 8KB。2026-11-29 にビルドしたファイルで確かめた) | 使わない |
 | 速くしたい割り込みの関数 | Flash(ICACHE)。足りなければ SRAM に置く(`docs/calc/cpu_est/README.md`) | 使わない |
 | ADC1・ADC2 の受け口(壁センサ・電流・電池) | **`.dma_buf`(`DMA_BUF`)** | GPDMA |
-| SPI2(エンコーダ)・SPI3(IMU)の送り口・受け口 | **`.dma_buf`(`DMA_BUF`)** | GPDMA |
+| SPI1(エンコーダ)・SPI2(IMU)の送り口・受け口(2026-12-03 の割り当て。今は DMA を使っていない) | **`.dma_buf`(`DMA_BUF`)** | GPDMA |
 | UART の受け口(リングバッファ)・送り口(4KB × 2) | **`.dma_buf`(`DMA_BUF`)** | GPDMA |
 | ログ(256KB)、迷路、パラメータ | SRAM3 | 使わない(送るときは 4KB ずつ写す) |
 
