@@ -13438,11 +13438,11 @@
 	(footprint "Resistor_SMD:R_0402_1005Metric"
 		(layer "F.Cu")
 		(uuid "80d1d0ac-3d82-453d-af36-52c6741a9982")
-		(at 156.505001 142.195 90)
+		(at 184.25 78.25)
 		(descr "Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R81"
-			(at 0 -1.17 90)
+			(at 0 -1.17 0)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "65a2da20-a43a-4005-9ab0-398459f862d1")
@@ -13454,7 +13454,7 @@
 			)
 		)
 		(property "Value" "47k"
-			(at 0 1.17 90)
+			(at 0 1.17 0)
 			(layer "F.Fab")
 			(uuid "d4f5392e-8505-4638-a480-d147da22da26")
 			(effects
@@ -13465,7 +13465,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 0 90)
+			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "4e4da66c-4e10-4ce6-aa27-e2c7b3390f84")
@@ -13476,7 +13476,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 0 0 90)
+			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "424e44ce-7c9f-4e6d-bbb1-99cbc9d18f0c")
@@ -13487,7 +13487,7 @@
 			)
 		)
 		(property "KiLib_Generator" "SMD_2terminal_chip_molded"
-			(at 0 0 90)
+			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "1debe2c7-4f50-4c6b-8367-920ad211943b")
@@ -13546,7 +13546,7 @@
 			(uuid "5dcbfa8d-5b1a-4fd0-a2ef-91c4959b7d5e")
 		)
 		(fp_text user "${REFERENCE}"
-			(at 0 0 90)
+			(at 0 0 0)
 			(layer "F.Fab")
 			(uuid "95526a54-2366-4f3e-b88e-2c76e9b84fe8")
 			(effects
@@ -13557,7 +13557,7 @@
 			)
 		)
 		(pad "1" smd roundrect
-			(at -0.51 0 90)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -13565,7 +13565,7 @@
 			(uuid "41b71d58-7642-4845-9af5-393e877a8ce1")
 		)
 		(pad "2" smd roundrect
-			(at 0.51 0 90)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -27663,7 +27663,7 @@
 	(footprint "Capacitor_SMD:C_0402_1005Metric"
 		(layer "B.Cu")
 		(uuid "18804548-95d0-48bb-b203-96041d99610a")
-		(at 200 154 90)
+		(at 130 109 90)
 		(descr "Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C42"
@@ -28056,7 +28056,7 @@
 	(footprint "Resistor_SMD:R_1206_3216Metric"
 		(layer "B.Cu")
 		(uuid "2f1468a2-9bc1-4d73-9142-0b9a2556df59")
-		(at 201.25 150.5 -90)
+		(at 131.25 105.5 -90)
 		(descr "Resistor SMD 1206 (3216 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R43"
@@ -28422,7 +28422,7 @@
 	(footprint "KOGUMA-Mk4:MotorWire_SMD_1x02_P3.2mm"
 		(layer "B.Cu")
 		(uuid "3aa20aca-78ab-4d75-8c01-4366a4124d58")
-		(at 197.5 158.5 180)
+		(at 127.5 113.5 180)
 		(descr "Two SMD pads 1.6x2.6mm, pitch 3.2mm, to solder motor wires (0.25sqmm) on the bottom of the KOGUMA-Mk4 main board")
 		(tags "wire pad SMD motor")
 		(property "Reference" "J4"
@@ -28622,7 +28622,7 @@
 	(footprint "Resistor_SMD:R_0402_1005Metric"
 		(layer "B.Cu")
 		(uuid "88204102-bb49-4af5-b088-9a272fd3e862")
-		(at 198.25 147)
+		(at 128.25 102)
 		(descr "Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R42"
@@ -28988,7 +28988,7 @@
 	(footprint "Diode_SMD:Nexperia_CFP3_SOD-123W"
 		(layer "B.Cu")
 		(uuid "a28ec22b-7984-4184-ad3c-12dbe8c6516d")
-		(at 198.25 154.25 90)
+		(at 128.25 109.25 90)
 		(descr "Nexperia CFP3 (SOD-123W), https://assets.nexperia.com/documents/outline-drawing/SOD123W.pdf")
 		(tags "CFP3 SOD-123W")
 		(property "Reference" "D40"
@@ -29261,7 +29261,7 @@
 	(footprint "Resistor_SMD:R_0402_1005Metric"
 		(layer "B.Cu")
 		(uuid "a4388f43-defb-4254-aaca-3ca74dcb3001")
-		(at 196 147.75 -90)
+		(at 126 102.75 -90)
 		(descr "Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R41"
@@ -29553,7 +29553,7 @@
 	(footprint "Package_TO_SOT_SMD:SOT-23"
 		(layer "B.Cu")
 		(uuid "bcb3076d-0946-4c99-adf1-f26b31def661")
-		(at 198.25 149.75 -90)
+		(at 128.25 104.75 -90)
 		(descr "SOT, 3 Pin (JEDEC TO-236 Var AB https://www.jedec.org/document_search?search_api_views_fulltext=TO-236)")
 		(tags "SOT TO_SOT_SMD")
 		(property "Reference" "Q40"
@@ -29929,7 +29929,7 @@
 	(footprint "Capacitor_SMD:C_0805_2012Metric"
 		(layer "B.Cu")
 		(uuid "bd793646-65ac-4759-9906-3dd8b2483d64")
-		(at 201.75 154.75 90)
+		(at 131.75 109.75 90)
 		(descr "Capacitor SMD 0805 (2012 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf, https://docs.google.com/spreadsheets/d/1BsfQQcO9C6DZCsRaXUlFlo91Tg2WpOkGARC1WS5S8t0/edit?usp=sharing)")
 		(tags "capacitor")
 		(property "Reference" "C41"
