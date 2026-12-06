@@ -4012,7 +4012,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (STATUS1)"
+		(property "Value" "APTD1608LVBC/D (STATUS1)"
 			(at 67.31 191.77 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4091,7 +4091,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "330"
 			(at 54.61 191.77 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4586,7 +4586,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (NUM1)"
+		(property "Value" "APTD1608LVBC/D (NUM1)"
 			(at 67.31 100.33 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5055,7 +5055,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "330"
 			(at 54.61 130.81 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5528,7 +5528,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (NUM0)"
+		(property "Value" "APTD1608LVBC/D (NUM0)"
 			(at 67.31 90.17 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6081,7 +6081,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (NUM2)"
+		(property "Value" "APTD1608LVBC/D (NUM2)"
 			(at 67.31 110.49 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6160,7 +6160,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (MODE2)"
+		(property "Value" "APTD1608LVBC/D (MODE2)"
 			(at 67.31 80.01 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6477,7 +6477,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (FRONT)"
+		(property "Value" "APTD1608LVBC/D (FRONT)"
 			(at 67.31 130.81 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6556,7 +6556,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "330"
 			(at 54.61 181.61 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6635,7 +6635,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (MODE1)"
+		(property "Value" "APTD1608LVBC/D (MODE1)"
 			(at 67.31 69.85 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6891,7 +6891,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (STATUS0)"
+		(property "Value" "APTD1608LVBC/D (STATUS0)"
 			(at 67.31 181.61 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7127,7 +7127,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (MODE0)"
+		(property "Value" "APTD1608LVBC/D (MODE0)"
 			(at 67.31 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8718,7 +8718,7 @@
 				)
 			)
 		)
-		(property "Value" "APTD1608LSECK/J4-PF (NUM3)"
+		(property "Value" "APTD1608LVBC/D (NUM3)"
 			(at 67.31 120.65 0)
 			(show_name no)
 			(do_not_autoplace no)

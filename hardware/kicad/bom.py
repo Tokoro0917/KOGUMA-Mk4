@@ -37,6 +37,7 @@ P = {
     ('470', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF4700TCE', 'C25117', 0.40, 'JLC Basic。PD_BIAS(2026-11-30)'),
     ('100', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF1000TCE', 'C25076', 0.40, 'JLC Basic'),
     ('1k', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF1001TCE', 'C11702', 0.40, 'JLC Basic'),
+    ('330', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF3300TCE', 'C25104', 0.40, 'JLC Basic。青の LED の抵抗(2026-12-04)'),
     ('1.30k 1%', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF1301TCE', 'C25866', 0.40, 'DC-DC の出力の設定'),
     ('4.7k', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF4701TCE', 'C25900', 0.40, 'JLC Basic'),
     ('4.7k 1%', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF4701TCE', 'C25900', 0.40, 'JLC Basic'),
@@ -64,7 +65,7 @@ LCSC = {'STM32H562RGVx': ('C24262461', '2026-11-26 に STM32H725RGV6(どこも�
         'AO4407A': ('C16072', 'AOS のもの(UMW・MSKSEMI の同じ品番は別物)、在庫 約4,145'), 'IRLML6344': ('C53550', 'Infineon のもの、在庫 約39,800'),
         'SMF13A': ('C315998', '在庫 約3,835'), 'PMEG40T30ERX': ('C552920', '在庫 約1,610(2026-11-30)。40V 3A、IFSM 40A、Tj 175°C、SOD-123W。2026-11-30 に MBR230LSFT1G(2A、IFRM 4A)から(ファンが詰まると 4.8〜8.1A 流れるため)。同じ足の代わり: PMEG40T30ER-QX(C6256029)、PMEG4030ER-QX(C5709679)'), 'BLM18PG221SN1D': ('C80165', '在庫 約157,900'),
         '2.2u DFE201610E-2R2M': ('C337891', '在庫 約3,910'), 'RLM12FTCMR005 (5m 1%)': ('C316225', '在庫 約125,000。2026-11-26 に PMR18EZPFU5L00(LCSC の在庫 0)から替えた。±50ppm/°C、AEC-Q200'), 'PE1206FRM7W0R047L (47m 1%)': ('C875682', '在庫 約2,270(2026-11-30)。47mΩ ±1%、0.5W、±75ppm/°C、AEC-Q200、高さ最大 0.89mm。2026-11-30 に 10mΩ(1A で ADC 12 目盛り)から。50mΩ なら TA-I RLM12FTCMR050(C912768、在庫 約54,000、1W)'),
-        'SSSS810701': ('C97433', '在庫 約340'), 'SMT-0540-S-R': ('C3812104', '**LCSC の在庫 0**'), 'APTD1608LSECK/J4-PF': ('C5879215', '在庫 約660'),
+        'SSSS810701': ('C97433', '在庫 約340'), 'SMT-0540-S-R': ('C3812104', '**LCSC の在庫 0**'), 'APTD1608LVBC/D': ('C5879217', '在庫 約1,970(2026-12-04)。青 470nm。2026-12-04 にオレンジの APTD1608LSECK/J4-PF(C5879215)から'),
         'OPV332': ('C6622198', '**LCSC の在庫 0**'), 'SFH 229 FA': ('C3211054', '**LCSC の在庫 0**'),
         'MP6551GQB': ('', '**LCSC になし**(ほかの代理店で)'), 'NJU6080': ('', '**LCSC になし**(日清紡の品番は NJU6080F1)'), 'NJW4615A': ('C3193134', 'LCSC は在庫 0・Mouser に約 2,300(2026-11-26)。NJU6080 と同じピン・同じ抵抗(在庫がない NJU6080 から 2026-11-26 に替えた)'),
         'LXDC55FAAA-203': ('', '**LCSC になし。生産終了の情報あり(未確認)。自分ではんだ付け**(2026-11-26、ユーザー。JLC の BOM・CPL には入れない)'), 'CSTNE10M0G52A000R0': ('C907976', '在庫 約2,500。2026-11-26 に CSTNE10M0G52Z000R0(LCSC になし)から替えた。仕様は同じで車載用'),
@@ -95,7 +96,7 @@ def main():
             base = v.split(' (')[0] if v.split(' (')[0] in FIXED else v
             mpn, lcsc, h, memo = (FIXED.get(v) or FIXED.get(base) or ''), '', None, ''
             base = v.split(' (')[0]
-            for k in (v, base, 'APTD1608LSECK/J4-PF' if v.startswith('APTD1608') else None):
+            for k in (v, base, 'APTD1608LVBC/D' if v.startswith('APTD1608') else None):
                 if k in LCSC:
                     lcsc, memo = LCSC[k][0], LCSC[k][1]
                     break
@@ -106,7 +107,7 @@ def main():
             if refs == ['J7']:
                 mpn, h, memo = '1.27mm 2 × 3 のピンヘッダ(縦、穴)。**手持ち**(2026-11-23)', 6.0, '高さ約 5mm。電池の外。JLC の BOM には入れない'
             if v.startswith('APTD1608'):
-                mpn, h, memo = 'Kingbright APTD1608LSECK/J4-PF', 0.95, '1番がカソード。' + memo
+                mpn, h, memo = 'Kingbright APTD1608LVBC/D', 0.95, '1番がカソード。' + memo
             if not mpn:
                 missing.append((v, fp, refs))
         out.append(dict(value=v, fp=fp, side=side, refs=refs, mpn=mpn, lcsc=lcsc, h=h, memo=memo))
