@@ -106,22 +106,25 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 | C1 | 1 | 上 | 220n 25V | Samsung CL05A224KA5NNNC (25V X5R) | C47129 | 0.55 | BAT+ とゲートの間 |
 | C2 C3 | 2 | 上 | 22u 25V | Samsung CL31A226KAHNNNE (25V X5R) | C12891 | 1.8 | 厚さ 1.60±0.20。電池の外に置く。JLC Basic |
 | C4 | 1 | 裏 | T521D107M025ATE040 | KEMET T521D107M025ATE040 |  | 3.1 | 在庫は未確認(47µF の T521V は LCSC になし)。裏の面に手ではんだ付け |
-| C5 C22 C32 C41 | 4 | 上 | 10u 25V | Samsung CL21A106KACLRNC (25V X5R) | C318687 | 0.95 | **厚さ 0.85±0.10**(電池の下の C22・C32 のため。ほかも同じ品にそろえる) |
-| C6 C21 C31 C42 | 4 | 上 | 100n 25V | Samsung CL05A104KA5NNNC (25V X5R) | C100072 | 0.55 | VBAT(12.6V) |
+| C5 C22 C32 | 3 | 上 | 10u 25V | Samsung CL21A106KACLRNC (25V X5R) | C318687 | 0.95 | **厚さ 0.85±0.10**(電池の下の C22・C32 のため。ほかも同じ品にそろえる) |
+| C6 C21 C31 | 3 | 上 | 100n 25V | Samsung CL05A104KA5NNNC (25V X5R) | C100072 | 0.55 | VBAT(12.6V) |
 | C7 C8 | 2 | 上 | 22u 10V | Samsung CL21A226MPCLRNC (10V X5R) | C307529 | 0.95 | 厚さ 0.85±0.10 |
 | C9 | 1 | 上 | 10n | Samsung CL05B103KB5NNNC (50V X7R) | C15195 | 0.55 | JLC Basic |
 | C10 | 1 | 上 | 22n 50V | FH 0402B223K500NT (50V X7R) | C1532 | 0.55 | JLC Basic |
 | C23 C33 | 2 | 上 | 1n C0G | FH 0402CG102J500NT (50V C0G ±5%) | C53547 | 0.55 |  |
 | C24 C34 C52 C57 C58 C59 C60 C63 C64 C70 C71 C72 C73 C81 C82 C83 C84 C90 C92 | 19 | 上 | 100n | Samsung CL05B104KO5NNNC (16V X7R) | C1525 | 0.55 | JLC Basic |
 | C40 C93 C94 | 3 | 上 | 1u | Samsung CL05A105KA5NQNC (25V X5R) | C52923 | 0.55 | JLC Basic |
+| C41 | 1 | 裏 | 10u 25V | Samsung CL21A106KACLRNC (25V X5R) | C318687 | 0.95 | **厚さ 0.85±0.10**(電池の下の C22・C32 のため。ほかも同じ品にそろえる) |
+| C42 | 1 | 裏 | 100n 25V | Samsung CL05A104KA5NNNC (25V X5R) | C100072 | 0.55 | VBAT(12.6V) |
 | C51 C62 | 2 | 上 | 4.7u 10V | Samsung CL10A475KP8NNNC (10V X5R) | C1705 | 0.9 | 厚さ 0.80±0.10 |
 | C54 C65 C86 C87 | 4 | 上 | 2.2u 10V | Samsung CL05A225KP5NSNC (10V X5R ±10%) | C107369 | 0.55 | VCAP は DS14258 の表22 で 2.2µF ±20% なので、品の誤差を ±10%(K)に(2026-11-30。前は ±20% の CL05A225MP5NNNC)。在庫 約574,000 |
 | C74 C75 C76 C77 | 4 | 上 | 2.2p C0G | Murata GJM1555C1H2R2BB01D (50V C0G ±0.1pF) | C88886 | 0.55 | 受光アンプの帰還(2026-11-30 に 0.5pF から)。在庫 約68,900(2026-11-30) |
 | C78 C79 C80 C85 C88 C91 | 6 | 上 | 10u | Samsung CL10A106KP8NNNC (10V X5R) | C19702 | 0.9 | 厚さ 0.80±0.10。JLC Basic |
-| D2 D90 D91 D92 D93 D94 D95 D96 D98 D114 D115 | 11 | 上 | APTD1608LVBC/D | Kingbright APTD1608LVBC/D | C5879217 | 0.95 | 1番がカソード。青 470nm。在庫 約1,970(2026-12-04) |
+| D2 D91 D93 D94 D95 D96 D98 D114 D115 | 9 | 上 | APTD1608LVBC/D | Kingbright APTD1608LVBC/D | C5879217 | 0.95 | 1番がカソード。在庫 約1,970(2026-12-04)。青 470nm。2026-12-04 にオレンジの APTD1608LSECK/J4-PF(C5879215)から |
 | D40 | 1 | 裏 | PMEG40T30ERX | Nexperia PMEG40T30ERX | C552920 | 1.1 | 在庫 約1,610(2026-11-30)。40V 3A、IFSM 40A、Tj 175°C、SOD-123W。2026-11-30 に MBR230LSFT1G(2A、IFRM 4A)から(ファンが詰まると 4.8〜8.1A 流れるため)。同じ足の代わり: PMEG40T30ER-QX(C6256029)、PMEG4030ER-QX(C5709679) |
 | D70 D71 D72 D73 | 4 | 裏 | OPV332 | TT Electronics (Optek) OPV332 | C6622198 |  | **LCSC の在庫 0** |
 | D74 D75 D76 D77 | 4 | 裏 | SFH 229 FA | ams OSRAM SFH 229 FA(2025-11-28 生産終了。**予備を含めて在庫を確保**) | C3211054 |  | **LCSC の在庫 0** |
+| D90 D92 | 2 | 上 | APTD1608LVBC/D | Kingbright APTD1608LVBC/D | C5879217 | 0.95 | 1番がカソード。在庫 約1,970(2026-12-04)。青 470nm。2026-12-04 にオレンジの APTD1608LSECK/J4-PF(C5879215)から |
 | D97 D99 D100 D101 | 4 | 上 | BAT54WS | Jingdao BAT54WS (30V 200mA) | C438012 | 1.1 | JSCJ(C2991936)・LGE(C402232)の BAT54WS は 100mA なので使わない |
 | FB1 FB2 | 2 | 上 | BLM18PG221SN1D | Murata BLM18PG221SN1D | C80165 | 0.95 | 在庫 約157,900 |
 | J1 | 1 | 上 | BATT | (基板のパッド。部品なし) |  |  | 電池の線 BT2.0 のケーブルをはんだ付け |
@@ -129,25 +132,28 @@ JLC の組み立てで**そのまま使えない**部品だけ。ほかは上の
 | J5 J6 | 2 | 上 | ENC_L | (基板のパッド。部品なし) |  |  | エンコーダ基板をはんだ付け |
 | J7 | 1 | 上 | DEBUG | 1.27mm 2 × 3 のピンヘッダ(縦、穴)。**手持ち**(2026-11-23) |  | 6.0 | 高さ約 5mm。電池の外。JLC の BOM には入れない |
 | NT1 | 1 | 上 | NetTie_2 | (基板のパッド。部品なし) |  |  | PGND と GND の1点 |
-| Q1 | 1 | 裏 | AO4407A | AOS AO4407A | C16072 | 1.75 | AOS のもの(UMW・MSKSEMI の同じ品番は別物)、在庫 約4,145 |
-| Q40 Q90 | 2 | 上 | IRLML6344 | Infineon IRLML6344TRPBF | C53550 |  | Infineon のもの、在庫 約39,800 |
+| Q1 | 1 | 上 | AO4407A | AOS AO4407A | C16072 | 1.75 | AOS のもの(UMW・MSKSEMI の同じ品番は別物)、在庫 約4,145 |
+| Q40 | 1 | 裏 | IRLML6344 | Infineon IRLML6344TRPBF | C53550 |  | Infineon のもの、在庫 約39,800 |
+| Q90 | 1 | 上 | IRLML6344 | Infineon IRLML6344TRPBF | C53550 |  | Infineon のもの、在庫 約39,800 |
 | R1 | 1 | 上 | 100k | UNI-ROYAL 0402WGF1003TCE | C25741 | 0.4 | JLC Basic |
-| R2 R40 R42 R50 R78 R83 R84 R85 R97 R98 R5 | 11 | 上 | 10k | UNI-ROYAL 0402WGF1002TCE | C25744 | 0.4 | JLC Basic |
+| R2 R40 R50 R78 R83 R84 R85 R97 R98 R5 | 10 | 上 | 10k | UNI-ROYAL 0402WGF1002TCE | C25744 | 0.4 | JLC Basic |
 | R3 | 1 | 上 | 1.30k 1% | UNI-ROYAL 0402WGF1301TCE | C25866 | 0.4 | DC-DC の出力の設定 |
 | R4 R81 R82 R87 R88 R102 | 6 | 上 | 47k 1% | UNI-ROYAL 0402WGF4702TCE | C25792 | 0.4 | JLC Basic |
-| R101 R103 R104 | 3 | 上 | 4.7k | UNI-ROYAL 0402WGF4701TCE | C25900 | 0.4 | JLC Basic |
+| R6 | 1 | 上 | 1k | UNI-ROYAL 0402WGF1001TCE | C11702 | 0.4 | JLC Basic |
 | R21 R31 | 2 | 上 | 0 | UNI-ROYAL 0402WGF0000TCE | C17168 | 0.4 | JLC Basic |
 | R22 R32 | 2 | 上 | RLM12FTCMR005 | TA-I RLM12FTCMR005 | C316225 | 0.8 | 在庫 約125,000。2026-11-26 に PMR18EZPFU5L00(LCSC の在庫 0)から替えた。±50ppm/°C、AEC-Q200 |
 | R23 R33 | 2 | 上 | 100 | UNI-ROYAL 0402WGF1000TCE | C25076 | 0.4 | JLC Basic |
-| R41 | 1 | 上 | 47 | UNI-ROYAL 0402WGF470JTCE | C25118 | 0.4 | ファンのゲートの抵抗(2026-12-03 に 100Ω から) |
-| R43 | 1 | 上 | PE1206FRM7W0R047L | Yageo PE1206FRM7W0R047L | C875682 | 0.89 | 在庫 約2,270(2026-11-30)。47mΩ ±1%、0.5W、±75ppm/°C、AEC-Q200、高さ最大 0.89mm。2026-11-30 に 10mΩ(1A で ADC 12 目盛り)から。50mΩ なら TA-I RLM12FTCMR050(C912768、在庫 約54,000、1W) |
-| R6 R44 | 2 | 上 | 1k | UNI-ROYAL 0402WGF1001TCE | C11702 | 0.4 | JLC Basic |
-| R99 R114 R115 | 3 | 上 | 330 | UNI-ROYAL 0402WGF3300TCE | C25104 | 0.4 | JLC Basic。青の LED の抵抗(2026-12-04) |
+| R41 | 1 | 裏 | 47 | UNI-ROYAL 0402WGF470JTCE | C25118 | 0.4 | ファンのゲートの抵抗(2026-12-03 に 100Ω から) |
+| R42 | 1 | 裏 | 10k | UNI-ROYAL 0402WGF1002TCE | C25744 | 0.4 | JLC Basic |
+| R43 | 1 | 裏 | PE1206FRM7W0R047L | Yageo PE1206FRM7W0R047L | C875682 | 0.89 | 在庫 約2,270(2026-11-30)。47mΩ ±1%、0.5W、±75ppm/°C、AEC-Q200、高さ最大 0.89mm。2026-11-30 に 10mΩ(1A で ADC 12 目盛り)から。50mΩ なら TA-I RLM12FTCMR050(C912768、在庫 約54,000、1W) |
+| R44 | 1 | 裏 | 1k | UNI-ROYAL 0402WGF1001TCE | C11702 | 0.4 | JLC Basic |
 | R51 R80 | 2 | 上 | 2.2 | TA-I RMS04FT2R20 | C208851 | 0.4 |  |
 | R70 R71 R72 R73 | 4 | 上 | 20 1% | UNI-ROYAL 0402WGF200JTCE | C25089 | 0.4 |  |
 | R74 R75 R76 R77 | 4 | 上 | 820k | UNI-ROYAL 0402WGF8203TCE | C67558 | 0.4 |  |
 | R79 R86 | 2 | 上 | 470 | UNI-ROYAL 0402WGF4700TCE | C25117 | 0.4 | JLC Basic。PD_BIAS(2026-11-30) |
-| SW1 | 1 | 上 | SSSS810701 | Alps Alpine SSSS810701 | C97433 |  | 在庫 約340 |
+| R99 R114 R115 | 3 | 上 | 330 | UNI-ROYAL 0402WGF3300TCE | C25104 | 0.4 | JLC Basic。青の LED の抵抗(2026-12-04) |
+| R101 R103 R104 | 3 | 上 | 4.7k | UNI-ROYAL 0402WGF4701TCE | C25900 | 0.4 | JLC Basic |
+| SW1 | 1 | 裏 | SSSS810701 | Alps Alpine SSSS810701 | C97433 |  | 在庫 約340 |
 | SW2 | 1 | 上 | TS-1088-AR02016 | XUNPU TS-1088-AR02016 | C720477 |  | JLC の Basic 部品、在庫 約450,000。2026-11-26 に TVAF06-A020B-R(LCSC になし)から替えた。ランドは同じ、位置決めの穴は使わない |
 | TP1 TP2 TP3 TP4 TP5 | 5 | 上 | UART_RX | (基板のパッド。部品なし) |  |  |  |
 | U1 | 1 | 上 | LXDC55FAAA-203 | Murata LXDC55FAAA-203 |  |  | **LCSC になし。生産終了の情報あり(未確認)。自分ではんだ付け**(2026-11-26、ユーザー。JLC の BOM・CPL には入れない) |
