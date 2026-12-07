@@ -1,6 +1,6 @@
-マウント t24v14: 体積 1015 mm³(1.22 g)、モーターの中心 (-12.01, 8.20)
-mount        - brg_out      すき間  0.000 mm  重なり   0.010 mm³ ぶつかる
-mount        - brg_in       すき間  0.000 mm  重なり   0.010 mm³ ぶつかる
+マウント t24v15: 体積 1017 mm³(1.22 g)、モーターの中心 (-12.01, 8.20)
+mount        - brg_out      すき間  0.000 mm  重なり   0.023 mm³ ぶつかる
+mount        - brg_in       すき間  0.000 mm  重なり   0.023 mm³ ぶつかる
 mount        - motor        すき間  0.000 mm  重なり   0.000 mm³ 接している
 mount        - pcb          すき間  0.000 mm  重なり   0.000 mm³ 接している
 mount        - frame        すき間  0.000 mm  重なり   0.000 mm³ 接している
@@ -39,5 +39,4 @@ spur71       - motor_boss   すき間  1.282 mm  重なり   0.000 mm³
 pin          - MT6835       すき間  1.300 mm  重なり   0.000 mm³ 
 wheel        - pcb          すき間  1.332 mm  重なり   0.000 mm³ 
 brg_in       - enc_board    すき間  1.500 mm  重なり   0.000 mm³ 
-mount        - magnet       すき間  1.500 mm  重なり   0.000 mm³ 
 mount        - pin          すき間  1.500 mm  重なり   0.000 mm³ 
