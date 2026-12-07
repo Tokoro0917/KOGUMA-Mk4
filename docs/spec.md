@@ -1166,7 +1166,7 @@ MP6551のCMをPWMに同期してADCで読める(10kHz)ので、**モーターの
 データシート DS14258 Rev 6(STM32H562xx/563xx)で確かめた。
 
 - **VFQFPN68 は LDO だけ**(SMPS のピンがない。DS14258 の 2 章「LQFP64 and VFQFPN68 packages, not available in SMPS」)。内蔵の LDO が 3.3V(VDD)からコア電圧(VCORE)を作る
-- **VCAP は 2 本で、2.2µF を 1 つずつ**(図22「2 x 2.2 µF, LDO enabled」、表22: CEXT 2.2µF ±20%、ESR 100mΩ 以下。5.3.2 章「Two external capacitors must be connected to VCAP pins」)。C54・C65(0402、10V、X5R)。VCAP のピンのすぐそばに置く
+- **VCAP は 2 本で、2.2µF を 1 つずつ**(図22「2 x 2.2 µF, LDO enabled」、表22: CEXT 2.2µF ±20%、ESR 100mΩ 以下。5.3.2 章「Two external capacitors must be connected to VCAP pins」)。C54・C65(0402、10V、X5R)。VCAP のピンのすぐそばに置く。**VCAP の 2 本はつながない**(2026-12-07、作者の決定。基板の上でマイコンの下を通す道がなかった。31 番 + C54 は網 VCORE、66 番 + C65 は網 VCORE_66。DS14258 の決まり「VCAP のピンそれぞれに 2.2µF」は満たす。ST の AN5711 は 2 本をつなぐのをすすめている)
 - VDD は 4 本。ピンごとに 100nF(C57〜C60)+ まとめて 4.7µF(C62)(図22)。VBAT は VDD につなぎ 100nF(C64)
 - VDDA は 1µF 以上 + 100nF(図22)。今は FB1 のあとに 4.7µF(C51)+ 100nF(C52)
 - VREF+ は VFQFPN68 にはなく、中で VDDA につながっている(3.10.1 章)。ADC の基準は VDDA

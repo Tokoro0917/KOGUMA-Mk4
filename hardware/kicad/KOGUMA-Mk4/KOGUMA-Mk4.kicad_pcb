@@ -2323,7 +2323,7 @@
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "/MCU/VCORE")
+			(net "/MCU/VCORE_66")
 			(uuid "76b1a609-9732-4520-ad6b-23157dcf0f52")
 		)
 		(pad "2" smd roundrect
@@ -12492,7 +12492,7 @@
 			(size 0.25 0.925)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "/MCU/VCORE")
+			(net "/MCU/VCORE_66")
 			(uuid "339f7c31-f3cb-4416-9b48-6c124eb889b5")
 		)
 		(pad "67" smd roundrect
@@ -49147,22 +49147,6 @@
 		(uuid "a434c804-f01c-4328-9873-7f0067ab62a7")
 	)
 	(segment
-		(start 139.48 105.9)
-		(end 139.23 105.75)
-		(width 0.127)
-		(layer "F.Cu")
-		(net "/MCU/VCORE")
-		(uuid "bb3f22d5-920a-486b-8182-8093689c74f6")
-	)
-	(segment
-		(start 140.6125 105.9)
-		(end 139.48 105.9)
-		(width 0.127)
-		(layer "F.Cu")
-		(net "/MCU/VCORE")
-		(uuid "e02138a6-5b09-4d19-ac76-300e0b62eb16")
-	)
-	(segment
 		(start 144.55 110.95)
 		(end 144.55 114.59)
 		(width 0.15)
@@ -57913,6 +57897,22 @@
 		(layer "B.Cu")
 		(net "Net-(Q40-G)")
 		(uuid "8bf29f2e-70e1-4721-a469-0ef9383d8c2a")
+	)
+	(segment
+		(start 139.48 105.9)
+		(end 139.23 105.75)
+		(width 0.127)
+		(layer "F.Cu")
+		(net "/MCU/VCORE_66")
+		(uuid "bb3f22d5-920a-486b-8182-8093689c74f6")
+	)
+	(segment
+		(start 140.6125 105.9)
+		(end 139.48 105.9)
+		(width 0.127)
+		(layer "F.Cu")
+		(net "/MCU/VCORE_66")
+		(uuid "e02138a6-5b09-4d19-ac76-300e0b62eb16")
 	)
 	(zone
 		(net "/電源/BAT+")

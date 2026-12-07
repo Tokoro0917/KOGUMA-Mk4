@@ -704,6 +704,10 @@
       },
       {
         "netclass": "Supply",
+        "pattern": "/MCU/VCORE_66"
+      },
+      {
+        "netclass": "Supply",
         "pattern": "GND"
       },
       {
