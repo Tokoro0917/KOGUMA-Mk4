@@ -83,7 +83,7 @@ def main():
     rows = collections.defaultdict(list)
     for f in b.GetFootprints():
         r = f.GetReference()
-        if r.startswith('H') or r.startswith('FID'):     # ねじの穴・フィデューシャル(基板だけのもの。2026-11-30)
+        if r.startswith('H') or r.startswith('FID') or r.startswith('LOGO'):     # ねじの穴・フィデューシャル・ロゴ(基板だけのもの。2026-11-30、ロゴは 2026-12-07)
             continue
         rows[(f.GetValue(), f.GetFPIDAsString().split(':')[1], 'B' if f.IsFlipped() else 'T')].append(r)
     key = lambda s: (''.join(c for c in s if not c.isdigit()), int(''.join(c for c in s if c.isdigit()) or 0))
@@ -152,7 +152,7 @@ def cpl():
         w.writerow(['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'])
         for r in rows:
             ref = r['Ref']
-            if ref.startswith(NOT_SMT) or ref.startswith('H') or ref.startswith('FID') or r['Side'] != 'top':     # JLC は上の面だけ
+            if ref.startswith(NOT_SMT) or ref.startswith('H') or ref.startswith('FID') or ref.startswith('LOGO') or r['Side'] != 'top':     # JLC は上の面だけ
                 continue
             if ref in HAND_SOLDER:
                 continue
