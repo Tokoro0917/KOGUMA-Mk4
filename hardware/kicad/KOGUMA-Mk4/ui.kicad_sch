@@ -6170,7 +6170,7 @@
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_0603_1608Metric"
+		(property "Footprint" "KOGUMA-Mk4:LED_0603_1608Metric_EdgeSilk"
 			(at 67.31 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -7137,7 +7137,7 @@
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_0603_1608Metric"
+		(property "Footprint" "KOGUMA-Mk4:LED_0603_1608Metric_EdgeSilk"
 			(at 67.31 55.88 0)
 			(hide yes)
 			(show_name no)
