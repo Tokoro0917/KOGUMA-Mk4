@@ -27,7 +27,7 @@ import tempfile
 import urllib.request
 
 import cadquery as cq
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString
 from shapely.ops import polygonize, unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +41,10 @@ PCB_T_MM = 0.6          # 基板の厚さ
 PCB_BOTTOM_Z_MM = 13.6  # 基板の下面の高さ(機体の座標)
 ORIGIN_X = 150.0        # KiCad の X から 150 を引くと機体の x
 ORIGIN_Y = 100.0        # 100 から KiCad の Y を引くと機体の y
+
+# 小さい部品は入れない: 上から見た部品の長い方の辺がこれより短いもの(0402・0603・0805 の R・C・LED、SOD-323、SOT-23 など)。
+# 0 にすると全部入れる(2026-12-07、ユーザー「細かすぎる、大き目のパーツのみでいい」)
+MIN_PART_MM = 3.0
 
 # 色(赤, 緑, 青)。0〜1
 COLOR_BOARD = (0.10, 0.35, 0.15)
@@ -235,7 +239,7 @@ def board_outline(pcb):
 
 
 def drill_holes(pcb):
-    """穴のあるパッド(ねじの穴、センサの足など)の穴を、機体の座標の Polygon のリストで返す"""
+    """穴のあるパッド(ねじの穴、センサの足など)の穴を、機体の座標の (x, y, 直径) のリストで返す"""
     holes = []
     for fp in children(pcb, 'footprint'):
         fp_x, fp_y, fp_angle = footprint_place(fp)
@@ -250,31 +254,116 @@ def drill_holes(pcb):
             pad_x, pad_y = xy_of(pad, 'at')
             bx, by = footprint_to_board(pad_x, pad_y, fp_x, fp_y, fp_angle)
             vx, vy = kicad_to_vehicle(bx, by)
-            holes.append(Polygon(circle_points((vx, vy), diameter / 2, 32)))
+            holes.append((vx, vy, diameter))
     return holes
 
 
+ARC_TOL_MM = 0.003      # 点が円からこれ以内なら、同じ円弧の上とみなす
+ARC_MAX_R_MM = 100.0    # これより大きい円は、まっすぐな線とみなす(円弧にしない)
+
+
+def circle_through(p1, p2, p3):
+    """3点を通る円の (中心 x, 中心 y, 半径)。3点が一直線なら None"""
+    (x1, y1), (x2, y2), (x3, y3) = p1, p2, p3
+    d = 2.0 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2))
+    if abs(d) < 1e-12:
+        return None
+    cx = ((x1 * x1 + y1 * y1) * (y2 - y3) + (x2 * x2 + y2 * y2) * (y3 - y1) + (x3 * x3 + y3 * y3) * (y1 - y2)) / d
+    cy = ((x1 * x1 + y1 * y1) * (x3 - x2) + (x2 * x2 + y2 * y2) * (x1 - x3) + (x3 * x3 + y3 * y3) * (x2 - x1)) / d
+    return cx, cy, math.hypot(x1 - cx, y1 - cy)
+
+
+def on_one_arc(points):
+    """点の並び(4つ以上)が1つの円弧の上にあれば、その円 (中心 x, 中心 y, 半径) を返す。なければ None"""
+    if len(points) < 4:
+        return None
+    circle = circle_through(points[0], points[len(points) // 2], points[-1])
+    if circle is None:
+        return None
+    cx, cy, radius = circle
+    if radius > ARC_MAX_R_MM:
+        return None
+    for x, y in points:
+        if abs(math.hypot(x - cx, y - cy) - radius) > ARC_TOL_MM:
+            return None
+    return circle
+
+
+def ring_to_wire(coords):
+    """基板の形の輪(短い直線の並び)を、cadquery の線(Wire)にする。
+    基板のファイルの外形は、DXF から作った短い直線(0.1〜0.3mm)の並びなので、そのままだと円がギザギザになる。
+    同じ円の上に乗る点の並びを探し、本当の円弧に置き換える"""
+    points = list(coords)[:-1]            # 最後の点は最初の点と同じ
+    # 輪全体が1つの円(ファンの穴など)なら、円そのもの
+    whole = on_one_arc(points + [points[0]])
+    if whole is not None:
+        cx, cy, radius = whole
+        return cq.Wire.assembleEdges([cq.Edge.makeCircle(radius, cq.Vector(cx, cy, 0))])
+    # 一番長い直線の始めから回り始める(円弧の途中から始めないように)
+    longest = 0
+    longest_length = 0.0
+    for i in range(len(points)):
+        a = points[i]
+        b = points[(i + 1) % len(points)]
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        if length > longest_length:
+            longest = i
+            longest_length = length
+    points = points[longest + 1:] + points[:longest + 1]
+    points.append(points[0])
+    edges = []
+    i = 0
+    while i < len(points) - 1:
+        # i から、できるだけ先まで同じ円弧に乗るかを調べる
+        end = i
+        j = i + 3
+        while j < len(points) and on_one_arc(points[i:j + 1]) is not None:
+            end = j
+            j += 1
+        start_v = cq.Vector(points[i][0], points[i][1], 0)
+        if end > i:
+            mid = points[(i + end) // 2]
+            end_v = cq.Vector(points[end][0], points[end][1], 0)
+            edges.append(cq.Edge.makeThreePointArc(start_v, cq.Vector(mid[0], mid[1], 0), end_v))
+            i = end
+        else:
+            next_v = cq.Vector(points[i + 1][0], points[i + 1][1], 0)
+            edges.append(cq.Edge.makeLine(start_v, next_v))
+            i += 1
+    return cq.Wire.assembleEdges(edges)
+
+
 def polygon_to_solid(polygon, z0, height):
-    """shapely の Polygon(穴つき)を、z0 から height だけ押し出した立体にする"""
-    solid = cq.Workplane('XY').polyline(list(polygon.exterior.coords)[:-1]).close().extrude(height)
+    """shapely の Polygon(穴つき)を、z0 から height だけ押し出した立体にする(円弧は本当の円弧)"""
+    outer = ring_to_wire(polygon.exterior.coords)
+    inners = []
     for ring in polygon.interiors:
-        cut = cq.Workplane('XY').polyline(list(ring.coords)[:-1]).close().extrude(height)
-        solid = solid.cut(cut)
-    return solid.translate((0, 0, z0)).val()
+        inners.append(ring_to_wire(ring.coords))
+    face = cq.Face.makeFromWires(outer, inners)
+    print(f'  輪 {1 + len(inners)} 個 → 線 {len(outer.Edges()) + sum(len(w.Edges()) for w in inners)} 本')
+    return cq.Solid.extrudeLinear(face, cq.Vector(0, 0, height)).translate(cq.Vector(0, 0, z0))
 
 
 def board_solid(pcb):
     board = board_outline(pcb)
-    holes = drill_holes(pcb)
-    board = board.difference(unary_union(holes))
-    print(f'穴 {len(holes)} 個')
     polygons = [board]
     if board.geom_type == 'MultiPolygon':
         polygons = list(board.geoms)
-    solids = []
+    solid = None
     for polygon in polygons:
-        solids.append(polygon_to_solid(polygon, PCB_BOTTOM_Z_MM, PCB_T_MM))
-    return cq.Compound.makeCompound(solids)
+        part = polygon_to_solid(polygon, PCB_BOTTOM_Z_MM, PCB_T_MM)
+        if solid is None:
+            solid = part
+        else:
+            solid = solid.fuse(part)
+    # 穴は本当の円柱で抜く
+    holes = drill_holes(pcb)
+    cylinders = []
+    for x, y, diameter in holes:
+        cylinders.append(cq.Solid.makeCylinder(diameter / 2, PCB_T_MM + 0.2, cq.Vector(x, y, PCB_BOTTOM_Z_MM - 0.1)))
+    solid = solid.cut(cq.Compound.makeCompound(cylinders))
+    print(f'穴 {len(holes)} 個')
+    return solid
 
 
 # ---------------- 部品の 3D モデル ----------------
@@ -352,6 +441,12 @@ def load_model(path):
     return MODEL_CACHE[path]
 
 
+def model_size_mm(path):
+    """モデルを上から見たときの、長い方の辺の長さ"""
+    box = load_model(path).toCompound().BoundingBox()
+    return max(box.xlen, box.ylen)
+
+
 def footprint_location(fp_x, fp_y, fp_angle, flipped, z):
     """KiCad の 3D ビューアと同じ部品の置き方を、機体の座標の Location にする。
     KiCad: 位置 (X, −Y, 面の高さ) へ移す · 角度で z のまわりに回す · 裏の部品は x のまわりに 180° 回す(裏返す)
@@ -407,6 +502,7 @@ def add_parts(assy, pcb):
     """部品のモデル(なければ箱)を assy に足す"""
     with_model = 0
     with_box = 0
+    small = 0
     nothing = []
     for fp in children(pcb, 'footprint'):
         name = fp[1].split(':')[-1]
@@ -428,10 +524,13 @@ def add_parts(assy, pcb):
             path = model_file(model[1])
             if path is None:
                 continue
-            assy.add(load_model(path), loc=place * model_location(model), name=f'{ref}_{name}')
             placed = True
-        if placed:
+            if model_size_mm(path) < MIN_PART_MM:
+                small += 1
+                continue
+            assy.add(load_model(path), loc=place * model_location(model), name=f'{ref}_{name}')
             with_model += 1
+        if placed:
             continue
         model_name = ''
         if len(children(fp, 'model')) > 0:
@@ -442,10 +541,13 @@ def add_parts(assy, pcb):
         if size is None:
             nothing.append(f'{ref}({name})')
             continue
+        if max(size[0], size[1]) < MIN_PART_MM:
+            small += 1
+            continue
         box, color = fallback_box(fp, size)
         assy.add(box, loc=place, name=f'{ref}_{name}_box', color=cq.Color(*color))
         with_box += 1
-    print(f'部品: モデル {with_model} 個、箱 {with_box} 個、形なし {len(nothing)} 個: {" ".join(nothing)}')
+    print(f'部品: モデル {with_model} 個、箱 {with_box} 個、小さいので外した {small} 個、形なし {len(nothing)} 個: {" ".join(nothing)}')
 
 
 # ---------------- 壁センサ ----------------
@@ -486,16 +588,29 @@ def add_wall_sensors(assy, pcb):
 def encoder_step():
     """エンコーダ基板を kicad-cli(KiCad 9)で STEP にし、色つきで読む。
     リポジトリのファイルを KiCad が保存し直さないように、コピーにかける"""
-    text = open(ENC_PCB).read()
-    for model_path in set(re.findall(r'\(model "([^"]+)"', text)):
-        model_file(model_path)     # モデルを先に取ってくる
+    # 大きい部品だけを入れる(kicad-cli の --component-filter に部品の番号を並べる)
+    big_refs = []
+    for fp in children(parse_sexpr(open(ENC_PCB).read()), 'footprint'):
+        ref = ''
+        for prop in children(fp, 'property'):
+            if prop[1] == 'Reference':
+                ref = prop[2]
+        for model in children(fp, 'model'):
+            path = model_file(model[1])     # モデルを先に取ってくる
+            if path is not None and model_size_mm(path) >= MIN_PART_MM:
+                big_refs.append(ref)
+    print(f'エンコーダ基板の部品: {" ".join(big_refs)}')
     work = tempfile.mkdtemp()
     copy = os.path.join(work, 'encoder.kicad_pcb')
     shutil.copy(ENC_PCB, copy)
     out = os.path.join(work, 'encoder.step')
     env = dict(os.environ, KICAD9_3DMODEL_DIR=MODEL_DIR, KICAD10_3DMODEL_DIR=MODEL_DIR)
-    subprocess.run(['kicad-cli', 'pcb', 'export', 'step', '--user-origin', '0x0mm', '--subst-models', '-f', '-o', out, copy],
-                   env=env, check=True, capture_output=True)
+    command = ['kicad-cli', 'pcb', 'export', 'step', '--user-origin', '0x0mm', '--subst-models', '-f', '-o', out]
+    if len(big_refs) > 0:
+        command += ['--component-filter', ','.join(big_refs)]
+    else:
+        command += ['--no-components']
+    subprocess.run(command + [copy], env=env, check=True, capture_output=True)
     return cq.Assembly.importStep(out)
 
 
