@@ -53,7 +53,8 @@
 #define MOTOR_RESISTANCE_OHM 1.03f        /* 巻線 1Ω + ドライバ 0.03Ω */
 
 /* モーターの向き: + の duty で機体が前に進む向きに回るなら 1、後ろなら -1(仮。実機で確かめる)。
- * 左右のモーターは向かい合わせなので、ふつうは片方が -1 になる。電流(drv/current.c)にも同じ向きを使う */
+ * 左右のモーターは向かい合わせなので、ふつうは片方が -1 になる。電流(drv/current.c)にも同じ向きをかける
+ * (電流のほうは、基板で決まる「測る向き」CURRENT_SENSE_*_SIGN もかける。drv/current.c の先頭のコメント) */
 #define MOTOR_LEFT_SIGN  1
 #define MOTOR_RIGHT_SIGN -1
 

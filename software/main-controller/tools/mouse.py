@@ -369,7 +369,7 @@ async def main():
     parser = argparse.ArgumentParser(description='KOGUMA MK4 をコマンドで動かす')
     parser.add_argument('--ble', nargs='?', const='KOGUMA-MK4', default='KOGUMA-MK4', help='無線で(名前。初めは KOGUMA-MK4)')
     parser.add_argument('--port', help='有線で(COM5、/dev/ttyACM0 など)')
-    parser.add_argument('--baud', type=int, default=115200, help='有線の速さ(初めは 115200)')
+    parser.add_argument('--baud', type=int, default=1000000, help='有線の速さ(初めは 1000000。機体の App/drv/uart.c と同じ)')
     sub = parser.add_subparsers(dest='command', required=True)
 
     sub.add_parser('status', help='機体の状態')

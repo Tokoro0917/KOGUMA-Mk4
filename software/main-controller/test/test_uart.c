@@ -25,7 +25,7 @@
 #include "usart.h"
 
 USART_TypeDef fake_usart1;
-UART_HandleTypeDef huart1 = {&fake_usart1, HAL_UART_STATE_READY, HAL_UART_STATE_READY};
+UART_HandleTypeDef huart1 = {&fake_usart1, HAL_UART_STATE_READY, HAL_UART_STATE_READY, {115200}};  /* CubeMX の設定は 115200 のまま */
 
 static int s_fail_count = 0;
 
@@ -49,6 +49,50 @@ static bool s_double_send = false;   /* 送っている途中に、また送る�
 static bool s_auto_finish = false;   /* true なら、送るよう頼まれたらすぐ送り終わったことにする */
 static uint8_t *s_rx_place = NULL;   /* 次の 1 文字を入れる場所 */
 static uint32_t s_tick_ms = 0;
+static uint32_t s_init_baud = 0;     /* HAL_UART_Init() に渡された速さ */
+static bool s_fifo_enabled = false;  /* FIFO を使うようにしたか */
+static uint32_t s_irq_priority = 99; /* USART1 の割り込みの優先度(99 は、まだ決めていない) */
+static int s_error_count = 0;        /* Error_Handler() が呼ばれた回数 */
+
+HAL_StatusTypeDef HAL_UART_Init(UART_HandleTypeDef *huart)
+{
+  s_init_baud = huart->Init.BaudRate;
+  return HAL_OK;
+}
+
+HAL_StatusTypeDef HAL_UARTEx_SetTxFifoThreshold(UART_HandleTypeDef *huart, uint32_t threshold)
+{
+  (void)huart;
+  (void)threshold;
+  return HAL_OK;
+}
+
+HAL_StatusTypeDef HAL_UARTEx_SetRxFifoThreshold(UART_HandleTypeDef *huart, uint32_t threshold)
+{
+  (void)huart;
+  (void)threshold;
+  return HAL_OK;
+}
+
+HAL_StatusTypeDef HAL_UARTEx_EnableFifoMode(UART_HandleTypeDef *huart)
+{
+  (void)huart;
+  s_fifo_enabled = true;
+  return HAL_OK;
+}
+
+void HAL_NVIC_SetPriority(IRQn_Type irq, uint32_t preempt_priority, uint32_t sub_priority)
+{
+  (void)sub_priority;
+  if (irq == USART1_IRQn) {
+    s_irq_priority = preempt_priority;
+  }
+}
+
+void Error_Handler(void)
+{
+  s_error_count = s_error_count + 1;
+}
 
 HAL_StatusTypeDef HAL_UART_Transmit_IT(UART_HandleTypeDef *huart, const uint8_t *data, uint16_t size)
 {
@@ -224,9 +268,20 @@ static void test_xoff_timeout(void)
   check(s_sent_count == 4, "XOFF から 2 秒たっても XON が来なければ、送るのを続ける");
 }
 
+/* 起動したら 1Mbaud・FIFO・割り込みの優先度 1 になる(uart.c の「速さ」。2026-11-30) */
+static void test_speed(void)
+{
+  printf("[0] 速さ\n");
+  check(s_init_baud == 1000000, "uart_init() で 1Mbaud にする(CubeMX の 115200 から)");
+  check(s_fifo_enabled, "FIFO を使う");
+  check(s_irq_priority == 1, "USART1 の割り込みの優先度を 1 にする(4kHz の処理 2 より高く)");
+  check(s_error_count == 0, "Error_Handler() は呼ばれない");
+}
+
 int main(void)
 {
   uart_init();
+  test_speed();
   test_crc();
   test_order();
   test_xon_xoff();

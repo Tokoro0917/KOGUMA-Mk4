@@ -8,6 +8,8 @@
  *                        計算して、config/turn_params.h に貼る行を出す（組 1、組 2〈T1000_〉、組 3 のゆるいターン〈T1200_〉）
  *   ./test_turn --slip   実機で合わせた前距離・後距離（*_ADJUST_MM）が、「曲がっているあいだタイヤが空回りする」という
  *                        係数 1 つの式で説明できるかを調べる（下の「■ 空回りの式」）
+ *   ./test_turn --slip-table  2 つの滑りの係数が、組ごと・ターンごとの出口のずれにどれだけ効くかの表を、Python の形で出す
+ *                        （tools/turn_slip_table.py。tools/tune.py の fit が使う。下の「■ 2 つの滑りの表」。make turn_slip_table で書く）
  *
  * ■ 計算のしかた
  * ターンは「前距離（まっすぐ）→ スラローム（前に進む速さは一定、角速度は台形）→ 後距離（まっすぐ）」。
@@ -29,6 +31,21 @@
  *     床の上の速さ ＝ 速さ ×（1 − 係数 × 横向きの加速度）
  * 係数を少しずつ変えて、7 つのターンで実機で足した分に、いちばん合う係数を探す。
  * （KOGUMA の式は「外へ横すべりする」角度で、ToraNeko は内側を走るので合わない。--slip で KOGUMA の式は使わない）
+ *
+ * ■ 2 つの滑りの表（--slip-table。MK4 で足した。2026-11-30、ユーザー: 大回り 90° と 180° の 2 本から、ほかのターンも決めたい）
+ * MK4 の機体が内側を走るか外へすべるかは、まだわからない。そこで、2 つの滑りを両方入れて、実機の 2 本で係数を決める:
+ *   空回り（ToraNeko）：床の上の速さ ＝ 速さ ×（1 − 空回りの係数 × 横向きの加速度）       … 小さく回る（内側を走る）
+ *   横すべり（KOGUMA）：進む向き ＝ 機体の向き − 横すべりの係数 × 横向きの加速度 [rad]   … 外へふくらむ（左に曲がるとき右へ）
+ * どちらの係数も、機体とタイヤと床で決まる数で、ターンの速さ・形が違っても同じと考える。
+ * 滑ると、出口の位置が、出口の向きで見て
+ *   前のずれ（gap。+ なら手前で止まる。ターンのあとの TURN_EXIT の front_gap_mm と同じ向き）と
+ *   横のずれ（shift。+ なら左。TURN_EXIT の left_shift_mm と同じ向き）
+ * だけずれる。係数が大きいと、ずれは係数に比例しなくなる（2026-11-30 に確かめた: 大回り 90° で前のずれ 13mm くらいまでは
+ * 比例の計算と 0.4mm 以内、37mm では 3mm ちがう）。そこで、ずれは毎回スラロームを計算し直して求める（tools/turn_slip.py。
+ * 同じスラロームを Python で計算する）。この --slip-table は、そのための組ごと・ターンごとのターンの形の値と、
+ * 確かめ用の答え（CHECK_CREEP・CHECK_SLIP を入れたときの、本物の ctrl/trajectory.c で計算したずれ）を出す。
+ * tools/turn_slip.py は、大回り 90° と 180° の 4 つのずれから 2 つの係数を決め、ほかのターンの前距離・後距離を計算する。
+ * 前距離・後距離の直線は滑らないので、ずれはスラロームの所だけで決まる（だから表には前距離・後距離が要らない）。
  */
 #include <math.h>
 #include <stdbool.h>
@@ -39,6 +56,7 @@
 #include "config/run_params.h"
 #include "config/turn_params.h"
 #include "ctrl/trajectory.h"
+#include "ctrl/turn_slip.h"
 
 /* 前距離・後距離の短いほうの長さ [mm]（--calc で最高角速度を決めるとき）。ToraNeko（ハーフ）の 3mm を、区画の大きさに合わせて 2 倍にした */
 #define TURN_MARGIN_MM 6.0f
@@ -130,10 +148,10 @@ typedef struct {
   float forward_mm;
 } arc_t;
 
-/* trajectory.c でスラロームを 1 回走らせて、進んだ位置を足していく。
- * creep_per_mm_s2 は空回りの係数（先頭のコメントの「■ 空回りの式」。0 なら空回りしない） */
-static arc_t simulate_arc_with_creep(float angle_deg, float speed_mm_s, float omega_deg_s, float alpha_deg_s2,
-                                     float creep_per_mm_s2)
+/* trajectory.c でスラロームを 1 回走らせて、進んだ位置を足していく（先頭のコメントの「■ 2 つの滑りの表」）。
+ * creep_per_mm_s2 は空回りの係数、slip_rad_per_mm_s2 は横すべりの係数（どちらも 0 なら滑らない） */
+static arc_t simulate_arc_with_slip(float angle_deg, float speed_mm_s, float omega_deg_s, float alpha_deg_s2,
+                                    float creep_per_mm_s2, float slip_rad_per_mm_s2)
 {
   arc_t arc = {0.0f, 0.0f};
   trajectory_reset();
@@ -145,11 +163,20 @@ static arc_t simulate_arc_with_creep(float angle_deg, float speed_mm_s, float om
     float omega_rad_s = fabsf(trajectory_get_omega_deg_s()) * PI_F / 180.0f;
     float lateral_accel_mm_s2 = trajectory_get_speed_mm_s() * omega_rad_s;  /* 横向きの加速度 = 速さ × 角速度 */
     float ground_speed_mm_s = trajectory_get_speed_mm_s() * (1.0f - creep_per_mm_s2 * lateral_accel_mm_s2);
-    arc.forward_mm = arc.forward_mm + ground_speed_mm_s * cosf(angle_rad) * CTRL_PERIOD_S;
-    arc.left_mm = arc.left_mm + ground_speed_mm_s * sinf(angle_rad) * CTRL_PERIOD_S;
+    float move_angle_rad = angle_rad - slip_rad_per_mm_s2 * lateral_accel_mm_s2;  /* 左に曲がるので、外（右）へずれる */
+    arc.forward_mm = arc.forward_mm + ground_speed_mm_s * cosf(move_angle_rad) * CTRL_PERIOD_S;
+    arc.left_mm = arc.left_mm + ground_speed_mm_s * sinf(move_angle_rad) * CTRL_PERIOD_S;
     steps = steps + 1;
   } while (!trajectory_is_done() && steps < MAX_STEPS);
   return arc;
+}
+
+/* trajectory.c でスラロームを 1 回走らせて、進んだ位置を足していく。
+ * creep_per_mm_s2 は空回りの係数（先頭のコメントの「■ 空回りの式」。0 なら空回りしない） */
+static arc_t simulate_arc_with_creep(float angle_deg, float speed_mm_s, float omega_deg_s, float alpha_deg_s2,
+                                     float creep_per_mm_s2)
+{
+  return simulate_arc_with_slip(angle_deg, speed_mm_s, omega_deg_s, alpha_deg_s2, creep_per_mm_s2, 0.0f);
 }
 
 /* 空回りしないとして、スラロームで進む位置を求める（--calc と、ふつうのテストで使う） */
@@ -512,8 +539,187 @@ static int slip(void)
   return 0;
 }
 
+/* ---------------------------------------------------------------------------
+ * --slip-table：2 つの滑りの表（先頭のコメントの「■ 2 つの滑りの表」）
+ * ------------------------------------------------------------------------- */
+
+#define CHECK_CREEP 0.00002f   /* 確かめ用に入れる空回りの係数（横向きの加速度 1000mm/s² で 2% 遅くなる。ToraNeko くらい） */
+#define CHECK_SLIP  -0.00001f  /* 確かめ用に入れる横すべりの係数 [rad/(mm/s²)]（1000mm/s² で内へ 0.57°。符号も確かめるため −） */
+
+/* 表の 1 行：組 set のターン（tools/tune.py の名前 key）の形と、その組の最高角速度・実機で足した分 */
+typedef struct {
+  int set;
+  const char *key;            /* tools/tune.py・コマンドの turn.<key>.pre_mm の名前 */
+  const turn_shape_t *shape;  /* 形（TURNS・TURNS_1000 などの 1 つ） */
+  float omega_deg_s;          /* 最高角速度（*_OMEGA_DEG_S） */
+  float pre_adjust_mm;        /* 実機で足した前距離・後距離（*_PRE_ADJUST_MM・*_POST_ADJUST_MM） */
+  float post_adjust_mm;
+} slip_entry_t;
+
+/* 組ごとに、どのターンがどの値を使うか（ctrl/run.c の fast_turn_values_set1〜6 と同じ）。
+ * 組 3 は、ゆるいターン（大回り 90°・斜め入り 45°・斜め出 45°）が T1200_、ほかは組 2。組 4 は、ゆるいターンが組 2、ほかは組 1 */
+#define SLIP_ENTRY_COUNT 42
+static const slip_entry_t SLIP_ENTRIES[SLIP_ENTRY_COUNT] = {
+  {1, "big90", &TURNS[0], BIG90_OMEGA_DEG_S, BIG90_PRE_ADJUST_MM, BIG90_POST_ADJUST_MM},
+  {1, "big180", &TURNS[1], BIG180_OMEGA_DEG_S, BIG180_PRE_ADJUST_MM, BIG180_POST_ADJUST_MM},
+  {1, "in45", &TURNS[2], IN45_OMEGA_DEG_S, IN45_PRE_ADJUST_MM, IN45_POST_ADJUST_MM},
+  {1, "in135", &TURNS[3], IN135_OMEGA_DEG_S, IN135_PRE_ADJUST_MM, IN135_POST_ADJUST_MM},
+  {1, "out45", &TURNS[4], OUT45_OMEGA_DEG_S, OUT45_PRE_ADJUST_MM, OUT45_POST_ADJUST_MM},
+  {1, "out135", &TURNS[5], OUT135_OMEGA_DEG_S, OUT135_PRE_ADJUST_MM, OUT135_POST_ADJUST_MM},
+  {1, "v90", &TURNS[6], V90_OMEGA_DEG_S, V90_PRE_ADJUST_MM, V90_POST_ADJUST_MM},
+  {2, "big90", &TURNS_1000[0], T1000_BIG90_OMEGA_DEG_S, T1000_BIG90_PRE_ADJUST_MM, T1000_BIG90_POST_ADJUST_MM},
+  {2, "big180", &TURNS_1000[1], T1000_BIG180_OMEGA_DEG_S, T1000_BIG180_PRE_ADJUST_MM, T1000_BIG180_POST_ADJUST_MM},
+  {2, "in45", &TURNS_1000[2], T1000_IN45_OMEGA_DEG_S, T1000_IN45_PRE_ADJUST_MM, T1000_IN45_POST_ADJUST_MM},
+  {2, "in135", &TURNS_1000[3], T1000_IN135_OMEGA_DEG_S, T1000_IN135_PRE_ADJUST_MM, T1000_IN135_POST_ADJUST_MM},
+  {2, "out45", &TURNS_1000[4], T1000_OUT45_OMEGA_DEG_S, T1000_OUT45_PRE_ADJUST_MM, T1000_OUT45_POST_ADJUST_MM},
+  {2, "out135", &TURNS_1000[5], T1000_OUT135_OMEGA_DEG_S, T1000_OUT135_PRE_ADJUST_MM, T1000_OUT135_POST_ADJUST_MM},
+  {2, "v90", &TURNS_1000[6], T1000_V90_OMEGA_DEG_S, T1000_V90_PRE_ADJUST_MM, T1000_V90_POST_ADJUST_MM},
+  {3, "big90", &TURNS_1200[0], T1200_BIG90_OMEGA_DEG_S, T1200_BIG90_PRE_ADJUST_MM, T1200_BIG90_POST_ADJUST_MM},
+  {3, "big180", &TURNS_1000[1], T1000_BIG180_OMEGA_DEG_S, T1000_BIG180_PRE_ADJUST_MM, T1000_BIG180_POST_ADJUST_MM},
+  {3, "in45", &TURNS_1200[1], T1200_IN45_OMEGA_DEG_S, T1200_IN45_PRE_ADJUST_MM, T1200_IN45_POST_ADJUST_MM},
+  {3, "in135", &TURNS_1000[3], T1000_IN135_OMEGA_DEG_S, T1000_IN135_PRE_ADJUST_MM, T1000_IN135_POST_ADJUST_MM},
+  {3, "out45", &TURNS_1200[2], T1200_OUT45_OMEGA_DEG_S, T1200_OUT45_PRE_ADJUST_MM, T1200_OUT45_POST_ADJUST_MM},
+  {3, "out135", &TURNS_1000[5], T1000_OUT135_OMEGA_DEG_S, T1000_OUT135_PRE_ADJUST_MM, T1000_OUT135_POST_ADJUST_MM},
+  {3, "v90", &TURNS_1000[6], T1000_V90_OMEGA_DEG_S, T1000_V90_PRE_ADJUST_MM, T1000_V90_POST_ADJUST_MM},
+  {4, "big90", &TURNS_1000[0], T1000_BIG90_OMEGA_DEG_S, T1000_BIG90_PRE_ADJUST_MM, T1000_BIG90_POST_ADJUST_MM},
+  {4, "big180", &TURNS[1], BIG180_OMEGA_DEG_S, BIG180_PRE_ADJUST_MM, BIG180_POST_ADJUST_MM},
+  {4, "in45", &TURNS_1000[2], T1000_IN45_OMEGA_DEG_S, T1000_IN45_PRE_ADJUST_MM, T1000_IN45_POST_ADJUST_MM},
+  {4, "in135", &TURNS[3], IN135_OMEGA_DEG_S, IN135_PRE_ADJUST_MM, IN135_POST_ADJUST_MM},
+  {4, "out45", &TURNS_1000[4], T1000_OUT45_OMEGA_DEG_S, T1000_OUT45_PRE_ADJUST_MM, T1000_OUT45_POST_ADJUST_MM},
+  {4, "out135", &TURNS[5], OUT135_OMEGA_DEG_S, OUT135_PRE_ADJUST_MM, OUT135_POST_ADJUST_MM},
+  {4, "v90", &TURNS[6], V90_OMEGA_DEG_S, V90_PRE_ADJUST_MM, V90_POST_ADJUST_MM},
+  {5, "big90", &TURNS_1300[0], T1300_BIG90_OMEGA_DEG_S, T1300_BIG90_PRE_ADJUST_MM, T1300_BIG90_POST_ADJUST_MM},
+  {5, "big180", &TURNS_1300[1], T1300_BIG180_OMEGA_DEG_S, T1300_BIG180_PRE_ADJUST_MM, T1300_BIG180_POST_ADJUST_MM},
+  {5, "in45", &TURNS_1300[2], T1300_IN45_OMEGA_DEG_S, T1300_IN45_PRE_ADJUST_MM, T1300_IN45_POST_ADJUST_MM},
+  {5, "in135", &TURNS_1300[3], T1300_IN135_OMEGA_DEG_S, T1300_IN135_PRE_ADJUST_MM, T1300_IN135_POST_ADJUST_MM},
+  {5, "out45", &TURNS_1300[4], T1300_OUT45_OMEGA_DEG_S, T1300_OUT45_PRE_ADJUST_MM, T1300_OUT45_POST_ADJUST_MM},
+  {5, "out135", &TURNS_1300[5], T1300_OUT135_OMEGA_DEG_S, T1300_OUT135_PRE_ADJUST_MM, T1300_OUT135_POST_ADJUST_MM},
+  {5, "v90", &TURNS_1300[6], T1300_V90_OMEGA_DEG_S, T1300_V90_PRE_ADJUST_MM, T1300_V90_POST_ADJUST_MM},
+  {6, "big90", &TURNS_1400[0], T1400_BIG90_OMEGA_DEG_S, T1400_BIG90_PRE_ADJUST_MM, T1400_BIG90_POST_ADJUST_MM},
+  {6, "big180", &TURNS_1400[1], T1400_BIG180_OMEGA_DEG_S, T1400_BIG180_PRE_ADJUST_MM, T1400_BIG180_POST_ADJUST_MM},
+  {6, "in45", &TURNS_1400[2], T1400_IN45_OMEGA_DEG_S, T1400_IN45_PRE_ADJUST_MM, T1400_IN45_POST_ADJUST_MM},
+  {6, "in135", &TURNS_1400[3], T1400_IN135_OMEGA_DEG_S, T1400_IN135_PRE_ADJUST_MM, T1400_IN135_POST_ADJUST_MM},
+  {6, "out45", &TURNS_1400[4], T1400_OUT45_OMEGA_DEG_S, T1400_OUT45_PRE_ADJUST_MM, T1400_OUT45_POST_ADJUST_MM},
+  {6, "out135", &TURNS_1400[5], T1400_OUT135_OMEGA_DEG_S, T1400_OUT135_PRE_ADJUST_MM, T1400_OUT135_POST_ADJUST_MM},
+  {6, "v90", &TURNS_1400[6], T1400_V90_OMEGA_DEG_S, T1400_V90_PRE_ADJUST_MM, T1400_V90_POST_ADJUST_MM},
+};
+
+/* 滑ったスラローム arc と、滑らないスラローム base の差を、出口の向きで見た前のずれ（+ なら手前）と横のずれ（+ なら左）にする。
+ * 差は始めた向き（前・左）で出るので、曲がった角度 angle_deg だけ回して、出口の向きの前・左にする */
+static void exit_error(arc_t arc, arc_t base, float angle_deg, float *gap_mm, float *shift_mm)
+{
+  float angle_rad = angle_deg * PI_F / 180.0f;
+  float forward_mm = arc.forward_mm - base.forward_mm;
+  float left_mm = arc.left_mm - base.left_mm;
+  float exit_forward_mm = forward_mm * cosf(angle_rad) + left_mm * sinf(angle_rad);
+  float exit_left_mm = -forward_mm * sinf(angle_rad) + left_mm * cosf(angle_rad);
+  *gap_mm = -exit_forward_mm;  /* 前へ足りない分。TURN_EXIT の front_gap_mm と同じ向き */
+  *shift_mm = exit_left_mm;
+}
+
+/* --slip-table：表を Python の形で出す（tools/turn_slip_table.py にそのまま書く）。
+ * ターンの形の値と、確かめ用の答え（CHECK_CREEP・CHECK_SLIP を入れたときの出口のずれ）を出す。
+ * tools/turn_slip.py は、同じスラロームを Python で計算し直して、この答えと合うかを確かめる（make test） */
+static int slip_table(void)
+{
+  printf("\"\"\"turn_slip_table.py — 組ごと・ターンごとのターンの形と、滑りの計算の確かめ用の答え\n\n");
+  printf("test/test_turn.c --slip-table が作った（手で直さない）。config/turn_params.h を変えたら、test/ で\n");
+  printf("make turn_slip_table を走らせて作り直す（make test は、作り直し忘れを見つけると失敗する）。\n");
+  printf("使うのは tools/turn_slip.py（中身の意味は test/test_turn.c の「■ 2 つの滑りの表」）。\n");
+  printf("\"\"\"\n\n");
+  printf("CHECK_CREEP = %.6f   # 確かめ用に入れた空回りの係数\n", CHECK_CREEP);
+  printf("CHECK_SLIP = %.6f    # 確かめ用に入れた横すべりの係数 [rad/(mm/s²)]\n\n", CHECK_SLIP);
+  printf("# 組 set のターン key: config/turn_params.h の名前の頭、角度 [deg]、速さ [mm/s]、最高角速度 [deg/s]、角加速度 [deg/s²]、\n");
+  printf("# 実機で足した前距離・後距離（*_ADJUST_MM）、確かめ用の係数を入れたときの前のずれ・横のずれ [mm]（本物の ctrl/trajectory.c で計算）\n");
+  printf("TURNS = [\n");
+  for (int i = 0; i < SLIP_ENTRY_COUNT; i++) {
+    const slip_entry_t *entry = &SLIP_ENTRIES[i];
+    const turn_shape_t *shape = entry->shape;
+    arc_t base = simulate_arc_with_slip(shape->angle_deg, shape->speed_mm_s, entry->omega_deg_s, shape->alpha_deg_s2, 0.0f, 0.0f);
+    arc_t slipped = simulate_arc_with_slip(shape->angle_deg, shape->speed_mm_s, entry->omega_deg_s, shape->alpha_deg_s2,
+                                           CHECK_CREEP, CHECK_SLIP);
+    float check_gap_mm;
+    float check_shift_mm;
+    exit_error(slipped, base, shape->angle_deg, &check_gap_mm, &check_shift_mm);
+    printf("    {'set': %d, 'key': '%s', 'prefix': '%s', 'angle_deg': %.1f, 'speed_mm_s': %.1f,\n",
+           entry->set, entry->key, shape->prefix, shape->angle_deg, shape->speed_mm_s);
+    printf("     'omega_deg_s': %.2f, 'alpha_deg_s2': %.1f, 'pre_adjust_mm': %.2f, 'post_adjust_mm': %.2f,\n",
+           entry->omega_deg_s, shape->alpha_deg_s2, entry->pre_adjust_mm, entry->post_adjust_mm);
+    printf("     'check_gap_mm': %.3f, 'check_shift_mm': %.3f},\n", check_gap_mm, check_shift_mm);
+  }
+  printf("]\n");
+  return 0;
+}
+
+/* 本物の ctrl/trajectory.c で、速さ ratio 倍(最高角速度 ratio 倍・角加速度 ratio² 倍)・滑りの係数 creep・slip で曲がったときの
+ * 出口のずれを打ち消す、前距離・後距離に足す分を求める(ctrl/turn_slip.c の 4 と同じ式) */
+static void exact_slip_offsets(const slip_entry_t *entry, float ratio, float creep, float slip, float *pre_mm, float *post_mm)
+{
+  const turn_shape_t *shape = entry->shape;
+  float speed_mm_s = shape->speed_mm_s * ratio;
+  float omega_deg_s = entry->omega_deg_s * ratio;
+  float alpha_deg_s2 = shape->alpha_deg_s2 * ratio * ratio;
+  arc_t base = simulate_arc_with_slip(shape->angle_deg, speed_mm_s, omega_deg_s, alpha_deg_s2, 0.0f, 0.0f);
+  arc_t slipped = simulate_arc_with_slip(shape->angle_deg, speed_mm_s, omega_deg_s, alpha_deg_s2, creep, slip);
+  float gap_mm;
+  float shift_mm;
+  exit_error(slipped, base, shape->angle_deg, &gap_mm, &shift_mm);
+  float angle_rad = shape->angle_deg * PI_F / 180.0f;
+  *pre_mm = 0.0f;
+  if (fabsf(sinf(angle_rad)) > 0.1f) {
+    *pre_mm = shift_mm / sinf(angle_rad);
+  }
+  *post_mm = gap_mm - *pre_mm * cosf(angle_rad);
+}
+
+/* 機体の ctrl/turn_slip.c が、本物の ctrl/trajectory.c を使った計算と同じ前距離・後距離を出すか(42 個、±0.05mm) */
+static void check_firmware_slip(void)
+{
+  float worst_mm = 0.0f;
+  for (int i = 0; i < SLIP_ENTRY_COUNT; i++) {
+    const slip_entry_t *entry = &SLIP_ENTRIES[i];
+    float exact_pre_mm;
+    float exact_post_mm;
+    float pre_mm;
+    float post_mm;
+    exact_slip_offsets(entry, 1.0f, CHECK_CREEP, CHECK_SLIP, &exact_pre_mm, &exact_post_mm);
+    turn_slip_offsets(entry->shape->angle_deg, entry->shape->speed_mm_s, entry->omega_deg_s, entry->shape->alpha_deg_s2,
+                      CHECK_CREEP, CHECK_SLIP, &pre_mm, &post_mm);
+    float miss_mm = fabsf(pre_mm - exact_pre_mm);
+    if (fabsf(post_mm - exact_post_mm) > miss_mm) {
+      miss_mm = fabsf(post_mm - exact_post_mm);
+    }
+    if (miss_mm > worst_mm) {
+      worst_mm = miss_mm;
+    }
+  }
+  printf("  42 個のターンで、ctrl/turn_slip.c と ctrl/trajectory.c の計算の差はいちばん大きくて %.3fmm\n", worst_mm);
+  check(worst_mm < 0.05f, "ctrl/turn_slip.c は ctrl/trajectory.c と同じ前距離・後距離を出す(±0.05mm)");
+}
+
+/* 遅く入ったターン(速さ ratio 倍)で、機体が表から引く足す分(ctrl/turn_slip.c の turn_slip_from_table())が合うか */
+static void check_slow_slip(const slip_entry_t *entry, float ratio)
+{
+  float exact_pre_mm;
+  float exact_post_mm;
+  exact_slip_offsets(entry, ratio, CHECK_CREEP, CHECK_SLIP, &exact_pre_mm, &exact_post_mm);
+  turn_slip_table_t table;
+  turn_slip_make_table(entry->shape->angle_deg, entry->shape->speed_mm_s, entry->omega_deg_s, entry->shape->alpha_deg_s2,
+                       CHECK_CREEP, CHECK_SLIP, &table);
+  float table_pre_mm;
+  float table_post_mm;
+  turn_slip_from_table(&table, ratio, &table_pre_mm, &table_post_mm);
+  printf("  組 %d %-7s 速さ %.2f 倍：前 %6.2f（表 %6.2f）・後 %6.2f（表 %6.2f）mm\n", entry->set, entry->key, ratio,
+         exact_pre_mm, table_pre_mm, exact_post_mm, table_post_mm);
+  check(fabsf(exact_pre_mm - table_pre_mm) < 0.2f && fabsf(exact_post_mm - table_post_mm) < 0.2f,
+        "遅く入ったターンの滑りの分を、表から引ける(±0.2mm)");
+}
+
 int main(int argc, char *argv[])
 {
+  if (argc >= 2 && strcmp(argv[1], "--slip-table") == 0) {
+    return slip_table();
+  }
   if (argc >= 2 && strcmp(argv[1], "--calc") == 0) {
     return calculate();
   }
@@ -561,6 +767,17 @@ int main(int argc, char *argv[])
   check_turn(&TURNS_1400[4], T1400_OUT45_OMEGA_DEG_S, T1400_OUT45_PRE_MM, T1400_OUT45_POST_MM);
   check_turn(&TURNS_1400[5], T1400_OUT135_OMEGA_DEG_S, T1400_OUT135_PRE_MM, T1400_OUT135_POST_MM);
   check_turn(&TURNS_1400[6], T1400_V90_OMEGA_DEG_S, T1400_V90_PRE_MM, T1400_V90_POST_MM);
+
+  printf("[1f] 機体の滑りの計算（ctrl/turn_slip.c。空回り %.0e・横すべり %.0e を入れて）\n", CHECK_CREEP, CHECK_SLIP);
+  check_firmware_slip();
+  check_slow_slip(&SLIP_ENTRIES[0], 0.75f);
+  check_slow_slip(&SLIP_ENTRIES[0], 0.5f);
+  check_slow_slip(&SLIP_ENTRIES[1], 0.5f);
+  check_slow_slip(&SLIP_ENTRIES[3], 0.6f);
+  check_slow_slip(&SLIP_ENTRIES[35], 0.5f);
+  check_slow_slip(&SLIP_ENTRIES[35], 0.3f);
+  check_slow_slip(&SLIP_ENTRIES[41], 0.8f);
+  check_slow_slip(&SLIP_ENTRIES[35], 1.0f);
 
   printf("[2] 遅く入ったターン（速さ k 倍、最高角速度 k 倍、角加速度 k² 倍）\n");
   check_slow_turn(&TURNS[0], BIG90_OMEGA_DEG_S, 0.5f);

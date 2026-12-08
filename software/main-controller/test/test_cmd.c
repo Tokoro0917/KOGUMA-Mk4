@@ -108,6 +108,14 @@ void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
     s_big90_post_mm = post_mm;
   }
 }
+/* ターンの滑りの係数(ctrl/run.c):受けた値を覚える */
+static float s_slip_creep = 0.0f;
+static float s_slip_angle = 0.0f;
+void run_fast_set_slip(float creep, float slip_rad_per_mm_s2)
+{
+  s_slip_creep = creep;
+  s_slip_angle = slip_rad_per_mm_s2;
+}
 float current_get_battery_v(void) { return 11.82f; }
 static bool s_turn_heading_fix = false;
 void run_set_turn_heading_fix(bool on) { s_turn_heading_fix = on; }
@@ -256,6 +264,14 @@ static void test_set(void)
   check(reply_has("#ERR range"), "imu.gyro_scale は 0.95〜1.05 まで");
   send("get params\n");
   check(reply_has("current.limit_mA=2500") && reply_has("#OK get params"), "get params で 名前=値 と #OK get params");
+  send("set slip.creep 1.5e-05\n");
+  check(reply_has("#OK set slip.creep") && fabsf(s_slip_creep - 0.000015f) < 1e-9f, "小さい値(ターンの滑りの係数)を指数で書いても受け、ctrl/run.c に渡る");
+  send("set slip.angle -4e-06\n");
+  check(reply_has("#OK set slip.angle") && fabsf(s_slip_angle + 0.000004f) < 1e-9f, "負の係数も受ける");
+  send("set slip.angle 0.01\n");
+  check(reply_has("#ERR range slip.angle"), "大きすぎる係数は断る");
+  send("get params\n");
+  check(reply_has("slip.creep=1.5e-05"), "get params で 1.5e-05 と出る(tools/tune.py が読める形)");
 }
 
 static void test_save(void)

@@ -30,7 +30,7 @@ NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'   # 機体 → PC(通知)
 class SerialLink:
     """有線(シリアル)でつなぐ"""
 
-    def __init__(self, port, baud=115200):
+    def __init__(self, port, baud=1000000):   # 機体の速さ(App/drv/uart.c の「速さ」。2026-11-30 に 1Mbaud)
         import serial
         # serial_for_url: COM5・/dev/ttyACM0 のほか、試験用の socket://localhost:5000 も開ける
         self.port = serial.serial_for_url(port, baud, timeout=0.05)
@@ -184,7 +184,8 @@ async def send_image(link, image):
                 break
             print(f'  {position} から送り直し({reply})')
             # 送り直す前に、前に送った分が HY0020 から流れきるのを待つ。HY0020 の PC → STM32 の入れ物は 6144 バイトで、
-            # 115200bps(1 秒に約 11.5KB)で流れるので、いっぱいでも約 0.53 秒。待たずに 4KB の組(約 5.9KB)を送ると、
+            # 1Mbaud(1 秒に約 100KB。2026-11-30 に 115200 から上げた)で流れるので、いっぱいでも約 0.06 秒(115200 のときは約 0.53 秒で、
+            # 待つ長さ RETRY_WAIT_S はそのときに決めたので、余裕がある)。待たずに 4KB の組(約 5.9KB)を送ると、
             # 入れ物があふれて行が欠ける(software/ble/src/stm32_uart.c。2026-11-29)
             await asyncio.sleep(RETRY_WAIT_S)
             await drain(link)
