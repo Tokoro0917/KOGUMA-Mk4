@@ -43,7 +43,12 @@
 
 `../KOGUMA-Mk4/KOGUMA-Mk4.pretty/ENC_Base_Edge`: 切り欠きの縁(local Y = 0)の内側、**上の面と裏の面の両方**に、同じ位置にパッド7つずつ(0.5 × 0.8mm、Y 0.2〜1.0、ピッチ 0.8。裏は 2026-11-25 に足した)。上と裏の同じ番号のパッドは同じピンで、上と裏をつなぐビアは配線のときに置く。回転 0 = チップの面(縁の外)が画面の上 = 左のエンコーダ(J5、縁は機体の y +16.9)。右(J6、y −16.9)は 180°。
 
+## 注文(2026-12-07)
+
+- `KOGUMA-Mk4_Encoder_gerber.zip`: JLC に上げるガーバーとドリル。`make_gerber.py` で作る(基板の写しから出すので、基板は書きかえない): `PYTHONUTF8=1 "/c/Program Files/KiCad/10.0/bin/python.exe" hardware/kicad/KOGUMA-Mk4_Encoder/make_gerber.py`
+- **基板だけ頼み、MT6835 と C1 は自分ではんだ付けする**(ユーザー)。面付けは JLC の画面の Panel by JLCPCB で。手順は `docs/order_board.md` の 4.6
+
 ## まだ決めていないこと
 
-- 面付け、はんだ付けの治具(main と同じ)
+- はんだ付けの治具(main と同じ)
 - はんだ付けのパッドの大きさ(メイン基板の側 0.5 × 0.8mm、上・裏とも)は、実物で付けてみて直す

@@ -31,7 +31,7 @@ P = {
     ('22u 25V', 'C_1206_3216Metric'): ('Samsung CL31A226KAHNNNE (25V X5R)', 'C12891', 1.80, '厚さ 1.60±0.20。電池の外に置く。JLC Basic'),
     # ---- 抵抗 1005(UNI-ROYAL 0402WGF、±1%、1/16W)----
     ('0', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF0000TCE', 'C17168', 0.40, 'JLC Basic'),
-    ('2.2', 'R_0402_1005Metric'): ('TA-I RMS04FT2R20', 'C208851', 0.40, ''),
+    ('2.2', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF220KTCE', 'C25101', 0.40, '2026-12-07 に TA-I RMS04FT2R20(C208851、在庫 8)から替えた(±1%、±200ppm/℃)'),
     ('20 1%', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF200JTCE', 'C25089', 0.40, ''),
     ('47', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF470JTCE', 'C25118', 0.40, ''),
     ('470', 'R_0402_1005Metric'): ('UNI-ROYAL 0402WGF4700TCE', 'C25117', 0.40, 'JLC Basic。PD_BIAS(2026-11-30)'),
@@ -83,7 +83,7 @@ def main():
     rows = collections.defaultdict(list)
     for f in b.GetFootprints():
         r = f.GetReference()
-        if r.startswith('H') or r.startswith('FID'):     # ねじの穴・フィデューシャル(基板だけのもの。2026-11-30)
+        if r.startswith('H') or r.startswith('FID') or r.startswith('LOGO'):     # ねじの穴・フィデューシャル・ロゴ(基板だけのもの。2026-11-30、ロゴは 2026-12-07)
             continue
         rows[(f.GetValue(), f.GetFPIDAsString().split(':')[1], 'B' if f.IsFlipped() else 'T')].append(r)
     key = lambda s: (''.join(c for c in s if not c.isdigit()), int(''.join(c for c in s if c.isdigit()) or 0))
@@ -152,7 +152,7 @@ def cpl():
         w.writerow(['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'])
         for r in rows:
             ref = r['Ref']
-            if ref.startswith(NOT_SMT) or ref.startswith('H') or ref.startswith('FID') or r['Side'] != 'top':     # JLC は上の面だけ
+            if ref.startswith(NOT_SMT) or ref.startswith('H') or ref.startswith('FID') or ref.startswith('LOGO') or r['Side'] != 'top':     # JLC は上の面だけ
                 continue
             if ref in HAND_SOLDER:
                 continue
