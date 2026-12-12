@@ -6,6 +6,8 @@
   ******************************************************************************
   * どちらもモード 3(CPOL = High、CPHA = 2 Edge)、8 ビット、MSB から。CS は GPIO(main.h の IMU_CS・ENC_L_CS・ENC_R_CS)。
   * SPI の時計は PLL1Q の 120MHz。SPI1 は ÷8 = 15MHz(MT6835 は 16.6MHz まで)、SPI2 は ÷16 = 7.5MHz(LSM6DSR は 10MHz まで)。
+  * 2026-12-12: エンコーダを AS5147U に替えた。AS5147U はモード 1・10MHz までなので、drv/encoder.c が起動のときに
+  *             SPI1 をモード 1(CPOL = Low、CPHA = 2 Edge)、÷16 = 7.5MHz に作り直す(ここは MT6835 のときのまま)。
   * 2026-12-03: ピンを並べ直したとき、エンコーダを SPI1(前の辺の PA5〜PA7)、IMU を SPI2(左の辺の PB13〜PB15)に入れ替えた。
   * 2026-11-28: DMA は使わない(4kHz の処理の中で、HAL_SPI_TransmitReceive で読む。drv/imu.c・drv/encoder.c)。
   * MasterKeepIOState を ENABLE にするのは、送っていない間もクロックのピンを H(モード 3 の休みの形)に保つため。

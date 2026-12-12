@@ -5,13 +5,13 @@
 	(uuid "92deccdf-dbc1-5662-9a90-6d80f849e6a5")
 	(paper "A4")
 	(title_block
-		(title "KOGUMA MK4 encoder (MT6835)")
-		(date "2026-10-29")
+		(title "KOGUMA MK4 encoder (AS5147U)")
+		(date "2026-12-12")
 		(rev "0.1")
 		(company "KOGUMA MK4")
 	)
 	(lib_symbols
-			(symbol "KOGUMA-Mk4_Encoder:MT6835"
+			(symbol "KOGUMA-Mk4_Encoder:AS5147U"
 			(pin_names
 				(offset 1.016)
 			)
@@ -27,7 +27,7 @@
 					(justify left bottom)
 				)
 			)
-			(property "Value" "MT6835"
+			(property "Value" "AS5147U"
 				(at 7.62 11.43 0)
 				(effects
 					(font
@@ -36,7 +36,7 @@
 					(justify right bottom)
 				)
 			)
-			(property "Footprint" "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
+			(property "Footprint" "KOGUMA-Mk4_Encoder:TSSOP-14_4.4x5mm_P0.65mm_Pad0.35"
 				(at 0 -24.13 0)
 				(effects
 					(font
@@ -45,7 +45,7 @@
 					(hide yes)
 				)
 			)
-			(property "Datasheet" "https://www.magntek.com.cn/"
+			(property "Datasheet" "https://www.infineon.com/assets/row/public/documents/30/49/infineon-as5147u-as5247u-datasheet-en.pdf"
 				(at 0 0 0)
 				(effects
 					(font
@@ -54,7 +54,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "MagnTek MT6835 21-bit magnetic angle encoder (AMR), SPI mode 3, 3.0-5.5V, TSSOP-16. Sensing center = package center"
+			(property "Description" "Infineon (ams) AS5147U 14-bit magnetic rotary position sensor (Hall), SPI mode 1 up to 10MHz, 3.3V mode: VDD and VDD3V3 tied together, TSSOP-14. Bz 35-70mT"
 				(at 0 0 0)
 				(effects
 					(font
@@ -63,7 +63,7 @@
 					(hide yes)
 				)
 			)
-			(symbol "MT6835_0_1"
+			(symbol "AS5147U_0_1"
 				(rectangle
 					(start -7.62 10.16)
 					(end 7.62 -17.78)
@@ -76,296 +76,260 @@
 					)
 				)
 			)
-			(symbol "MT6835_1_1"
+			(symbol "AS5147U_1_1"
 				(pin input line
-					(at -12.7 5.08 0)
-					(length 5.08)
-					(name "CSN"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "8"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin input line
-					(at -12.7 2.54 0)
-					(length 5.08)
-					(name "SCK"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "7"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin input line
-					(at -12.7 0 0)
-					(length 5.08)
-					(name "MOSI"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "6"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin tri_state line
-					(at -12.7 -2.54 0)
-					(length 5.08)
-					(name "MISO"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin input line
-					(at -12.7 -7.62 0)
-					(length 5.08)
-					(name "CAL_EN"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin output line
-					(at 12.7 7.62 180)
-					(length 5.08)
-					(name "A"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "16"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin output line
-					(at 12.7 5.08 180)
-					(length 5.08)
-					(name "B"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "15"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin output line
-					(at 12.7 2.54 180)
-					(length 5.08)
-					(name "Z"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "14"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin output line
-					(at 12.7 0 180)
-					(length 5.08)
-					(name "U"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin output line
-					(at 12.7 -2.54 180)
-					(length 5.08)
-					(name "V"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin output line
-					(at 12.7 -5.08 180)
-					(length 5.08)
-					(name "W"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin output line
-					(at 12.7 -7.62 180)
-					(length 5.08)
-					(name "OUT"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "10"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin power_in line
-					(at 0 12.7 270)
-					(length 2.54)
-					(name "VDD"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "9"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin power_in line
-					(at 0 -20.32 90)
-					(length 2.54)
-					(name "VSS"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "12"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin input line
-					(at -5.08 -20.32 90)
-					(length 2.54)
-					(name "TEST"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "11"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin input line
-					(at -2.54 -20.32 90)
-					(length 2.54)
-					(name "TEST_EN"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "13"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
+(at -12.7 5.08 0)
+(length 5.08)
+(name "CSn"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "1"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin input line
+(at -12.7 2.54 0)
+(length 5.08)
+(name "CLK"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "2"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin input line
+(at -12.7 0 0)
+(length 5.08)
+(name "MOSI"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "4"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin tri_state line
+(at -12.7 -2.54 0)
+(length 5.08)
+(name "MISO"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "3"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin output line
+(at 12.7 7.62 180)
+(length 5.08)
+(name "A"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "7"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin output line
+(at 12.7 5.08 180)
+(length 5.08)
+(name "B"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "6"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin output line
+(at 12.7 2.54 180)
+(length 5.08)
+(name "I/PWM"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "14"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin output line
+(at 12.7 0 180)
+(length 5.08)
+(name "U"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "10"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin output line
+(at 12.7 -2.54 180)
+(length 5.08)
+(name "V"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "9"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin output line
+(at 12.7 -5.08 180)
+(length 5.08)
+(name "W/PWM"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "8"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin power_in line
+(at 0 12.7 270)
+(length 2.54)
+(name "VDD"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "11"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin power_in line
+(at 2.54 12.7 270)
+(length 2.54)
+(name "VDD3V3"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "12"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin power_in line
+(at 0 -20.32 90)
+(length 2.54)
+(name "GND"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "13"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+(pin input line
+(at -5.08 -20.32 90)
+(length 2.54)
+(name "TEST"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+(number "5"
+(effects
+(font
+(size 1.27 1.27)
+)
+)
+)
+)
+)
 			(embedded_fonts no)
 		)
 		(symbol "power:PWR_FLAG"
@@ -1123,7 +1087,7 @@
 		)
 	)
 	(symbol
-		(lib_id "KOGUMA-Mk4_Encoder:MT6835")
+		(lib_id "KOGUMA-Mk4_Encoder:AS5147U")
 		(at 152.4 95.25 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -1140,7 +1104,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "MT6835"
+		(property "Value" "AS5147U"
 			(at 154.94 81.28 0)
 			(effects
 				(font
@@ -1149,7 +1113,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "KOGUMA-Mk4_Encoder:TSSOP-16_4.4x5mm_P0.65mm_Pad0.35"
+		(property "Footprint" "KOGUMA-Mk4_Encoder:TSSOP-14_4.4x5mm_P0.65mm_Pad0.35"
 			(at 152.4 95.25 0)
 			(effects
 				(font
@@ -1176,53 +1140,47 @@
 				(hide yes)
 			)
 		)
-		(pin "8"
-			(uuid "053930fb-b32e-436b-90b9-68d8263bdc08")
-		)
-		(pin "7"
-			(uuid "cfdc218d-9af0-4a3a-be2b-eeda3d1ff79d")
-		)
-		(pin "6"
-			(uuid "140926bc-9050-490b-9e9c-da567b8c30cd")
-		)
-		(pin "5"
-			(uuid "2b85fab3-e615-4461-a9c4-51f392ce72e3")
-		)
-		(pin "4"
-			(uuid "8ca3f18a-69fb-4924-be2c-9b25b0baf83a")
-		)
-		(pin "16"
-			(uuid "ace3e562-e535-4534-b786-6ed98ffeba7c")
-		)
-		(pin "15"
-			(uuid "85bb1bda-dc94-4af1-a4b2-a48918cb25fb")
-		)
-		(pin "14"
-			(uuid "05c579d6-fea5-4223-8db4-31f67f2e5ae4")
-		)
 		(pin "1"
-			(uuid "be20e4c8-6046-40c9-8b33-86b494dd0642")
+			(uuid "62a470d9-27e2-4243-9312-0ab60fa3d111")
 		)
 		(pin "2"
-			(uuid "699fab81-39d0-4213-8475-1d21770cf3b6")
+			(uuid "bfeab657-33c8-46ac-90c7-60fe5a21760d")
 		)
 		(pin "3"
-			(uuid "88884bfa-2839-46bf-a2ac-54a2b1779839")
+			(uuid "6ad3b917-c90d-4646-82db-198862f6bbbd")
 		)
-		(pin "10"
-			(uuid "bfdaf9e8-552a-4173-8ec9-0e490be8e6fe")
+		(pin "4"
+			(uuid "22d21567-ad98-4ae9-94ca-4bddb374f791")
+		)
+		(pin "5"
+			(uuid "87f96dd6-0b33-4f1c-a4c8-7ecaf273b8d2")
+		)
+		(pin "6"
+			(uuid "ab461966-f791-4e4a-82ca-55d1d13678e7")
+		)
+		(pin "7"
+			(uuid "bf6b4f43-1806-4e8a-9161-51305c4016b9")
+		)
+		(pin "8"
+			(uuid "cc5cf23c-2d58-4e98-90a7-c40d6b96680a")
 		)
 		(pin "9"
-			(uuid "5f8d302c-54a6-4791-b8f7-f43b201a9c28")
+			(uuid "b96ea040-fe25-498b-becf-4f8fe350baee")
 		)
-		(pin "12"
-			(uuid "3cd8dc9c-4f4c-40db-8d44-333b64b4ffbd")
+		(pin "10"
+			(uuid "4183b9e0-ea30-4942-91fa-245fe5f6a2b9")
 		)
 		(pin "11"
-			(uuid "4c9d7f42-7998-4cb1-b96b-f8965baf8bbf")
+			(uuid "5cc8fee9-a4cb-46ab-a0dd-79e209134a34")
+		)
+		(pin "12"
+			(uuid "de62d26e-f69c-45e5-b915-042da91dce08")
 		)
 		(pin "13"
-			(uuid "ea365ad4-17c0-41ff-8ace-55b53b0f977a")
+			(uuid "fb7faf9e-f3bd-4ef7-a937-9ba71089c32c")
+		)
+		(pin "14"
+			(uuid "059ea772-57cd-4b95-a535-189f3f7005b2")
 		)
 		(instances
 			(project "KOGUMA-Mk4_Encoder"
@@ -1232,6 +1190,10 @@
 				)
 			)
 		)
+	)
+	(no_connect
+		(at 88.9 90.17)
+		(uuid "97f16378-b781-46ac-b766-b42d0e535c2c")
 	)
 	(no_connect
 		(at 165.1 95.25)
@@ -1244,10 +1206,6 @@
 	(no_connect
 		(at 165.1 100.33)
 		(uuid "90d3fa7a-6d5b-49d8-ac71-3ef0dd328b76")
-	)
-	(no_connect
-		(at 165.1 102.87)
-		(uuid "4ce66af3-4d28-4aaf-a5c6-692ea32366c1")
 	)
 	(no_connect
 		(at 165.1 92.71)
@@ -1270,16 +1228,6 @@
 			(type default)
 		)
 		(uuid "5cf6d08d-b511-4df1-aecd-eaddc1706b47")
-	)
-	(wire
-		(pts
-			(xy 149.86 115.57) (xy 149.86 118.11)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "59ea9fc7-ba1e-483e-a179-54600d16a14f")
 	)
 	(wire
 		(pts
@@ -1320,12 +1268,6 @@
 			(type default)
 		)
 		(uuid "ccce01a8-2ac1-412f-9f49-5ba90bc51599")
-	)
-	(junction
-		(at 149.86 118.11)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "7f682c9e-ef8c-4cb4-99fd-f9034ef2b934")
 	)
 	(junction
 		(at 147.32 118.11)
@@ -1475,7 +1417,7 @@
 	)
 	(wire
 		(pts
-			(xy 152.4 74.93) (xy 160.02 74.93)
+			(xy 152.4 74.93) (xy 154.94 74.93)
 		)
 		(stroke
 			(width 0)
@@ -1492,6 +1434,32 @@
 			(type default)
 		)
 		(uuid "3ce9779d-f9a7-409a-bc5a-1b82954b7ea9")
+	)
+	(wire
+		(pts
+			(xy 154.94 74.93) (xy 160.02 74.93)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5e7a247c-4b53-40c5-9476-3ba1c45f719a")
+	)
+	(wire
+		(pts
+			(xy 154.94 74.93) (xy 154.94 82.55)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e85d6a7f-b0e2-4b4f-8570-b8a1e77ab830")
+	)
+	(junction
+		(at 154.94 74.93)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "c0762832-79be-4a6b-970c-55a74acd6a76")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -1843,26 +1811,6 @@
 		)
 		(uuid "f0e58212-a7ec-46b1-8855-40ede27ca620")
 	)
-	(wire
-		(pts
-			(xy 132.08 102.87) (xy 139.7 102.87)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e496cc18-87d2-493a-8c6b-83228a4fe531")
-	)
-	(label "ENC_CAL"
-		(at 132.08 102.87 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "45db1a19-1c3e-4276-95dd-75853e832258")
-	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x07")
 		(at 83.82 95.25 0)
@@ -2120,26 +2068,6 @@
 	)
 	(wire
 		(pts
-			(xy 88.9 90.17) (xy 106.68 90.17)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "1c108933-c19e-4050-8e67-9c240570db62")
-	)
-	(label "ENC_CAL"
-		(at 106.68 90.17 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "12bbb259-6071-44a9-b077-229b9e5e1c95")
-	)
-	(wire
-		(pts
 			(xy 88.9 92.71) (xy 106.68 92.71)
 		)
 		(stroke
@@ -2218,7 +2146,7 @@
 		)
 		(uuid "6e4fb9be-608f-4f00-8514-47a6531ca169")
 	)
-	(text "KOGUMA MK4 エンコーダの基板(MT6835、5.3 × 12.3 × 0.6mm、左右で同じ基板)"
+	(text "KOGUMA MK4 エンコーダの基板(AS5147U、6.0 × 8.75 × 0.6mm、左右で同じ基板。2026-12-12 に MT6835 から替えた: MT6835 の在庫がないため)"
 		(exclude_from_sim no)
 		(at 25.4 25.4 0)
 		(effects
@@ -2229,7 +2157,7 @@
 		)
 		(uuid "a6295366-85a5-4bfc-8391-b91aa6f37d74")
 	)
-	(text "モーターマウント v9 に合わせる。基板の下の辺は z 3.3(フレームから 0.3mm 浮く)。メイン基板(0.6mm)の穴(1.0 × 5.9mm)を通って 1.4mm 上に出し、\nメイン基板の上で J1 のパッドを両面からはんだ付けする。チップの面はマウントの面から 0.1mm なので、チップの面の部品はマウントのくぼみ(z 3.8〜11.3)の中だけ。\nJ1: 2〜6(CAL、MISO、MOSI、SCK、CS)はチップの面、1・7(3.3V、GND)は裏の面。メイン基板の ENC_Base_Slot(J5・J6)と番号を合わせる。\nMT6835 の中心(磁気を測る中心)は x 0(車軸の真上)、z 7.5(基板の上の辺から 8.1mm)。"
+	(text "置き方・寸法は README.md と ../make_encoder.py。J1 の番号はメイン基板の ENC_Base_Edge(J5・J6)と同じ(メイン基板は変えない)。\nAS5147U の中心(磁気を測る中心)は車軸の真上。"
 		(exclude_from_sim no)
 		(at 25.4 33.02 0)
 		(effects
@@ -2240,7 +2168,7 @@
 		)
 		(uuid "844bcac4-925d-4506-a341-349c64c92fd3")
 	)
-	(text "TEST(11)・TEST_EN(13)は GND(データシートの図5・6)。U・V・W・A・B・Z・OUT は使わない。\nCAL_EN(4): ふだんは中の 250kΩ で L。校正のときに MCU(PC15、左右共通)が H にする。\nC1 は裏の面(内側は開いている)、VDD(9)・VSS(12)のビアのすぐ上に置く。TVS(データシートの推奨)は場所がないので付けない。"
+	(text "3.3V で使うので VDD(11)と VDD3V3(12)をつなぐ(データシート 6.1 章、図4)。TEST(5)は GND。A・B・I/PWM・U・V・W/PWM は使わない。\nJ1 の CAL(2)はどこにもつながない(MT6835 の校正の足だった。メイン基板の側の線はそのまま)。\nC1(0.1µF)は裏の面。"
 		(exclude_from_sim no)
 		(at 25.4 140.97 0)
 		(effects
