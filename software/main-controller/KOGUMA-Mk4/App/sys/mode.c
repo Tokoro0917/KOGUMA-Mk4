@@ -46,7 +46,8 @@
  *   モード6 No.2     壁に沿って直進（横の壁に沿って走る補正を入れて、4 区画走って止まる）
  *   モード6 No.3     吸引 ON（吸引ファンを回し、スイッチを押すまで吸い続ける）
  *   モード6 No.4     吸引の力（吸引の強さを段ごとに上げて回す。はかりで測る）
- *   モード6 No.5     エンコーダの校正(MK4: MT6835 の自動の校正。タイヤを浮かせて、左右のモーターを回す。sys/encoder_cal.c)
+ *   モード6 No.5     エンコーダの磁界を見る(MK4: AS5147U の AGC・MAG・ERRFL を 10 秒出す。タイヤは手で回してよい。sys/encoder_check.c。
+ *                    2026-12-12 に MT6835 の校正から替えた)
  *   モード6 No.6     長い直進（16 区画 2734mm を、横の壁に沿う補正を入れて走って止まる。タイヤの直径を合わせる。2026-11-21）
  *   モード7 No.1     ログ出力（迷路と走行ログを PC へ出す）
  *   モード7 No.2     倍率合わせ（区画の境目で測って、感度の倍率を Flash に保存する。置いた位置がずれないように、
@@ -70,7 +71,7 @@
 #include "sys/suction.h"
 #include "maze/maze_map.h"
 #include "sys/adjust.h"
-#include "sys/encoder_cal.h"
+#include "sys/encoder_check.h"
 #include "sys/cmd.h"
 #include "sys/explore.h"
 #include "sys/failsafe.h"
@@ -157,7 +158,7 @@ bool mode_has_action(int mode, int number)
   }
   if (mode == 6) {
     if (number >= 1 && number <= 6) {
-      return true;  /* 直進、壁に沿って直進、吸引 ON、吸引の力、エンコーダの校正(MT6835)、長い直進 */
+      return true;  /* 直進、壁に沿って直進、吸引 ON、吸引の力、エンコーダの磁界、長い直進 */
     }
     return false;
   }
@@ -395,7 +396,7 @@ static void run_selected(void)
   } else if (s_mode == 6 && s_number == 4) {
     adjust_suction_force();
   } else if (s_mode == 6 && s_number == 5) {
-    encoder_cal_run();
+    encoder_check_run();
   } else if (s_mode == 6 && s_number == 6) {
     adjust_straight_long();
   } else if (s_mode == 7) {

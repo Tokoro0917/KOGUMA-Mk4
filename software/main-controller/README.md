@@ -53,7 +53,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | | 2 | 壁に沿って直進 | 左右に壁がある通路 | 同上 |
 | | 3 | 吸引 ON | 机や床 | シリアル |
 | | 4 | 吸引の力 | はかりの上に浮かせる | シリアル |
-| | **5** | **エンコーダの校正(MT6835 の自動の校正。300rpm で 15 秒回す)** | **タイヤを浮かせる**。うまくいったら電源を入れ直す | シリアルに `ENCODER_CAL …` |
+| | **5** | **エンコーダの磁界を見る(AS5147U の AGC・MAG・ERRFL を 0.5 秒ごとに 10 秒。2026-12-12 に MT6835 の校正から替えた)** | 机の上。タイヤは手で回してよい | シリアルに `ENCODER_CHECK …`。AGC が 255 なら磁界が弱い |
 | | 6 | 長い直進(16 区画 2734mm を 200mm/s。タイヤの直径を合わせる) | 16 区画まっすぐの通路 | モード7 No.1 |
 | **7 出力と設定** | 1 | ログ出力 | ケーブル・BLE でビューア | — |
 | | 2 | 倍率合わせ | ToraNeko と同じ | Flash に保存 |
@@ -86,7 +86,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | `KOGUMA-Mk4/Core/`・`Drivers/`・`cmake/`・`STM32H562RGVX_FLASH.ld`・`startup_stm32h562xx.s` | CubeMX と同じ形の初期化(手で書いた)と ST の HAL(`STMicroelectronics/stm32h5xx-hal-driver`・`cmsis-device-h5` から) |
 | `App/drv/current.c` | モーターの電流・電池(ADC2) |
 | `App/drv/wall.c` | 壁センサ(ADC1)と発光の 5 つの順番 |
-| `App/drv/encoder.c` | MT6835(21 ビット、CRC) |
+| `App/drv/encoder.c` | AS5147U(14 ビット、24 ビットのやり取りで CRC。2026-12-12 に MT6835 から替えた。SPI1 をモード 1・7.5MHz に設定し直す) |
 | `App/drv/motor.c`・`fan.c`・`buzzer.c`・`led.c` | TIM1・TIM16・TIM17、MK4 の LED(壁の表示・状態) |
 | `App/drv/flash_memory.c` | H562 の Flash(バンク 2、16 バイト単位) |
 | `App/drv/watchdog.c`・`boot.c` | IWDG、ブートローダへ移る |
@@ -95,7 +95,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | `App/sys/scheduler.c` | 20kHz・4kHz の処理 |
 | `App/sys/log.c` | ログ(直前をいつも残す。run・tune・current・sensor。`docs/log.md`) |
 | `App/sys/cmd.c`・`params.c` | コマンドと、コマンドで変える値・Flash への保存 |
-| `App/sys/motor_test.c`・`encoder_cal.c` | モード4 No.14・15、モード6 No.5 |
+| `App/sys/motor_test.c`・`encoder_check.c` | モード4 No.14・15、モード6 No.5 |
 | `test/test_current.c`・`test_cmd.c`・`test_uart.c` | 電流の制御、コマンド、UART(本物の `drv/uart.c`。2026-11-29)の PC のテスト |
 | `test/sim_control.c`・`tools/sim_sweep.py`・`sim_plot.py` | 制御のシミュレーション(1 つの動き。機体のモデルで、制御の係数を確かめる。2026-11-29) |
 | `test/sim_maze.c`・`tools/sim_maze_plot.py` | 迷路を通しで走るシミュレーション(探索 → 最短走行。壁センサのモデルも入れて、実機と同じ走る手順・探索・壁の読み方を走らせる。2026-11-29) |
@@ -225,7 +225,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | 0 | `Core/`(240MHz、LDO・VOS0) | 書いた | 書き込めて動く(ブートローダ → 0x08010000)。だめなら TP4 で復旧 |
 | 1 | LED・ブザーとシリアル | 書いた | 起動の表示(`KOGUMA-Mk4 boot`)、ロード中、音 |
 | 2 | TIM1 と 20kHz・4kHz の処理 | 書いた | 処理の時間と間隔(`scheduler_take_stats`) |
-| 3 | エンコーダ(MT6835) | 書いた | 手で回した向き(`ENCODER_*_SIGN`)、CRC のエラー 0、校正(モード6 No.5) |
+| 3 | エンコーダ(AS5147U。2026-12-12 に MT6835 から替えた) | 書いた | 起動の表示 `Encoder L OK`(NG なら CRC の計算か SPI のモードを疑う)、手で回した向き(`ENCODER_*_SIGN`)、エラー 0、磁界(モード6 No.5 で AGC が 255 でない) |
 | 4 | IMU(LSM6DSR) | 書いた(ToraNeko のまま、6660 回) | 回したときの符号、静止のノイズ |
 | 5 | モーターの PWM と電流の読み取り | 書いた | 回る向き(`MOTOR_*_SIGN`)、0A の値、電流の向き |
 | 5a | 電流の制御とモーターの同定 | 書いた(モード4 No.14・15) | ステップの応答で `CURRENT_KP`・`KI`、R・Ke |

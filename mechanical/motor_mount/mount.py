@@ -144,12 +144,15 @@ def build(P=P):
             hw = math.radians(P['wall_free'])
             ym0, ym1 = P['motor_face'], P['cradle_end'] + 1
             yb0, yb1 = P['brg_seat_out'] - 1, P['brg_seat_in']
-            body = body.cut(relief(P['motor_d'] / 2 + P['pad_relief'], ym0, ym1, mx, mz, a_m + math.pi / 3, P['pad_w'], keep=(a_m, hw)))
+            if P.get('motor_pads', True):   # t24v14(2026-12-07): False ならモーターの穴は当たり面のない、寸法どおりの円にする
+                body = body.cut(relief(P['motor_d'] / 2 + P['pad_relief'], ym0, ym1, mx, mz, a_m + math.pi / 3, P['pad_w'], keep=(a_m, hw)))
             body = body.cut(relief(P['brg_od'] / 2 + P['pad_relief'], yb0, yb1, ax, az, a_m + math.pi + math.pi / 3, P['pad_w'], keep=(a_m + math.pi, hw)))
-            body = body.cut(ycyl(P['motor_d'] / 2, ym0, ym1, mx, mz).intersect(wedge(P['motor_d'], ym0, ym1, mx, mz, a_m, hw)))
+            if P.get('motor_pads', True):
+                body = body.cut(ycyl(P['motor_d'] / 2, ym0, ym1, mx, mz).intersect(wedge(P['motor_d'], ym0, ym1, mx, mz, a_m, hw)))
             body = body.cut(ycyl(P['brg_od'] / 2, yb0, yb1, ax, az).intersect(wedge(P['brg_od'], yb0, yb1, ax, az, a_m + math.pi, hw)))
         else:
-            body = body.cut(relief(P['motor_d'] / 2 + P['pad_relief'], P['motor_face'], P['cradle_end'] + 1, mx, mz, a_m, P['pad_w']))
+            if P.get('motor_pads', True):
+                body = body.cut(relief(P['motor_d'] / 2 + P['pad_relief'], P['motor_face'], P['cradle_end'] + 1, mx, mz, a_m, P['pad_w']))
             body = body.cut(relief(P['brg_od'] / 2 + P['pad_relief'], P['brg_seat_out'] - 1, P['brg_seat_in'], ax, az, a_m + math.pi, P['pad_w']))
     body = body.cut(ycyl(P['lip_hole'] / 2, y_out - 1, P['motor_face'] + 0.01, mx, mz))
     body = body.cut(ycyl(P['brg_od'] / 2 + P.get('brg_clear', 0.0) / 2, P['brg_seat_out'] - 1, P['brg_seat_in'], ax, az))
@@ -160,7 +163,11 @@ def build(P=P):
         body = body.union(box(ax + ef.get('bx0', ef['x0']), ax + ef['x1'], P['brg_seat_in'] - 0.01, P['enc_slot'][0], ft, ef['ztop']))
         # 2026-11-24: 上の箱を軸受の壁に 0.01mm 重ねるので、内の軸受の穴の奥に厚さ 0.01mm の膜が残る。穴の所を抜き直す(面取りがあるときは面取りで消えていた)
         body = body.cut(ycyl(P['brg_od'] / 2, P['brg_seat_in'] - 0.011, P['brg_seat_in'] + 0.001, ax, az))
-        body = body.cut(ycyl(P['motor_d'] / 2 + P.get('pad_relief', 0.0), P['brg_seat_in'] - 0.02, P['enc_slot'][0] + 0.02, mx, mz))   # 足した肉がモーターの穴を埋めないように
+        # 足した肉がモーターの穴を埋めないように、モーターの穴を抜き直す(当たり面があるときは逃がしの半径まで、ないときは寸法どおりの円)
+        motor_relief = P.get('pad_relief', 0.0)
+        if not P.get('motor_pads', True):
+            motor_relief = 0.0
+        body = body.cut(ycyl(P['motor_d'] / 2 + motor_relief, P['brg_seat_in'] - 0.02, P['enc_slot'][0] + 0.02, mx, mz))
         # くぼみ(AS5047P・部品・内の軸受のつば): 上は z ef['pz1'] で閉じ、前は ef['px1'] まで
         body = body.cut(box(ax - px, ax + ef['px1'], P['brg_seat_in'], P['enc_slot'][0], pz0, ef['pz1']))
         # 基板の面より内側は、基板の外形の所をすべて開ける(裏の壁をなくす)
