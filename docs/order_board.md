@@ -145,7 +145,7 @@ JLCPCB のスポンサー(基板の代金をクーポンで払ってもらう代
 |---|---|
 | ファイル | `hardware/kicad/KOGUMA-Mk4_Encoder/KOGUMA-Mk4_Encoder_gerber.zip`(`make_gerber.py` で作る。作り方はメイン基板と同じ)。2 層、厚さ 0.6mm、6.0 × 8.75mm、ビア 0.3mm × 7 |
 | 注文の画面 | メイン基板と同じ(FR-4・2 層・**0.6mm**・ENIG・1oz)。小さいので、**Panel by JLCPCB で面付けしてもらう**(画面で行と列の数を選ぶ。左右で同じ基板なので、2 枚 + 予備が取れる数に)。1 枚ずつで受けてもらえるかは画面で見る |
-| 部品 | **AS5147U-HTSM(TSSOP-14、Mouser)を 1 枚に 1 個**、C1 100nF(0402、裏、Samsung CL05B104KO5NNNC)を 1 枚に 1 個。**2026-12-12: MT6835GT-STD-R が買えない(DigiKey は在庫 0 で取り寄せも受けず、LCSC では買わない)ので AS5147U に替えて、基板を作り直した**。AS5147U は 6 個、Mouser で買う(`docs/order.md` の「DigiKey で頼まないもの」)。C1 は DigiKey の注文に入れた(10 個、`docs/digikey_order.csv`) |
+| 部品 | **AS5147U-HTSM(TSSOP-14、Mouser)を 1 枚に 1 個**、C1 100nF(0402、裏、Samsung CL05B104KO5NNNC)を 1 枚に 1 個。**2026-12-12: MT6835GT-STD-R が買えない(DigiKey は在庫 0 で取り寄せも受けず、LCSC では買わない)ので AS5147U に替えて、基板を作り直した**。AS5147U は 6 個、Mouser で買う(`docs/order.md` の 8.1、`docs/mouser_order.csv`)。C1 は DigiKey の注文に入れた(10 個、`docs/digikey_order.csv`) |
 | 確かめたこと | ERC 0、DRC 0、未接続 0、回路図との食い違い 0(KiCad 10.0、2026-12-07) |
 | AS5147U に替えて作り直した(2026-12-12) | クラウドの KiCad 9 で `make_encoder.py` を走らせて基板を作り直し、`make_gerber.py` で zip を出し直した(12 個のファイル)。ERC: エラー 0。DRC(写し、`--schematic-parity`): エラー 0・未接続 0・回路図との食い違い 0(残りはライブラリを登録していないことによる警告)。**基板の外形と J1 のパッドは前と同じ**。KiCad 10 で開いて保存し直してから頼んでもよい |
 | 確かめ直し(2026-12-12、AS5147U に替える前) | クラウドの KiCad 9 で、基板の写しからガーバーとドリルを出し直し、zip の中身と比べた: 改行の形・日付の行のほかは 11 個のファイルとも同じ(zip は今の基板と合っている)。DRC(写し、`--schematic-parity`): エラー 0・未接続 0・回路図との食い違い 0(残りの 3 つは、ライブラリを登録していないことによる警告) |
