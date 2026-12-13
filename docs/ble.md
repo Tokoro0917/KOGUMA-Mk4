@@ -203,6 +203,8 @@ HY0020 は中身が空で届くので、基板に載せたあと、最初に1回
 nRF52 DK の UART のピンは TX P0.06・RX P0.08 で HY0020 の使い方と同じなので、そのまま使える。ただし **DK の初めの設定のハードの流れ制御(RTS P0.05・CTS P0.07)は切る**(P0.07 はマイコンのリセットに使うため)。DC/DC を ON(`CONFIG_BOARD_ENABLE_DCDC=y`)、名前は `KOGUMA-MK4`。
 ビルドすると、ブートローダ `build/mcuboot/zephyr/zephyr.hex` と、このプログラム `build/ble/zephyr/zephyr.signed.hex` の 2 つができる(最初は両方書く)。
 
+**秋月の RP2040マイコンボードキット(AE-RP2040、販売コード 117542、700 円)でもよい**(2026-12-13、回路図 `AE_RP2040_schematic.pdf` で確かめた): Pico と同じ 12MHz の水晶、BOOTSEL のボタン(SW1 BOOT)、2MB の Flash(W25Q16JV)があり、GPIO はすべて足に出ている(GP2・GP3 は左の列の IO2・IO3、GND は右の列)。Pico 用の `debugprobe_on_pico.uf2` がそのまま使える(見込み。実機は未確認)。違いは、USB が Type-C なことと、**基板に LED がない**こと(debugprobe の動いている印の LED が見えないだけで、書き込みには困らない)。足のピンは自分ではんだ付けする(線を IO2・IO3・GND に直接付けてもよい)。下の手順の「Pico」をこのボードに、「BOOTSEL」を「BOOT」に読み替える。
+
 **作者がやること**(上から順に):
 
 1. 書き込み器を作る: Raspberry Pi Pico の BOOTSEL のボタンを押しながら PC の USB に挿す → 出てきたドライブに、Raspberry Pi の公式の `debugprobe_on_pico.uf2`(GitHub の raspberrypi/debugprobe の Releases)をコピーする。ドライブが消えれば成功
