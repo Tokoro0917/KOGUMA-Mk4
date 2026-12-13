@@ -207,7 +207,7 @@ nRF52 DK の UART のピンは TX P0.06・RX P0.08 で HY0020 の使い方と同
 
 1. 書き込み器を作る: Raspberry Pi Pico の BOOTSEL のボタンを押しながら PC の USB に挿す → 出てきたドライブに、Raspberry Pi の公式の `debugprobe_on_pico.uf2`(GitHub の raspberrypi/debugprobe の Releases)をコピーする。ドライブが消えれば成功
 2. PC に pyOCD を入れる: `pip install pyocd` → `pyocd list` で Pico(「CMSIS-DAP」と出る)が見えれば成功
-3. 線をつなぐ(3本): Pico の **GP2 → TP3(BLE_SWDCLK)**、**GP3 → TP2(BLE_SWDIO)**、**GND → 機体の GND**(J7 の5番など)。TP2・TP3 は前の BLE モジュール U5 の右の 1mm の丸いパッド。細い線をはんだ付けするか、ばねのピンを当てる
+3. 線をつなぐ(3本): Pico の **GP2 → TP3(BLE_SWDCLK)**、**GP3 → TP2(BLE_SWDIO)**、**GND → TP5(GND)**(2026-12-03 に TP2・TP3 のそばに置いた。前は J7 の5番)。TP2・TP3・TP5 は前の BLE モジュール U5 の右の 1mm の丸いパッド(TP3・TP5 は基板に名前の字がない。`hardware/kicad/KOGUMA-Mk4/README.md` の位置: TP2 (33.5, 2)、TP3 (33.5, −2)、TP5 (35.75, −2))。細い線をはんだ付けするか、ばねのピンを当てる
 4. 機体の電源を入れる(電池。Pico から機体に電気は送らない)
 5. 消す: `pyocd erase -t nrf52832 --mass -f 1m`。「locked」などと出たら、`--mass` のまま、もう一度(読み出しの禁止を外しながら全部消す)
 6. 書く(2 つを順に): `pyocd flash -t nrf52832 -f 1m build/mcuboot/zephyr/zephyr.hex` → `pyocd flash -t nrf52832 -f 1m build/ble/zephyr/zephyr.signed.hex`。どちらも最後に書けたという表示が出れば成功
