@@ -718,7 +718,7 @@ def draw_shunt(cell, x0, y0):
     xd = xs + 40.64    # C1k2・R1k7
     xr = xs + 45.72    # 線の右の端(ラベル)
 
-    place(f"R{num}1", "Device:R", "47.5k 0.1%", xa, top_y + 8.89, 0, {"1": sense_plus, "2": "-"}, FP_R0603, "C136962")
+    place(f"R{num}1", "Device:R", "47.5k 0.1%", xa, top_y + 8.89, 0, {"1": sense_plus, "2": "-"}, FP_R0603, "C319611")
     place(f"R{num}2", "Device:R", "20k 0.1%", xa, top_y + 29.21, 0, {"1": "-", "2": "-"}, FP_R0603, "C723637")
     place(f"U{num}0", NAME + ":TLV431", "TLV431BFTA", xu, yr, 0, {"1": "-", "2": "-", "3": "-"},
           "Package_TO_SOT_SMD:SOT-23", "C189220")
