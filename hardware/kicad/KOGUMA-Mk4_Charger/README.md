@@ -1,5 +1,7 @@
 # KOGUMA-Mk4_Charger(電池の充電器)
 
+> **2026-12-14: この基板は作らない(注文しない)。** 充電は市販の ToolkitRC M7(電源は USB-C PD → XT60 の変換) で行う(理由は [docs/charger.md](../../../docs/charger.md) の最初)。ファイルは記録として残す。
+
 機体の電池(3S)を充電する基板(2026-11-29)。USB-C の PD で 15V を受け、LTC4079 で 3S をまとめて 200mA で充電し、セルごとのシャント(TLV431 + PNP + 抵抗)で約 4.18V を超えないように押さえる。守りに、セルごとの過電圧の見張り(BQ771817、4.275V で充電を止める)、基板の温度の NTC、電池の線のヒューズ。電池は 1 個(J2)。設計の中身・部品の決め方・使い方は [docs/charger.md](../../../docs/charger.md)。
 
 ケースは [mechanical/charger_case/](../../../mechanical/charger_case/README.md)。
