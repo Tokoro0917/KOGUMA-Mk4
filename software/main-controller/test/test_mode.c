@@ -22,7 +22,7 @@
  *   5. No.0 では決定しない、モードと No. は一周する、スタート待ちでの選び直し、前センサの手のチャタリング、
  *      フェイルセーフ（点滅、スイッチで解除、ロード中）、道がなくなった
  *   6. ログ出力（終わったら「うまくいった」）、ゴールの位置の入力（使えない位置のときは x に戻る）、迷路呼び出し、
- *      センサ値の表示（スタート待ちをしない）、エンコーダの歪みを測る・直進・その場 180° 旋回・スラローム 90°（スタート待ちのあとに呼ぶ）
+ *      センサ値の表示（スタート待ちをしない）、エンコーダの磁界を見る・直進・その場 180° 旋回・スラローム 90°（スタート待ちのあとに呼ぶ）
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -231,7 +231,7 @@ static bool s_failsafe_stopped = false;  /* フェイルセーフで止まって
 static int s_output_count = 0;    /* 出力が呼ばれた回数 */
 static int s_sensor_view_count = 0;         /* センサ値の表示が呼ばれた回数 */
 static uint32_t s_sensor_view_time_ms = 0;  /* センサ値の表示が呼ばれた時刻 [ms] */
-static int s_encoder_cal_count = 0;         /* エンコーダの歪みを測るのが呼ばれた回数 */
+static int s_encoder_check_count = 0;         /* エンコーダの磁界を見るのが呼ばれた回数 */
 static int s_sensor_record_count = 0;       /* センサ値の記録（モード5 No.2）が呼ばれた回数 */
 static int s_record_print_count = 0;        /* センサ値の記録を出すのが呼ばれた回数 */
 static int s_record_print_output_count = 0; /* センサ値の記録を出したときの、出力が呼ばれた回数（出力より前に出すか） */
@@ -281,7 +281,7 @@ static void reset_world(void)
   s_failsafe_stopped = false;
   s_sensor_view_count = 0;
   s_sensor_view_time_ms = 0;
-  s_encoder_cal_count = 0;
+  s_encoder_check_count = 0;
   s_sensor_record_count = 0;
   s_record_print_count = 0;
   s_record_print_output_count = 0;
@@ -562,10 +562,10 @@ void edge_test_run(int number)
   s_edge_test_number = number;
 }
 
-/* エンコーダの歪みを測る：回さずに、呼ばれたことを覚える */
-void encoder_cal_run(void)
+/* エンコーダの磁界を見る(AS5147U、2026-12-12 に歪みの測りから替えた)：読まずに、呼ばれたことを覚える */
+void encoder_check_run(void)
 {
-  s_encoder_cal_count = s_encoder_cal_count + 1;
+  s_encoder_check_count = s_encoder_check_count + 1;
 }
 
 /* ---- MK4 で足した関数の仮のもの(2026-11-28)。ブザー・コマンド・状態の LED・値・電流のテストは、ここでは調べない ---- */
@@ -1276,10 +1276,10 @@ static void test_distance_view(void)
   check(s_sensor_view_count == 0, "センサ値の表示（No.1）は呼ばれない");
 }
 
-/* エンコーダの歪みを測る（モード6 No.5）は、ほかと同じくスタート待ちのあとに始まる */
-static void test_encoder_cal(void)
+/* エンコーダの磁界を見る（モード6 No.5）は、ほかと同じくスタート待ちのあとに始まる */
+static void test_encoder_check(void)
 {
-  printf("[6] エンコーダの歪みを測る\n");
+  printf("[6] エンコーダの磁界を見る\n");
   reset_world();
   mode_init();
 
@@ -1289,7 +1289,7 @@ static void test_encoder_cal(void)
   hand_at(1500, 500);        /* スタート */
   mode_run_once();
 
-  check(s_encoder_cal_count == 1, "エンコーダの歪みを測るのが 1 回呼ばれる");
+  check(s_encoder_check_count == 1, "エンコーダの磁界を見るのが 1 回呼ばれる");
   check(s_explore_count == 0 && s_sensor_view_count == 0 && s_straight_count == 0, "ほかのモードは呼ばれない");
 }
 
@@ -1324,7 +1324,7 @@ static void test_straight(void)
   mode_run_once();
 
   check(s_straight_count == 1, "直進が 1 回呼ばれる");
-  check(s_encoder_cal_count == 0 && s_explore_count == 0 && s_pivot_count == 0, "ほかのモードは呼ばれない");
+  check(s_encoder_check_count == 0 && s_explore_count == 0 && s_pivot_count == 0, "ほかのモードは呼ばれない");
 }
 
 /* その場 180° 旋回（モード2 No.3）は、ほかと同じくスタート待ちのあとに始まる */
@@ -1375,7 +1375,7 @@ static void test_along_wall(void)
   mode_run_once();
 
   check(s_along_wall_count == 1, "壁に沿って直進が 1 回呼ばれる");
-  check(s_straight_count == 0 && s_encoder_cal_count == 0, "ほかのモードは呼ばれない");
+  check(s_straight_count == 0 && s_encoder_check_count == 0, "ほかのモードは呼ばれない");
 }
 
 /* U ターン（モード2 No.2）と壁合わせだけ（モード2 No.4）は、ほかと同じくスタート待ちのあとに始まる */
@@ -1522,7 +1522,7 @@ int main(void)
   test_goal_input_invalid();
   test_load_maze();
   test_sensor_view();
-  test_encoder_cal();
+  test_encoder_check();
   test_sensor_record();
   test_distance_view();
   test_turn_test();

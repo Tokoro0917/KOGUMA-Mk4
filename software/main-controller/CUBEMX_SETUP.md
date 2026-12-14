@@ -174,18 +174,20 @@ CubeMX を使える環境がなかったので、**`KOGUMA-Mk4/Core/` は Claude
 
 > **2026-11-28: 今の `Core/` は DMA を使わない形**(0 章の表)。下の DMA の行は前の案として残す。
 
-| 項目 | **SPI1**(エンコーダ MT6835 × 2。2026-12-03 に SPI2 から) | **SPI2**(IMU LSM6DSR。2026-12-03 に SPI1 から) | ToraNeko |
+| 項目 | **SPI1**(エンコーダ AS5147U × 2。2026-12-03 に SPI2 から。2026-12-12 に MT6835 から替えた) | **SPI2**(IMU LSM6DSR。2026-12-03 に SPI1 から) | ToraNeko |
 |---|---|---|---|
 | ピン | PA5 SCK / PA6 MISO / PA7 MOSI | PB13 SCK / PB14 MISO / PB15 MOSI | |
 | Mode | Full-Duplex Master | Full-Duplex Master | 同じ |
 | Hardware NSS | Disable(CS は GPIO) | Disable | 同じ |
 | Data Size | 8 bit | 8 bit | 同じ |
 | First Bit | MSB | MSB | 同じ |
-| CPOL / CPHA | **High / 2 Edge(モード3)**(MT6835 のデータシート 7.6) | High / 2 Edge(モード3) | IMU は同じ。エンコーダは AS5047P でモード1 だった |
-| Prescaler | **/8 → 15 MHz**(MT6835 は 16.6MHz まで) | **/16 → 7.5 MHz**(LSM6DSR は 10MHz まで) | 6.25MHz |
+| CPOL / CPHA | CubeMX では **High / 2 Edge(モード3)** のまま。**`drv/encoder.c` が起動のときに Low / 2 Edge(モード1)に直す**(AS5147U のデータシートの SPI の章。2026-12-12) | High / 2 Edge(モード3) | IMU は同じ。エンコーダは AS5047P でモード1 だった |
+| Prescaler | CubeMX では /8 のまま。**`drv/encoder.c` が /16 → 7.5 MHz に直す**(AS5147U は 10MHz まで) | **/16 → 7.5 MHz**(LSM6DSR は 10MHz まで) | 6.25MHz |
 | DMA | RX GPDMA1 Channel 2、TX Channel 3(Byte) | RX GPDMA1 Channel 4、TX Channel 5(Byte) | なし |
 
-- MT6835 は CS を下げてから最初のクロックまで 100ns 以上あける(データシートの TL)。角度は「バースト読み出し」(命令 1010、番地 0x003 から 0x006 まで続けて読む)で、CS を下げた瞬間の角度が読める
+- **2026-12-12: エンコーダを MT6835 から AS5147U に替えた**。CubeMX の設定(`Core/Src/spi.c`)は MT6835 のときのまま残し、`drv/encoder.c` の `setup_spi()` が起動のときに SPI1 を作り直す(モード1、7.5MHz)。CubeMX で SPI1 を直すなら、CPOL Low / CPHA 2 Edge、Prescaler /16 にする
+- AS5147U は 24 ビット(3 バイト)のフレームで、CS を下げてから最初のクロックまで 350ns 以上あける(データシートの tL)。答えは次のフレームで返ってくる(角度の番地 0x3FFF を送り、次のフレームで角度を受け取る)。最後の 8 ビットは CRC
+- (前の MT6835 のメモ)CS を下げてから最初のクロックまで 100ns 以上。角度は「バースト読み出し」(命令 1010、番地 0x003 から 0x006)
 - エンコーダ・IMU の DMA の割り込みも、HAL を通さずレジスタを直接書く(CPU を軽くするため)
 
 ## 6.1 I2C1(表示の LED のドライバ LP5009。2026-12-03 に足した)

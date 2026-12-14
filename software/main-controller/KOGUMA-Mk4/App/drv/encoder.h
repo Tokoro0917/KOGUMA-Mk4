@@ -1,10 +1,12 @@
 /*
  * encoder.h
- * タイヤの回転の読み取り(MT6835 × 2、SPI1。2026-12-03 に SPI2 から)。ToraNeko.Mk3 の App/drv/encoder.h から(AS5047P を MT6835 に替えた)
+ * タイヤの回転の読み取り(AS5147U × 2、SPI1)。ToraNeko.Mk3 の App/drv/encoder.h(AS5047P)から。
+ * 2026-11-28 に MT6835 にしたが、在庫がないので 2026-12-12 に AS5147U に替えた
  *
- * MT6835 は、タイヤの軸の端に付けた磁石の向き(角度)を 0〜2097151(21 ビット)の数で返す。
- * 磁石はタイヤの軸に付いているので、タイヤ 1 回転 = 2097152。
- * 回った量(total)は、細かすぎると数が大きくなりすぎるので、1 回転 = 65536 カウントに直して数える
+ * AS5147U は、タイヤの軸の端に付けた磁石の向き(角度)を 0〜16383(14 ビット)の数で返す。
+ * 磁石はタイヤの軸に付いているので、タイヤ 1 回転 = 16384。
+ * 回った量(total)は、MT6835 のときと同じ 1 回転 = 65536 カウントの数え方にする(角度の 1 つ = 4 カウント)。
+ * こうしておくと、total を使う側(ctrl/odometry.c など)は変えなくてよい
  * (1 カウント = 24mm × π ÷ 65536 ≒ 0.0012mm。int32_t で約 2.4km まで数えられる)。
  *
  * 4kHz の処理(0.25ms)ごとに encoder_update() で角度を読み、前の回からの差を足していく。
@@ -18,7 +20,7 @@
 #include <stdint.h>
 
 #define ENCODER_COUNT_PER_REV 65536    /* タイヤ 1 回転のカウント数(total の数え方) */
-#define ENCODER_RAW_PER_REV 2097152    /* MT6835 が返す角度の 1 回転(2 の 21 乗) */
+#define ENCODER_RAW_PER_REV 16384      /* AS5147U が返す角度の 1 回転(2 の 14 乗) */
 
 void encoder_init(void);
 void encoder_update(void);
@@ -28,20 +30,20 @@ void encoder_update(void);
 int32_t encoder_get_left_total(void);
 int32_t encoder_get_right_total(void);
 
-/* 今の角度(0〜2097151)。読んだままの角度。動作確認用 */
-uint32_t encoder_get_left_angle(void);
-uint32_t encoder_get_right_angle(void);
+/* 今の角度(0〜16383)。読んだままの角度。動作確認用 */
+uint16_t encoder_get_left_angle(void);
+uint16_t encoder_get_right_angle(void);
 
-/* 読み取りのエラー(CRC が合わない・MT6835 の警告)の回数(電源を入れてから)と、最後の警告(STATUS の 3 ビット) */
+/* 読み取りのエラー(CRC が合わない・エラーの印)と警告の印の回数(電源を入れてから)、最後に読んだエラーの中身(ERRFL) */
 uint32_t encoder_get_left_error_count(void);
 uint32_t encoder_get_right_error_count(void);
-uint8_t encoder_get_last_status(void);
+uint32_t encoder_get_left_warning_count(void);
+uint32_t encoder_get_right_warning_count(void);
+uint16_t encoder_get_last_error_flags(void);
 
-/* 校正(sys/encoder_cal.c)のために使うもの。encoder_set_paused(true) のあいだは encoder_update() が読まないので、
- * そのあいだにレジスタを読み書きする */
+/* モード6 No.5(sys/encoder_check.c)で使うもの。encoder_set_paused(true) のあいだは encoder_update() が読まないので、
+ * そのあいだにレジスタを読む */
 void encoder_set_paused(bool paused);
-void encoder_set_cal_pin(bool on);
-bool encoder_read_register(bool right, uint16_t address, uint8_t *value);
-void encoder_write_register(bool right, uint16_t address, uint8_t value);
+bool encoder_read_register(bool right, uint16_t address, uint16_t *value);
 
 #endif /* DRV_ENCODER_H */

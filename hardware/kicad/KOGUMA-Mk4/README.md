@@ -24,7 +24,7 @@
 | `KOGUMA-Mk4.kicad_sch` | 一番上のシート。下のシートを並べる |
 | `power.kicad_sch` | 電源(電池 → 電源スイッチ → VBAT → 3.3V、電池の電圧の分圧) |
 | `motor.kicad_sch` | モーター(MP6551 × 2、モーターの電流は 5mΩ のシャント + INA241A3(2026-11-23))と吸引ファン(IRLML6344、0.1Ω のシャント) |
-| `sensor.kicad_sch` | センサ(A3): 壁センサの発光 4ch(OPV332 + NJU6080)、受光 4ch(SFH 229 FA + OPA2354、820kΩ ∥ 2.2pF。2026-11-30 に 0.5pF から)、PD_BIAS(10k + 470Ω、2026-11-30 に 1k + 47Ω から)、IMU(LSM6DSR)、エンコーダの基板(MT6835)とのつなぎ(J5・J6、メイン基板の穴とパッド7つ) |
+| `sensor.kicad_sch` | センサ(A3): 壁センサの発光 4ch(OPV332 + NJU6080)、受光 4ch(SFH 229 FA + OPA2354、820kΩ ∥ 2.2pF。2026-11-30 に 0.5pF から)、PD_BIAS(10k + 470Ω、2026-11-30 に 1k + 47Ω から)、IMU(LSM6DSR)、エンコーダの基板(AS5147U。2026-12-12 に MT6835 から)とのつなぎ(J5・J6、メイン基板の穴とパッド7つ) |
 | `ui.kicad_sch` | 表示・入力・通信(A3): LED 7個と前の LED(D98、PB3)、ブザー、スイッチ、デバッグの端子(J7、ToraNeko.Mk3 の J6 と同じ並び)、UART_RX のテストパッド、**BLE モジュール HY0020(U5、2026-11-23)** |
 | `mcu.kicad_sch` | MCU(STM32H562RGVx。2026-11-26 に STM32H725RGVx から。LDO だけなので VCAP に 2.2µF × 2)、発振子(10MHz、CSTNE10M0G52A000R0。2026-11-26 に Z から替えた)、パスコン、BOOT0・NRST。ピンは `docs/pinmap.md` のネット名のグローバルラベルでほかのシートとつなぐ |
 | `KOGUMA-Mk4.kicad_sym` | このプロジェクト用の記号: STM32H562RGVx(2026-11-26。H725 の記号のピンの位置のまま、番号・名前を DS14258 に)、AO4407A、LXDC55FAAA-203、MP6551GQB、IRLML6344、NJU6080、OPA2354、LSM6DSR(標準の LSM6DS3 を写し、SDX を passive に)、STM32H725RGVx(標準の記号を写し、VLXSMPS を power_out、VCAP の49・66番を passive に直した)、片方向のTVS(D_TVS_Uni)、電源記号 VBAT |
@@ -61,7 +61,7 @@
 | `IMU_*`・`ENC_*` | IMU(SPI2)とエンコーダ(SPI1)。2026-12-03 に入れ替えた |
 | `I2C_SCL`・`I2C_SDA` | 表示の LED のドライバ LP5009(U8)の I2C(PB8・PB9、R103・R104 4.7kΩ で引き上げ。2026-12-03) |
 | `LED_MODE0`〜`2`・`LED_NUM0`〜`3` | 表示の LED のカソードから LP5009 の OUT へ(表示・通信のシートの中だけのラベル。2026-12-03 からマイコンへは行かない) |
-| `ENC_CAL` | 2個の MT6835 の CAL_EN(左右共通、PC15)。校正のときだけ H |
+| `ENC_CAL` | **2026-12-12 から使わない**(エンコーダ基板の J1 の 2 番はつながない)。前は 2個の MT6835 の CAL_EN(左右共通、PC15) |
 
 ## 品番(2026-11-01 に決めたもの)
 
@@ -153,7 +153,7 @@ JLCPCB の [Rigid PCB Manufacturing Capabilities](https://jlcpcb.com/capabilitie
 | U70〜U73 NJU6080 | KiCad の SOT-23-6 | ピンは OK。保存したデータシートにパッケージの図がないので、ランドは標準の SOT-23-6 のまま |
 | Q40・Q90 IRLML6344(Q90 は 2026-11-30 に 2N7002 から) | KiCad の SOT-23 | OK(1 G・2 S・3 D) |
 | U5 HY0020 | FDK_HY0020 | OK(29 個すべて 0.005mm 以内)。モジュールの下に線・ビアを通さない(裏にテスト用の足がある) |
-| エンコーダ基板 MT6835 | TSSOP-16(パッド幅 0.35) | OK |
+| エンコーダ基板 AS5147U(2026-12-12 に MT6835 から) | TSSOP-14(KiCad の TSSOP-14 のパッド幅を 0.35 に。足の幅 0.19〜0.30) | OK |
 | AO4407A・T521・MBR230・BAT54WS・LED | 標準 | ピンの向き(1 番がカソード・+ など)をネットで確かめた。データシートは未保存 |
 | SW1 SSSS8・SW2 TVAF06・BZ1 SMT-0540 | 手で作ったもの | メーカーの資料から作ったが PDF を保存していないので、もう一度は確かめていない |
 

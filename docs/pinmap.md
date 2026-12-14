@@ -27,7 +27,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 |---|---|---|---|---|
 | 2 | PC13 | GPIO_Output | ENC_R_CS | 右エンコーダ チップセレクト。2026-12-03 に PC7 から(右の辺。PC13 は 2MHz・3mA までのピンだが、CS は遅くてよい) |
 | 3 | PC14-OSC32_IN | GPIO_Input | SW | スイッチ |
-| 4 | PC15-OSC32_OUT | GPIO_Output | ENC_CAL | エンコーダの校正(MT6835 の CAL_EN、左右共通) |
+| 4 | PC15-OSC32_OUT | GPIO_Output | ENC_CAL | **2026-12-12 から使わない**(エンコーダを AS5147U に替え、エンコーダ基板の J1 の 2 番はどこにもつながない。基板の線はそのまま、出力は L のまま)。前は MT6835 の CAL_EN(左右共通) |
 | 5 | PH0-OSC_IN | RCC_OSC_IN | OSC_IN | 発振子(HSE、10MHz) |
 | 6 | PH1-OSC_OUT | RCC_OSC_OUT | OSC_OUT | 発振子(HSE、10MHz) |
 | 8 | PC0 | ADC2_INP10 | BATT | 電池の電圧(分圧)。2026-12-03 に PB1 から |
@@ -88,7 +88,7 @@ python3 docs/calc/check_pins.py STM32_open_pin_data/mcu/STM32H562RGVx.xml
 - **モーター(MP6551 × 2)**: TIM1のCH1〜CH4(PA8〜PA11)で、左右それぞれIN1・IN2の両方をPWMにする。前進はIN1にPWM・IN2を0、後退はIN1を0・IN2にPWM。止めている間(PWMのオフ)はどちらの向きも両側の出力がLになり、下側のFETで減衰する。こうすると、電流の出力(CM)をどちらの向きでも同じように読める(下記)。4本とも同じタイマなので、周期がそろう
 - **モーターの電流**(2026-11-23 から): OUT1 とモーターの間の 5mΩ を INA241A3 で測り、ADC2 で読む(MOT_L_I PB1・MOT_R_I PB0。2026-12-03 に PC4・PA4 から)。MP6551 の CM1・CM2 は使わない(2026-12-03 にやめた(ユーザー: いらないのでつながないで)。CM1・CM2 は IC のそばで PGND につなぐ。それまでは 4.7k × 2 で終端して PC5・PA3 で読んでいた)。ADC2 は TIM1 で起動し、PWM の真ん中で読む(`docs/software.md` の4章)。それまでの CM の読み方は `docs/spec.md` の「駆動のしかたと電流の測り方」に記録
 - **ADC**: 壁センサの4本とファンの電流はADC1(WALL_FL INP8・WALL_L INP12・WALL_R INP4・WALL_FR INP13・FAN_ISENSE INP11)、モーターの電流2本と電池はADC2(MOT_L_I INP5・MOT_R_I INP9・BATT INP10)(2026-12-03 に並べ直した。どのピンも ADC1・ADC2 の両方につながっている)。ADC2 の injected は 4 本のまま、3・4 本目で同じ電流をもう 1 回読んで ADC1 と終わりをそろえる。ADC1とADC2を同時に動かせる
-- **エンコーダ**: MT6835 × 2をSPI1(SCK PA5、MISO PA6、MOSI PA7。前の辺)で読み、CSは左PC6・右PC13(GPIO)。2026-12-03 に SPI2(PA12・PB14・PB15)から移した(エンコーダの基板へ行く J5・J6 が、マイコンの前の辺の側にあるため)。バスはIMU(SPI2)と分けたまま(MT6835はIMUと同じモード3だが、読む時間がぶつからないように)
+- **エンコーダ**: **AS5147U × 2**(2026-12-12 に MT6835 から。SPI はモード1・7.5MHz で、`drv/encoder.c` が起動のときに設定し直す)をSPI1(SCK PA5、MISO PA6、MOSI PA7。前の辺)で読み、CSは左PC6・右PC13(GPIO)。2026-12-03 に SPI2(PA12・PB14・PB15)から移した(エンコーダの基板へ行く J5・J6 が、マイコンの前の辺の側にあるため)。バスはIMU(SPI2)と分けたまま(MT6835はIMUと同じモード3だが、読む時間がぶつからないように)
 - **エンコーダの校正**: PC15(ENC_CAL)で左右の CAL_EN を一緒に H にする(2026-10-29)。PC15 は電流を流せない(3mAまで、2MHzまで)ピンだが、CAL_EN は入力(中に 250kΩ のプルダウン)なので問題ない。リセット中はハイインピーダンスになり、プルダウンで L に保たれる
 - **吸引ファン・ブザー**: ファンは TIM3_CH2(PB5)、ブザーは TIM15_CH1(PA2)(2026-12-03 に TIM16(PB8)・TIM17(PB9)から。PB8・PB9 を I2C にしたため。PB4・PA15 はリセットのあと中で引き上げられるので、ファンの MOSFET には使わない)
 - **IMU**: **SPI2(PB13 SCK・PB14 MISO・PB15 MOSI)、CS は PD12、INT1 は PD11(EXTI11)**(2026-12-03 に、IMU のいる左の辺のピンへ。前は SPI1(PA5〜PA7)・CS PB10・INT1 PB11)。INT1 は新しい値ができたら知らせる(データ準備完了)。今は割り込みにせず、ふつうの入力にしている。EXTI の11番を使う入力はほかにない(スイッチ PC14 は14番、nFAULT PC9 は9番)。INT2 はつながない。PB13・PB14 は UCPD1 の CC1・CC2 を兼ねるので、ソフトで dead battery を切っている

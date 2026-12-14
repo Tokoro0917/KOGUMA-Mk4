@@ -18,7 +18,7 @@
 | モーターの制御 | 速度・角度の制御 → モーターの**電圧** | 速度・角度の制御 → **電流の目標 → 電流の制御(20kHz、INA241A3)** → duty |
 | 制御の周期 | 2kHz(TIM11) | 電流 20kHz・エンコーダ 10kHz・制御 4kHz(壁センサの1巡と同じ。TIM1 を元にする。4章) |
 | 壁センサの順番 | TIM3 で ADC を起動し、DMA の終わりで次の LED へ(1 周期で 4 回) | TIM1 で ADC1 を起動し、20kHz の割り込みで順番を進める(車輪・ファンの PWM と同じ位置で読む) |
-| エンコーダ | AS5047P(14 ビット) | MT6835(21 ビット、CRC あり) |
+| エンコーダ | AS5047P(14 ビット) | **AS5147U(14 ビット、CRC あり)**(2026-12-12 に MT6835 から替えた。`docs/spec.md` の「エンコーダ」) |
 | ブザー | なし(合図は LED だけ) | **あり**(LED と一緒に音も出す) |
 | 前の LED | なし | D98(BLE のつながりを出す。案) |
 | UART | 送るだけ | 送る・受ける(有線の TP1 と BLE。コマンドで値を変える、`docs/ble.md`) |
@@ -73,7 +73,7 @@ software/
 | drv | `motor.c` | TIM1 の duty、MOT_EN、nFAULT | TIM1(センターアラインド、80kHz) |
 | drv | `current.c`(新) | ADC2(INA241A3 の電流 2 本・電池)を TIM1 で起動して読む(CMS 2 本は 2026-12-03 にやめた) | 新しい |
 | drv | `wall.c` | 壁センサの発光と ADC1 | 順番を 20kHz の割り込みで進める(4章) |
-| drv | `encoder.c` | MT6835 × 2(SPI1(2026-12-03 に SPI2 から)、CRC) | AS5047P から変える |
+| drv | `encoder.c` | AS5147U × 2(SPI1(2026-12-03 に SPI2 から)、モード1・7.5MHz、CRC。2026-12-12 に MT6835 から) | AS5047P とほぼ同じ読み方(24 ビットのフレームと CRC が違う) |
 | drv | `imu.c` | LSM6DSR(SPI2。2026-11-27 に SPI3 から SPI1、2026-12-03 に SPI2 へ) | ほぼ同じ |
 | drv | `fan.c` | 吸引ファン(TIM3 の CH2。2026-12-03 に TIM16 から。TIM1 と同じ周期) | タイマー |
 | drv | `buzzer.c`(新) | ブザー(TIM15。2026-12-03 に TIM17 から) | 新しい(KOGUMA にはある) |
@@ -220,7 +220,7 @@ ToraNeko は 2kHz の割り込み 1 つで制御を回す。MK4 は電流の制�
 | 3 | 最短走行のターン調整 | `turn_test`(PC から値を送って走り、ログを返す、`docs/ble.md` の5章) |
 | 4 | 実験用 | **電流の制御の確かめとモーターの同定**(巻線抵抗・インダクタンス・Kt、`docs/control.md` の5章)、電流のステップ応答 |
 | 5 | センサ(値の表示と調整) | |
-| 6 | 基本調整 | エンコーダの校正(MT6835 の CAL_EN) |
+| 6 | 基本調整 | エンコーダの磁石の確かめ(AS5147U の AGC・MAG。2026-12-12 に MT6835 の校正から替えた) |
 | 7 | 出力と設定 | 出力は、つながっていれば走り終わりに自動でも送る(`docs/ble.md` の3章) |
 
 ## 7. 止める条件(フェイルセーフ)
@@ -313,7 +313,7 @@ ToraNeko は 2kHz の割り込み 1 つで制御を回す。MK4 は電流の制�
 | 0 | 空のプロジェクト(CubeMX → CMake、STM32H562、電源 LDO・VOS0、クロック 240MHz) | `.ioc`、`Core/`、`App/app.c`、`CMakeLists.txt` | CI でビルドが通る。**TP4 の復旧を一度試す** |
 | 1 | LED・ブザーとシリアル(printf) | `drv/led.c`、`drv/buzzer.c`、`drv/uart.c`、`drv/timebase.c` | LED の順送り、1 秒ごとの出力 |
 | 2 | 時刻の元(TIM1)と 20kHz・4kHz の処理 | `sys/scheduler.c`、`drv/motor.c`(duty 0 のまま) | 周期と処理時間(ToraNeko の tick・period・busy と同じ出力) |
-| 3 | エンコーダ(MT6835) | `drv/encoder.c` | 手で回した角度、CRC のエラーがない |
+| 3 | エンコーダ(AS5147U) | `drv/encoder.c`、`sys/encoder_check.c` | 起動の `Encoder L/R OK`、手で回した角度、CRC のエラーがない、AGC が 255 でない |
 | 4 | IMU(LSM6DSR) | `drv/imu.c` | 静止のノイズ、回したときの符号 |
 | 5 | モーターの PWM と電流の読み取り(車輪を浮かせる) | `drv/motor.c`、`drv/current.c` | 回る向き、0A の値、電流の向きと大きさ |
 | 5a | **電流の制御とモーターの同定**(MK4 だけ) | `ctrl/current_ctrl.c`、モード4 | ステップの応答、3A の頭打ち。R・L・Kt を測り、PWM の周波数を決める |

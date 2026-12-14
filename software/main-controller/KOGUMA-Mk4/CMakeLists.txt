@@ -60,7 +60,7 @@ set(APP_SOURCES
     App/sys/adjust.c
     App/sys/battery_guard.c
     App/sys/cmd.c
-    App/sys/encoder_cal.c
+    App/sys/encoder_check.c
     App/sys/explore.c
     App/sys/failsafe.c
     App/sys/flash.c

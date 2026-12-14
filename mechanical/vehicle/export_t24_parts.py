@@ -15,8 +15,10 @@ exec(src[:src.index('\n', src.index('walk(l, TopLoc_Location(), name(l))'))])   
 PARTS = [
     # 2026-11-23(frame t24v10): 塩ビのシートがなくなったので、番号を詰めた(t24v9 までは 02 が塩ビのシート)
     ('1', '01_frame_t24v10', False, (-50.0, 50.0, -35.0, 35.0)),            # フレーム(カーボン 0.8mm、吸引する面を埋めた、z 2.0〜2.8)。注文は MK4FRAMET24V10_T08.dxf
-    ('33', '02_motor_mount_R_t24v13', True, (-23.0, 16.5, -22.6, -15.3)),    # モーターマウント 右(Temp Resin)。t24v12: 穴の入口の面取りなし(t24v11 はモーターの穴だけ)。t24v10: 辺だけでつながっていた所を直した。t24v9: 角に半径 0.4mm のフィレット。t24v8: モーターの前の面の壁 0.8mm。t24v7: 薄い所を直した(t24v6: 下の端を 0.2mm 伸ばした、z 2.8 から)
-    ('34', '03_motor_mount_L_t24v13', True, (-23.0, 16.5, 15.3, 22.6)),      # モーターマウント 左
+    # 02・03 のモーターマウントは下の __main__ で mount_t24 の build から書き出す(2026-12-07。機体の STEP のマウント(番号 33・34)は t24v13 より前の形のままで、
+    # ここから書き出すと 02・03 が前の形で上書きされるため)
+    # ('33', '02_motor_mount_R_t24v15', True, (-23.0, 16.5, -22.6, -15.3)),    # モーターマウント 右(Temp Resin)。t24v12: 穴の入口の面取りなし(t24v11 はモーターの穴だけ)。t24v10: 辺だけでつながっていた所を直した。t24v9: 角に半径 0.4mm のフィレット。t24v8: モーターの前の面の壁 0.8mm。t24v7: 薄い所を直した(t24v6: 下の端を 0.2mm 伸ばした、z 2.8 から)
+    # ('34', '03_motor_mount_L_t24v15', True, (-23.0, 16.5, 15.3, 22.6)),      # モーターマウント 左
     ('5', '04_fan_mount_t24v4', True, (-3.3, 31.7, -22.8, 22.8)),           # ファンの台(Temp Resin)。継ぎ目 (14, ±20.3)。t24v4: ハブの底を 0.8mm に。t24v3: 輪の下をフレームの上(z 2.8)まで伸ばした(t24v2 はシートの上 z 3.2)
     # 05 ホイールは下の __main__ で wheel_t24.build() から書き出す(2026-12-05。機体の STEP の車輪(番号 35)は t24v9 より前の形のままで、
     # ここから書き出すと 05_wheel_t24v10 が前の形で上書きされるため)
@@ -42,6 +44,20 @@ if __name__ == '__main__':
             cq.exporters.export(s, os.path.join(OUT, fn + '.stl'), tolerance=0.01, angularTolerance=0.1)
         bb = s.BoundingBox()
         print(f'{fn}: 体積 {s.Volume():.0f} mm³、x {bb.xmin:.2f}〜{bb.xmax:.2f}、y {bb.ymin:.2f}〜{bb.ymax:.2f}、z {bb.zmin:.2f}〜{bb.zmax:.2f}')
+    # 02・03 モーターマウント(2026-12-07): 今の形を mechanical/motor_mount/mount_t24.py の P で作って書き出す(右と、y を反転した左)
+    sys.path.insert(0, os.path.join(HERE, '../motor_mount'))
+    import mount as mm
+    import mount_t24
+    mount_r = mm.build(mount_t24.P)
+    mount_t24.check_shape(mount_r)
+    mount_l = mount_r.mirror('XZ')
+    check(mount_r.val(), (-23.0, 16.5, -22.6, -15.3))
+    check(mount_l.val(), (-23.0, 16.5, 15.3, 22.6))
+    cq.exporters.export(mount_r, os.path.join(OUT, '02_motor_mount_R_t24v15.step'))
+    cq.exporters.export(mount_r, os.path.join(OUT, '02_motor_mount_R_t24v15.stl'))
+    cq.exporters.export(mount_l, os.path.join(OUT, '03_motor_mount_L_t24v15.step'))
+    cq.exporters.export(mount_l, os.path.join(OUT, '03_motor_mount_L_t24v15.stl'))
+    print('02・03_motor_mount_t24v15(mount_t24 から)')
     # 05 ホイール(2026-12-05): 今の形を mechanical/wheel/wheel_t24.py の build() で作って書き出す(STL の細かさは wheel_t24.py と同じ)
     sys.path.insert(0, os.path.join(HERE, '../wheel'))
     import wheel_t24
