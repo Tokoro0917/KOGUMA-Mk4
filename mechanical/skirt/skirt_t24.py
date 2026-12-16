@@ -100,11 +100,19 @@ print(f'枠 {VER}: 面積 {ring.area:.0f} mm²、厚さ {THICK:.2f}mm、体積 {
 inner_area = Polygon(ring.interiors[0]).area
 print(f'囲む面積 {inner_area:.0f} mm²(フレームの吸引する面 80 × 42.6 = 3,408mm²。t24v1 は 3,035mm²)')
 
-# 立体: 機体の座標(枠は z 1.0〜1.85。上にテープ 0.15mm)。外の箱から内の箱を抜く
-outer_box = cq.Workplane('XY').workplane(offset=Z_BOTTOM).rect(2 * X_OUT, 2 * Y_OUT).extrude(THICK)
-inner_box = cq.Workplane('XY').workplane(offset=Z_BOTTOM - 0.1).rect(2 * (X_OUT - W), 2 * (Y_OUT - W)).extrude(THICK + 0.2)
-solid = outer_box.cut(inner_box)
+# 立体: 機体の座標(枠は z 1.0〜1.85。上にテープ 0.15mm)。
+# 外の長方形と内の長方形を同じ面に描き(内の長方形は穴になる)、そのまま押し出す。箱から箱を抜く(ブール演算)と、
+# STEP の辺に余計な曲線の情報が付くので、押し出しだけで作る(2026-12-16、ユーザー「内側の角も」「作り直して」)
+solid = (cq.Workplane('XY').workplane(offset=Z_BOTTOM)
+         .rect(2 * X_OUT, 2 * Y_OUT)
+         .rect(2 * (X_OUT - W), 2 * (Y_OUT - W))
+         .extrude(THICK))
 assert solid.val().isValid()
+# 角がすべて直角であること: 辺は直線だけで、上の面の角は外 4 つ・内 4 つ
+assert set(e.geomType() for e in solid.edges().vals()) == {'LINE'}
+top_face = solid.faces('>Z').val()
+assert len(top_face.outerWire().Vertices()) == 4 and len(top_face.innerWires()) == 1
+assert len(top_face.innerWires()[0].Vertices()) == 4
 print(f'面の数 {len(solid.faces().vals())}、外 {2 * X_OUT:.1f} × {2 * Y_OUT:.1f}mm、内 {2 * (X_OUT - W):.1f} × {2 * (Y_OUT - W):.1f}mm')
 cq.exporters.export(solid, os.path.join(HERE, f'skirt_{VER}.step'))
 cq.exporters.export(solid, os.path.join(HERE, '..', 'order_t24', f'14_skirt_{VER}.step'))
