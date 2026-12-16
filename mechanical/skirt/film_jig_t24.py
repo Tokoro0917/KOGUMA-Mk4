@@ -7,7 +7,7 @@
 寸法(mm、袋 t24v4 と同じ):
   - 外: 95 × 46、角 R8
   - 真ん中の穴: 72 × 24.4、角 R5(一次スカート t24v5 の内の穴と同じ)
-  - 滑り板の切り欠き: φ6 の穴(中心は前後の端から 2.5mm 内、x ±45)から、端まで幅 6mm で切り開いた U の字
+  - 滑り板の穴・切り欠きはない(滑り板は袋のフレーム側に貼る。ユーザー「勝手に切り取るな」)
   - 厚さ: 2.0mm(カッターの刃を当てても曲がらず、刃の先が板の上に出すぎない厚さ)"""
 import os
 import cadquery as cq
@@ -21,8 +21,6 @@ CORNER_R = 8.0        # 外の角の丸み(film_t24.py と同じ)
 HOLE_LEN = 72.0       # 真ん中の穴(一次スカート t24v5 の内の穴)
 HOLE_WID = 24.4
 HOLE_R = 5.0
-SKID_X = 45.0         # 滑り板の中心(前後)
-SKID_HOLE_R = 3.0     # 滑り板(φ5)を通す穴の半径
 THICK = 2.0           # 型の厚さ
 
 # 1. 外の形: 角の丸い長方形の板
@@ -32,13 +30,6 @@ jig = jig.edges('|Z').fillet(CORNER_R)
 # 2. 真ん中の穴: 角の丸い長方形で抜く
 hole = cq.Workplane('XY').rect(HOLE_LEN, HOLE_WID).extrude(THICK).edges('|Z').fillet(HOLE_R)
 jig = jig.cut(hole)
-
-# 3. 滑り板の切り欠き(前と後ろ): 丸い穴と、穴から端までの四角で抜く(U の字)
-front_circle = cq.Workplane('XY').center(SKID_X, 0).circle(SKID_HOLE_R).extrude(THICK)
-front_slot = cq.Workplane('XY').center(SKID_X + 5.0, 0).rect(10.0, 2 * SKID_HOLE_R).extrude(THICK)
-back_circle = cq.Workplane('XY').center(-SKID_X, 0).circle(SKID_HOLE_R).extrude(THICK)
-back_slot = cq.Workplane('XY').center(-SKID_X - 5.0, 0).rect(10.0, 2 * SKID_HOLE_R).extrude(THICK)
-jig = jig.cut(front_circle).cut(front_slot).cut(back_circle).cut(back_slot)
 
 assert jig.val().isValid()
 bb = jig.val().BoundingBox()

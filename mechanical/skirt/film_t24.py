@@ -1,8 +1,8 @@
 """二次スカート(フィルム)の型紙(2026-11-27、ユーザー「ここにデジキーのあおい袋を切って貼る」「外向きに垂らすよ」)。
 t24v4(2026-12-16、ユーザー「2次スカートの切るようのやつ、46*95で作って」): 袋の外を 96 × 49 → 95 × 46mm(前後 ±47.5、横 ±23)にした。
   真ん中の穴は、一次スカート t24v5(ユーザーが作った、内の穴 72 × 24.4mm・角 R5)の内の穴と同じにした。
-  滑り板の穴(φ6、x ±45)は、袋の前後の端(x ±47.5)から 0.5mm はみ出すので、端まで切り開いた U の字の切り欠きにした
-  (細い切れ端が残ってちぎれないように)。
+  滑り板の穴はあけない(ユーザー「勝手に切り取るな、当てる部分は、2次スカートのフレーム側に貼る」)。
+  滑り板は袋のフレーム側(上の面)に貼り、袋の上から床に当たる。
 t24v3(2026-11-27、ユーザー「ギアに被っても大丈夫」): 横を ±22 → ±24.5mm に広げた(71T の下まで。タイヤの 0.3mm 手前)。
 t24v2(2026-11-27、ユーザーが前の機体の裏の写真で「こんな感じにつける」): 袋を機体の裏のほぼ全体を覆う大きな 1 枚にした。
   角の丸い長方形(横 ±22mm、前後 ±48mm、角 R8)で、真ん中を一次スカートの枠の内側(75 × 27.4mm)と同じ形に抜き、滑り板(φ5、x ±45)に穴をあける。
@@ -49,15 +49,7 @@ def film_outline():
     # 真ん中の穴(t24v4): 一次スカート t24v5 の内の穴と同じ、角の丸い長方形
     inner = box(-HOLE_X + HOLE_R, -HOLE_Y + HOLE_R, HOLE_X - HOLE_R, HOLE_Y - HOLE_R).buffer(HOLE_R, 64)
     film = outer.difference(inner)
-    for x, y in SKIDS:
-        film = film.difference(Point(x, y).buffer(SKID_HOLE_R, 64))
-        # 穴が袋の端からはみ出すときは、穴から端まで同じ幅で切り開く(U の字の切り欠き)
-        if abs(x) + SKID_HOLE_R > FILM_X:
-            if x > 0:
-                slot = box(x, y - SKID_HOLE_R, FILM_X + 1, y + SKID_HOLE_R)
-            else:
-                slot = box(-FILM_X - 1, y - SKID_HOLE_R, x, y + SKID_HOLE_R)
-            film = film.difference(slot)
+    # t24v4: 滑り板の穴はあけない(滑り板は袋のフレーム側に貼る。ユーザー)
     return film
 
 
@@ -105,11 +97,14 @@ draw(film.exterior, 'k-', 0.6)
 for hole in film.interiors:
     draw(hole, 'k-', 0.6)
 draw(fold.exterior, 'b--', 0.4)     # 一次スカートの枠の外のふち(ここに枠が来る)
+for x, y in SKIDS:                 # 滑り板を貼る位置(袋のフレーム側。切らない)
+    draw(Point(x, y).buffer(2.5, 64).exterior, '-', 0.4)
+    ax.lines[-1].set_color('0.6')
 ax.text(OX, OY + FILM_X + 4, 'FRONT(前)', ha='center', fontsize=9)
 ax.text(20, 285, f'MK4 t24 二次スカート(Digi-Key の青い袋)型紙 {VER}  1:1', fontsize=11)
 ax.text(20, 278, '「実際のサイズ」(100%)で印刷。下の 50mm の線をものさしで測って確かめる', fontsize=8)
-ax.text(20, 272, '実線: 切る線(外のふち・真ん中の穴・滑り板の U の字の切り欠き) / 青い点線: 一次スカートの枠の外のふち(貼る位置の目安)', fontsize=8)
-ax.text(20, 266, f'袋の外 {2 * FILM_X:g} × {2 * FILM_Y:g}mm(角 R{CORNER_R:g})、真ん中の穴 {2 * HOLE_X:g} × {2 * HOLE_Y:g}mm 角 R{HOLE_R:g}(一次スカート t24v5 の内の穴)、滑り板 φ{2 * SKID_HOLE_R:g} の切り欠き', fontsize=8)
+ax.text(20, 272, '実線: 切る線(外のふち・真ん中の穴) / 青い点線: 一次スカートの枠の外のふち(貼る位置の目安) / 灰色の丸: 滑り板を貼る位置(袋のフレーム側)', fontsize=8)
+ax.text(20, 266, f'袋の外 {2 * FILM_X:g} × {2 * FILM_Y:g}mm(角 R{CORNER_R:g})、真ん中の穴 {2 * HOLE_X:g} × {2 * HOLE_Y:g}mm 角 R{HOLE_R:g}(一次スカート t24v5 の内の穴)。滑り板の穴はあけない', fontsize=8)
 ax.plot([20, 70], [30, 30], 'k-', lw=0.8)
 ax.plot([20, 20], [30, 80], 'k-', lw=0.8)
 ax.text(22, 33, '50 mm', fontsize=8)
