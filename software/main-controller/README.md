@@ -99,7 +99,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | `App/sys/motor_test.c`・`encoder_check.c` | モード4 No.14・15、モード6 No.5 |
 | `test/test_current.c`・`test_cmd.c`・`test_uart.c` | 電流の制御、コマンド、UART(本物の `drv/uart.c`。2026-11-29)の PC のテスト |
 | `App/ctrl/turn_slip.c` | ターンの滑りで出口がずれる分を打ち消す前距離・後距離の計算(`slip.creep`・`slip.angle`。`docs/control.md` の「ターン中の滑り」) |
-| `test/sim_control.c`・`tools/sim_sweep.py`・`sim_plot.py` | 制御のシミュレーション(1 つの動き。機体のモデルで、制御の係数を確かめる。2026-11-29)。`./sim_control --slip` は、タイヤが滑る場面(2026-12-23。結果は `docs/control.md` の「タイヤが空転したとき」) |
+| `test/sim_control.c`・`tools/sim_sweep.py`・`sim_plot.py` | 制御のシミュレーション(1 つの動き。機体のモデルで、制御の係数を確かめる。2026-11-29)。`./sim_control --slip` は、タイヤが滑る場面、`--slip --spin-guard` は空転の抑えを入れて同じ場面(2026-12-23。結果は `docs/control.md` の「タイヤが空転したとき」) |
 | `test/sim_maze.c`・`tools/sim_maze_plot.py` | 迷路を通しで走るシミュレーション(探索 → 最短走行。壁センサのモデルも入れて、実機と同じ走る手順・探索・壁の読み方を走らせる。2026-11-29) |
 
 ### 迷路を通しで走るシミュレーション(`test/sim_maze.c`)

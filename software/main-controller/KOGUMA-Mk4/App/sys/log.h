@@ -51,6 +51,7 @@ typedef enum {
 #define LOG_FLAG_MOTOR_FAULT   4   /* MP6551 が異常を知らせている */
 #define LOG_FLAG_BATTERY_LIMIT 8   /* 電池の電流の見張りで、電流の上限を下げている */
 #define LOG_FLAG_HEAT_LIMIT    16  /* モーターの温度の見張りで、電流の上限を 3A に下げている */
+#define LOG_FLAG_WHEEL_SPIN    32  /* 左右のタイヤの回り方がジャイロと合わない(空転の抑えが切ってあっても付く) */
 
 /* 記録する値(1 行ぶん)。記録する側(ctrl/control.c)が、今の値を入れて log_record() に渡す。列は docs/log.md の 2 章 */
 typedef struct {

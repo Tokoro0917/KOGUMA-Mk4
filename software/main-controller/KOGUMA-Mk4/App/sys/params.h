@@ -38,6 +38,7 @@ typedef enum {
   PARAM_CTRL_HEADING_RESET,  /* 探索と最短走行で、両側の壁が続いたら基準の向きをリセットする(1)・しない(0)。ctrl/control.c */
   PARAM_SLIP_CREEP,       /* ターンの空回りの係数(ctrl/turn_slip.c。tools/tune.py fit が決める。0 なら直さない) */
   PARAM_SLIP_ANGLE,       /* ターンの横すべりの係数 [rad/(mm/s²)](同じ) */
+  PARAM_CTRL_SPIN_GUARD,  /* タイヤの空転の抑えを入れる(1)・入れない(0)。ctrl/control.c */
   PARAM_COUNT                 /* 値の数(いちばん最後に置く) */
 } param_id_t;
 

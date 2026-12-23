@@ -78,6 +78,7 @@ test: test_maze test_mode test_output test_flash test_trajectory test_wall_dist 
 	./test_battery_guard
 	./sim_control
 	./sim_control --slip
+	./sim_control --slip --spin-guard
 	./sim_maze
 	./test_current
 	./test_cmd

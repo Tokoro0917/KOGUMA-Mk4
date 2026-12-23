@@ -46,6 +46,7 @@
  * ■ 使い方(test/ で)
  *   make sim_control && ./sim_control                 ← まとめの表と、確かめ(make でも走る)
  *   ./sim_control --slip                                 ← タイヤが滑る場面の表と、確かめ(make でも走る)
+ *   ./sim_control --slip --spin-guard                    ← 空転の抑え(set ctrl.spin_guard 1 と同じ)を入れて、同じ場面
  *   ./sim_control --csv /tmp/sim                         ← 動きごとに /tmp/sim_1.csv … を書く(tools/sim_plot.py でグラフに)
  *   ./sim_control --inductance-uH 30 --friction-scale 3 --mass-scale 1.2 --gyro-delay-ms 1   ← モデルを変えて、ずれに強いかを見る
  *   python3 ../tools/sim_sweep.py                        ← 係数を変えて何回も作り直し、くらべる
@@ -681,34 +682,39 @@ typedef struct {
   float patch_left_ratio;    /* そこでの、左のタイヤのグリップの倍率 */
   float patch_right_ratio;
   bool must_finish;          /* true: 最後まで走れないといけない。false: フェイルセーフで止まってもよい */
+  bool must_finish_with_guard;  /* 空転の抑えを入れたとき(--spin-guard)。意味は同じ */
 } slip_case_t;
 
 static const slip_case_t s_slip_cases[] = {
   /* ふつうの床。滑らないはず */
-  {"ふつうの床: 探索の直進", 0, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
-  {"ふつうの床: 探索のスラローム", 1, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
-  {"ふつうの床: その場 180°", 2, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
-  {"ふつうの床: 大回り 90°", 4, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
-  {"吸引 5V: 最短の直進", 3, GRIP_SUCTION_5V, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
-  {"吸引 5V: 吸引探索のスラローム", 5, GRIP_SUCTION_5V, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
+  {"ふつうの床: 探索の直進", 0, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true, true},
+  {"ふつうの床: 探索のスラローム", 1, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true, true},
+  {"ふつうの床: その場 180°", 2, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true, true},
+  {"ふつうの床: 大回り 90°", 4, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true, true},
+  {"吸引 5V: 最短の直進", 3, GRIP_SUCTION_5V, NO_PATCH, 0.0f, 1.0f, 1.0f, true, true},
+  {"吸引 5V: 吸引探索のスラローム", 5, GRIP_SUCTION_5V, NO_PATCH, 0.0f, 1.0f, 1.0f, true, true},
   /* 片輪だけほこりを踏む(グリップが 1/10)。もう片方のタイヤで立て直せるはず */
-  {"片輪ほこり 30mm: 探索の加速中", 0, GRIP_NORMAL, 10.0f, 30.0f, 0.1f, 1.0f, true},
-  {"片輪ほこり 30mm: スラロームの途中", 1, GRIP_NORMAL, 110.0f, 30.0f, 0.1f, 1.0f, true},
-  {"片輪ほこり 90mm: 最短の加速中", 3, GRIP_SUCTION_5V, 100.0f, 90.0f, 0.1f, 1.0f, true},
-  {"片輪ほこり 90mm: 最短の減速中", 3, GRIP_SUCTION_5V, 1950.0f, 90.0f, 0.1f, 1.0f, true},
+  {"片輪ほこり 30mm: 探索の加速中", 0, GRIP_NORMAL, 10.0f, 30.0f, 0.1f, 1.0f, true, true},
+  {"片輪ほこり 30mm: スラロームの途中", 1, GRIP_NORMAL, 110.0f, 30.0f, 0.1f, 1.0f, true, true},
+  {"片輪ほこり 90mm: 最短の加速中", 3, GRIP_SUCTION_5V, 100.0f, 90.0f, 0.1f, 1.0f, true, true},
+  {"片輪ほこり 90mm: 最短の減速中", 3, GRIP_SUCTION_5V, 1950.0f, 90.0f, 0.1f, 1.0f, true, true},
   /* 両輪とも滑る。止まってもよいが、電流が増えすぎてはいけない */
-  {"両輪ほこり 30mm: スラロームの途中", 1, GRIP_NORMAL, 110.0f, 30.0f, 0.1f, 0.1f, false},
-  {"グリップ 1/4 の床: 探索のスラローム", 1, 3600.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
-  {"グリップ 1/4 の床: 大回り 90°", 4, 3600.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
-  {"グリップ 1/10 の床: その場 180°", 2, 1500.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
-  {"吸引が弱い(1/4): 最短の直進", 3, 11400.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
-  {"吸引が弱い(1/4): 吸引探索スラローム", 5, 11400.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
+  {"両輪ほこり 30mm: スラロームの途中", 1, GRIP_NORMAL, 110.0f, 30.0f, 0.1f, 0.1f, false, true},
+  {"グリップ 1/4 の床: 探索のスラローム", 1, 3600.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false, true},
+  {"グリップ 1/4 の床: 大回り 90°", 4, 3600.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false, true},
+  {"グリップ 1/10 の床: その場 180°", 2, 1500.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false, false},
+  {"吸引が弱い(1/4): 最短の直進", 3, 11400.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false, true},
+  {"吸引が弱い(1/4): 吸引探索スラローム", 5, 11400.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false, true},
 };
 #define SLIP_CASE_COUNT ((int)(sizeof(s_slip_cases) / sizeof(s_slip_cases[0])))
 
 /* 滑る場面を 1 つ走らせて、表の 1 行を出し、確かめる */
-static void run_slip_case(const slip_case_t *slip_case, FILE *csv)
+static void run_slip_case(const slip_case_t *slip_case, bool spin_guard, FILE *csv)
 {
+  bool must_finish = slip_case->must_finish;
+  if (spin_guard) {
+    must_finish = slip_case->must_finish_with_guard;
+  }
   s_grip_mm_s2 = slip_case->grip_mm_s2;
   s_patch_start_mm = slip_case->patch_start_mm;
   s_patch_length_mm = slip_case->patch_length_mm;
@@ -726,19 +732,25 @@ static void run_slip_case(const slip_case_t *slip_case, FILE *csv)
   const char *name = slip_case->name;
   check(!r.tripped, name, "電流の守り(5.5A)で止まらない");
   check(r.max_current_mA < CURRENT_LIMIT_MA * 1.05f, name, "電流は、上限(3A)を 5% より大きく超えない");
-  if (slip_case->must_finish) {
+  if (must_finish) {
     check(!r.failsafe, name, "フェイルセーフで止まらない");
     check(fabsf(r.end_heading_error_deg) < 1.0f, name, "止まったときの向きのずれは 1° より小さい");
     check(r.settle_wobble_dps < 20.0f, name, "止まったあと、ゆれ続けない(角速度 20deg/s より小さい)");
   }
-  if (slip_case->must_finish && slip_case->patch_start_mm < 0.0f) {
+  if (slip_case->must_finish && slip_case->patch_start_mm < 0.0f) {  /* 表の「ふつうの床」「吸引 5V」の場面 */
     check(r.slide_ms < 0.1f, name, "ふつうの床では滑らない");
   }
 }
 
 /* 滑る場面を全部走らせる */
-static void run_slip_cases(const char *csv_prefix)
+static void run_slip_cases(bool spin_guard, const char *csv_prefix)
 {
+  control_set_spin_guard(spin_guard);
+  if (spin_guard) {
+    printf("空転の抑え: 入\n");
+  } else {
+    printf("空転の抑え: 切\n");
+  }
   printf("タイヤが滑る場面(空転・横滑りは、床とのずれの速さ。滑った時間は、ずれが %.0fmm/s より大きい時間)\n", SLIDING_MM_S);
   printf("空転mm/s 横滑mm/s 滑ったms 位置ずmm 向ずれdeg 電流mA   duty\n");
   for (int i = 0; i < SLIP_CASE_COUNT; i++) {
@@ -748,7 +760,7 @@ static void run_slip_cases(const char *csv_prefix)
       snprintf(path, sizeof(path), "%s_slip_%d.csv", csv_prefix, i + 1);
       csv = fopen(path, "w");
     }
-    run_slip_case(&s_slip_cases[i], csv);
+    run_slip_case(&s_slip_cases[i], spin_guard, csv);
     if (csv != NULL) {
       fclose(csv);
     }
@@ -771,6 +783,7 @@ int main(int argc, char *argv[])
   const char *csv_prefix = NULL;
   bool quiet = false;
   bool slip = false;
+  bool spin_guard = false;
   for (int i = 1; i < argc; i++) {
     if (strcmp(argv[i], "--csv") == 0 && i + 1 < argc) {
       csv_prefix = argv[i + 1];
@@ -793,6 +806,8 @@ int main(int argc, char *argv[])
       quiet = true;
     } else if (strcmp(argv[i], "--slip") == 0) {
       slip = true;
+    } else if (strcmp(argv[i], "--spin-guard") == 0) {
+      spin_guard = true;
     }
   }
 
@@ -803,8 +818,9 @@ int main(int argc, char *argv[])
   printf("制御のシミュレーション: L %.0fµH、摩擦 %.3fN、重さ・慣性 ×%.2f、ジャイロの遅れ %.2fms、ゆれ %s\n",
          s_inductance_h * 1e6f, s_friction_n, s_mass_scale, s_gyro_delay_s * 1000.0f, noise_text);
   printf("係数: SPEED_KP %.2f SPEED_KI %.1f OMEGA_KP %.2f ANGLE_KI %.1f\n", SPEED_KP, SPEED_KI, OMEGA_KP, ANGLE_KI);
+  control_set_spin_guard(spin_guard);
   if (slip) {
-    run_slip_cases(csv_prefix);
+    run_slip_cases(spin_guard, csv_prefix);
     return print_check_result();
   }
   printf("%-30s %8s %8s %8s %8s %8s %7s %6s %8s %7s\n", "動き", "速さずれ", "角速ずれ", "位置ずれ", "終り位置", "終り向き",

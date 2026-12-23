@@ -83,6 +83,13 @@
  * 速さのずれだけで電圧を決めると、少し遅れたぶんを取り戻せないので、足し合わせたずれも使う（I の項）。
  * 向きも同じで、角速度のずれだけでなく、角度のずれ（上の「目標の向き」）も使う。
  *
+ * ■ タイヤの空転の抑え（MK4 で足した。2026-12-23。初めは切ってあり、set ctrl.spin_guard 1 で入れる）
+ * 両方のタイヤが床の上で滑ると、向きを直そうとする電流が、機体を回さずにタイヤの空転だけを速くしてしまう。
+ *   1. 左右のタイヤの速さの差から「タイヤの回り方」、ジャイロから「機体の回り方」を求め、その差を空転の速さとする（wheel_spin_mm_s()）
+ *   2. 差がふだんのずれ（SPIN_ALLOW_*）を超えたら、超えた分に比例して、空転を遅くする向きに電流を足す（spin_guard_current_mA()）
+ * 切ってあるときも、1 は計算してログの flags に印（LOG_FLAG_WHEEL_SPIN）を付ける。滑っていない走りで印が付かないことを
+ * 実機で確かめてから入れるため。左右が同じだけ空転したとき（まっすぐの加速）は、差が出ないので見つけられない。
+ *
  * ■ 割り込み
  * control_start()・control_stop() はメインの処理から呼ぶ。値を書いているあいだに割り込みが
  * 中途半端な値を使わないように、先に「動いていない」にしてから値を書き、最後に「動いている」にする。
@@ -556,6 +563,44 @@ static float diag_omega_deg_s(void)
   return omega;
 }
 
+/* タイヤの空転の抑え（先頭のコメント） */
+static volatile bool s_spin_guard = false;  /* 抑えを入れるか */
+static volatile bool s_wheel_spin = false;  /* この周期に、空転と見なしたか（ログ用） */
+
+/* 空転の抑えを入れる（true）・入れない（false）。sys/params.c が呼ぶ */
+void control_set_spin_guard(bool on)
+{
+  s_spin_guard = on;
+}
+
+/* 右のタイヤ 1 つ分の、空転の速さ [mm/s]（左は同じ大きさで逆向き。+ なら、機体の回り方より左回りに速く回っている）。
+ * ふだんのずれの分は引いてあり、その中なら 0 */
+static float wheel_spin_mm_s(void)
+{
+  float wheel_turn_mm_s = (odometry_get_right_speed_mm_s() - odometry_get_left_speed_mm_s()) / 2.0f;
+  float body_turn_mm_s = imu_get_gyro_z_dps() * DEG_TO_RAD * (TREAD_MM / 2.0f);
+  float difference_mm_s = wheel_turn_mm_s - body_turn_mm_s;
+  float allow_mm_s = SPIN_ALLOW_BASE_MM_S + SPIN_ALLOW_RATIO * fabsf(odometry_get_speed_mm_s());
+  if (difference_mm_s > allow_mm_s) {
+    return difference_mm_s - allow_mm_s;
+  }
+  if (difference_mm_s < -allow_mm_s) {
+    return difference_mm_s + allow_mm_s;
+  }
+  return 0.0f;
+}
+
+/* 空転を抑えるために、向きの分に足す電流 [mA]。抑えを切ってあれば、印だけ付けて 0 */
+static float spin_guard_current_mA(void)
+{
+  float spin_mm_s = wheel_spin_mm_s();
+  s_wheel_spin = spin_mm_s != 0.0f;
+  if (!s_spin_guard) {
+    return 0.0f;
+  }
+  return -spin_mm_s * SPIN_GUARD_GAIN;
+}
+
 /* 向きの分の電流の目標 [mA] を決める(+ なら左に向ける。右のタイヤに +、左のタイヤに - で流す) */
 static float turn_current_mA(void)
 {
@@ -590,7 +635,7 @@ static float turn_current_mA(void)
   }
 
   float feedback_mA = omega_error_deg_s * OMEGA_KP + s_angle_error_deg * ANGLE_KI;
-  return feedforward_mA + feedback_mA;
+  return feedforward_mA + feedback_mA + spin_guard_current_mA();
 }
 
 /* ログの異常の印(sys/log.h の LOG_FLAG_*)を、足し合わせて作る */
@@ -613,6 +658,9 @@ static int log_flags(void)
   }
   if (current_ctrl_is_heat_limited()) {
     flags = flags + LOG_FLAG_HEAT_LIMIT;
+  }
+  if (s_wheel_spin) {
+    flags = flags + LOG_FLAG_WHEEL_SPIN;
   }
   return flags;
 }

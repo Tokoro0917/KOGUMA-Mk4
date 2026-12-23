@@ -89,6 +89,15 @@
 #define ANGLE_KI 160.0f
 #endif
 
+/* ---- 空転の抑え(MK4 で足した。2026-12-23。ctrl/control.c の wheel_spin_mm_s()・spin_guard_current_mA()) ----
+ * 左右のタイヤの速さの差から計算した回り方と、ジャイロで測った機体の回り方が、下の SPIN_ALLOW より大きくちがえば、
+ * タイヤが床の上で空転していると見る。超えた分 1mm/s につき SPIN_GUARD_GAIN [mA] だけ、空転を遅くする向きに電流を足す。
+ * 計算の値(test/sim_control.c --slip で、2 と 5 の結果はほぼ同じだったので、まちがって働いたときに影響の小さい 2 にした)。
+ * 初めは切ってあり、コマンドの set ctrl.spin_guard 1 で入れる(BRINGUP.md の 10 章) */
+#define SPIN_GUARD_GAIN 2.0f        /* 超えた分 1mm/s あたりの電流 [mA/(mm/s)] */
+#define SPIN_ALLOW_BASE_MM_S 50.0f  /* 空転と見なさない差(止まっているとき)[mm/s]。タイヤ 1 つ分の速さ */
+#define SPIN_ALLOW_RATIO 0.05f      /* それに足す、走る速さに対する割合(タイヤは滑らなくても少しずれるため) */
+
 /* ---- 横の壁に沿って走る補正（直進のときだけ） ---- */
 
 /* 横の壁からのずれ 1 あたり（センサの値の差）、目標の角速度をどれだけ曲げるか [deg/s]（P）。ToraNeko の値のまま。
