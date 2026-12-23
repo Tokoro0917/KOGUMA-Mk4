@@ -7,6 +7,18 @@
  *   fw end                  … 全体の CRC32 を確かめ、合えば先頭を書いて「#OK fw end」→ 走るプログラムへ
  *   status                  … 「#BOOT ready」を返す(ブートローダにいることを知らせる)
  * うまくいかないときは「#ERR fw …」を返す。PC の tools/fw.py は返事を見て送り直す。
+ *
+ * ■ 中身はためてから書く(2026-11-30。UART を 1Mbaud にしたため)
+ * Flash に書いているあいだ(16 バイトで 31µs、長いと 100µs。DS14258 の tprog)は、CPU が止まって割り込みも来ない
+ * (自分がいるのと同じバンク 1 に書くため)。1Mbaud では 100µs に 10 文字届くので、受けながら書くと文字を落とす。
+ * PC は「4KB の区切りを越えるまで」の行を続けて送り、「#OK fw <位置>」が来るまで次を送らない。そこで:
+ *   1. fw の行の中身は、Flash に書かずに pending[] にためる
+ *   2. そのまとまりの最後の行(4KB の区切りを越えた行、または最後の行)が来たら、ためた分をまとめて Flash に書く
+ *      (このとき PC は返事を待っているので、何も届かない)
+ *   3. 書けたら「#OK fw <位置>」を返す
+ * 返事が PC に届かず、PC がそのまとまりを送り直したときは、もう書いてあるので書かずに、最後の行で同じ返事を返し直す。
+ * 「まとまりの最後の行」は、PC の fw.py と同じ数え方: その行が 4KB の区切りを越える行か、プログラムの最後の行(2026-11-29 に
+ * main で直した数え方。前は「まだ返していない区切りを越えたら」返していたので、返事が 1 つ消えると書き込みが止まっていた)。
  */
 #include <string.h>
 #include "boot_config.h"
@@ -20,6 +32,12 @@ static uint32_t image_crc = 0;       /* fw begin で受けた CRC32 */
 static uint32_t written_until = 0;   /* 先頭から途切れずに書けた所(次に来るはずの位置) */
 static uint32_t gap_reported = 0xFFFFFFFFU;   /* 「#ERR fw gap」をどの位置で返したか(同じ位置では 1 回だけ返す) */
 static int finished = 0;             /* fw end で書き終わった(走るプログラムへ移る) */
+
+#define LINE_DATA_MAX 300U           /* 1 行の中身の上限 [バイト](PC は 192 バイトずつ送る) */
+/* まだ Flash に書いていない中身(先頭のコメントの「ためてから書く」)。1 まとまりは 4KB の区切りを越えるまでなので、
+ * 4KB + 1 行まで入れば足りる */
+static uint8_t pending[ACK_EVERY_BYTES + LINE_DATA_MAX];
+static uint32_t pending_start = 0;   /* pending[0] が、走るプログラムの何バイト目か(= まだ書いていない所の先頭) */
 
 /* 10 進の数を読む。読み終わった所を *end に返す(printf・strtoul を使わないのは、C のライブラリを小さくするため) */
 static uint32_t read_decimal(const char *text, const char **end)
@@ -114,14 +132,28 @@ static void command_begin(const char *args)
 	image_length = length;
 	image_crc = crc;
 	written_until = 0;
+	pending_start = 0;
 	gap_reported = 0xFFFFFFFFU;
 	boot_uart_send("#OK fw begin\n");
+}
+
+/* ためた中身(pending_start から written_until まで)を Flash に書き、「#OK fw <位置>」を返す。
+ * 書けなかったら「#ERR fw write」を返し、受けた所を pending_start に戻す(PC がそのまとまりを送り直したら、ためて書き直す) */
+static void write_pending(void)
+{
+	if (boot_flash_write(pending_start, pending, written_until - pending_start, image_length) != 0) {
+		written_until = pending_start;
+		reply_with_number("#ERR fw write ", pending_start);
+		return;
+	}
+	pending_start = written_until;
+	reply_with_number("#OK fw ", written_until);
 }
 
 /* fw <位置> <base64> */
 static void command_data(const char *args)
 {
-	static uint8_t data[300];   /* 1 行の中身(PC は 192 バイトずつ送る) */
+	static uint8_t data[LINE_DATA_MAX];   /* 1 行の中身(PC は 192 バイトずつ送る) */
 	const char *text = NULL;
 	uint32_t offset = read_decimal(args, &text);
 
@@ -146,24 +178,34 @@ static void command_data(const char *args)
 		}
 		return;
 	}
-	if (boot_flash_write(offset, data, (uint32_t)length, image_length) != 0) {
+	uint32_t end = offset + (uint32_t)length;
+
+	if (end > image_length) {
 		reply_with_number("#ERR fw write ", offset);
 		return;
 	}
-	/* 途切れずに書けた所を進める(送り直された前の行なら、進まない) */
-	uint32_t end = offset + (uint32_t)length;
-
-	if (end > written_until) {
-		written_until = end;
-	}
-	/* この行が 4KB の区切りを越える行か、最後の行なら、「この行の終わりまで書けた」と返す(PC の fw.py と同じ数え方)。
-	 * 前は「まだ返していない区切りを越えたら」返していたので、返事が 1 つ途中で消えると、PC が同じ 4KB を送り直しても
-	 * (もう書いてあるので)返事をせず、書き込みが止まっていた(2026-11-29 に直した)。
-	 * 送り直された行でも、そこまで途切れずに書けていれば(end <= written_until)、もう一度返す */
+	/* この行が、まとまりの最後の行(4KB の区切りを越える行か、最後の行)か。PC の fw.py と同じ数え方 */
 	int ack_line = end / ACK_EVERY_BYTES > offset / ACK_EVERY_BYTES || end == image_length;
 
-	if (ack_line && end <= written_until) {
-		reply_with_number("#OK fw ", end);
+	if (end <= written_until) {
+		/* 送り直された行(もう受けてある)。まとまりの最後の行なら、もう書いてあるので、同じ返事を返し直す
+		 * (「#OK fw <位置>」が PC に届かずに、まとまりごと送り直されたとき。PC はこれを待っている) */
+		if (ack_line) {
+			reply_with_number("#OK fw ", end);
+		}
+		return;
+	}
+	if (offset < pending_start || end - pending_start > sizeof(pending)) {
+		/* もう Flash に書いた所にかかる行、またはためる所に入りきらない行(PC の送り方が決まりと違う) */
+		reply_with_number("#ERR fw write ", offset);
+		return;
+	}
+	/* ためる(先頭のコメントの 1)。送り直されて少し重なった行でも、同じ所に同じ中身を写すだけ */
+	memcpy(&pending[offset - pending_start], data, (uint32_t)length);
+	written_until = end;
+	/* まとまりの最後の行なら、ためた分を書いて返事をする(先頭のコメントの 2・3) */
+	if (ack_line) {
+		write_pending();
 	}
 }
 

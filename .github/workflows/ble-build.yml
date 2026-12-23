@@ -1,0 +1,60 @@
+name: ble-build
+
+# HY0020(nRF52832)のプログラム(software/ble)が、nRF Connect SDK v3.4.2 でビルドできることを確かめ、
+# 書き込むファイルをダウンロードできるようにする(2026-12-24)。PC に SDK を入れなくても、書き込むファイルが手に入る。
+# できたファイルは、実行の結果の画面の「Artifacts」の koguma-mk4-ble(使い方は software/ble/README.md の「ビルド」)。
+on:
+  push:
+    paths: ['software/ble/**', '.github/workflows/ble-build.yml']
+  pull_request:
+    paths: ['software/ble/**', '.github/workflows/ble-build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Nordic が配っている、ビルドの道具が入った入れ物。版は SDK(下の SDK_VERSION)とそろえる
+    container: ghcr.io/nrfconnect/sdk-nrf-toolchain:v3.4.2
+    env:
+      SDK_VERSION: v3.4.2
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: koguma
+
+      - name: SDK を取ってくる(履歴は要らないので、いちばん新しい 1 つだけ)
+        run: |
+          west init -m https://github.com/nrfconnect/sdk-nrf --mr "$SDK_VERSION" ncs
+          cd ncs
+          west update --narrow -o=--depth=1
+
+      - name: ビルド
+        run: |
+          cd ncs
+          west build -b nrf52dk/nrf52832 --sysbuild -d "$GITHUB_WORKSPACE/build" "$GITHUB_WORKSPACE/koguma/software/ble"
+
+      - name: UART の速さが 1Mbaud(1000000 = 0xf4240)になっていること(STM32 の App/drv/uart.c とそろえる)
+        run: |
+          grep -n "current-speed" build/ble/zephyr/zephyr.dts
+          grep -q "current-speed = < 0xf4240 >" build/ble/zephyr/zephyr.dts
+
+      - name: 書き込むファイルを集める
+        run: |
+          mkdir out
+          cp build/mcuboot/zephyr/zephyr.hex out/1_mcuboot.hex
+          cp build/ble/zephyr/zephyr.signed.hex out/2_koguma_ble.signed.hex
+          cp build/dfu_application.zip out/dfu_application.zip
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koguma-mk4-ble
+          path: out/
+          if-no-files-found: error

@@ -553,6 +553,11 @@ void turn_test_run(int number)
   s_turn_test_number = number;
 }
 
+/* ターンの出口のずれを出す（モード7 No.1 から）：出さない */
+void turn_test_print_last_result(void)
+{
+}
+
 /* 壁切れ・柱の見え方テスト（モード5 No.4〜6）：走らずに、呼ばれた回数と No. を覚える */
 static int s_edge_test_count = 0;
 static int s_edge_test_number = 0;

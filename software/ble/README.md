@@ -16,7 +16,7 @@ STM32 の UART と、PC の BLE(Nordic UART Service = NUS)の橋渡しをする�
 | `src/at_lines.c` | `@` で始まる行の処理 |
 | `src/koguma_ble.h` | ファイルどうしで使う関数の一覧 |
 | `prj.conf` | 設定(Kconfig)。BLE、UART、名前を Flash に残す、DFU |
-| `boards/nrf52dk_nrf52832.overlay` | ピン(デバイスツリー)。uart0 は P0.06 送る・P0.08 受ける(流れ制御の線は外す)、115200、NRST は P0.07、UART_RX を見るのは P0.04 |
+| `boards/nrf52dk_nrf52832.overlay` | ピン(デバイスツリー)。uart0 は P0.06 送る・P0.08 受ける(流れ制御の線は外す)、1Mbaud(2026-11-30)、NRST は P0.07、UART_RX を見るのは P0.04 |
 | `sysbuild.conf`・`sysbuild/mcuboot.conf` | ブートローダ MCUboot を入れる(2 回目からは BLE で書き換える)。MCUboot も UART に文字を出さない |
 
 HY0020 の中は nRF52832 で、UART のピン(送る P0.06・受ける P0.08)が Nordic の評価ボード nRF52 DK と同じなので、**ボードは `nrf52dk/nrf52832` の設定をそのまま使い**、違う所だけを overlay で上書きしています。
@@ -34,7 +34,17 @@ HY0020 の中は nRF52832 で、UART のピン(送る P0.06・受ける P0.08)�
 
 PC からの `@` の行には `#OK @…` か `#ERR unknown @ command` を返します。
 
-## ビルド
+## ビルドしたファイルを GitHub から取る(2026-12-24。PC に SDK を入れなくてよい)
+
+このフォルダを変えて push すると、GitHub が同じ SDK(v3.4.2)でビルドする(`.github/workflows/ble-build.yml`)。
+
+1. GitHub の **Actions** → 左の **ble-build** → 緑のチェックの付いた、いちばん新しい実行を開く
+2. 下の **Artifacts** の **koguma-mk4-ble** を押してダウンロードし、zip を開く(GitHub にログインしていないと押せない)
+   - `1_mcuboot.hex`(ブートローダ)・`2_koguma_ble.signed.hex`(このプログラム)… 最初の 1 回、この順に両方書く(`docs/ble.md` の 6.6)
+   - `dfu_application.zip` … 2 回目から、BLE で書き換えるとき
+3. ファイルは 90 日で消える。消えていたら、ble-build の画面の **Run workflow** で作り直す
+
+## ビルド(自分の PC で)
 
 **nRF Connect SDK v3.4.2** を使います(2026-11-28 に確かめた版)。
 
@@ -62,6 +72,6 @@ uart0 は STM32 につながっているので、ログは UART には出さず�
 
 ## まだ確かめていないこと(実機で)
 
-- 1Mbaud にしたときに、STM32 から受ける文字を取りこぼさないか(今は 115200。速さは overlay の `current-speed` と STM32 の USART1 の両方を変える)
+- 1Mbaud で、STM32 から受ける文字を取りこぼさないか(2026-11-30 に 1Mbaud にした。速さは overlay の `current-speed`、STM32 の `App/drv/uart.c`、ブートローダの `App/boot_uart.c` をそろえる。1Mbaud でビルドできることは、2026-12-24 に GitHub の ble-build で確かめた。Flash 160KB / 212KB、RAM 63.8KB / 64KB)
 - `@flash` で STM32 がブートローダに入るか(STM32 のブートローダはまだ作っていない)
 - XOFF が間に合うか(PC へ送る列 8KB の 3/4 で XOFF)

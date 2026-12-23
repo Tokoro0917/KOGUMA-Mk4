@@ -13,7 +13,7 @@ BLE モジュール **FDK HY0020**(nRF52832、回路は `hardware/kicad/KOGUMA-M
  PC(Chrome の MK3 ビューア + Web Bluetooth、または Python)
    ↑↓ BLE(Nordic UART Service = NUS。2M PHY、データ長の拡張)
  nRF52832(HY0020)… UART と BLE の橋渡しだけ。中身は見ない(@ で始まる行だけ自分で処理)
-   ↑↓ UART 1Mbaud(STM32 の USART1、PB6・PB7。2026-11-29 時点では、まず動かすため 115200。下の「まだ決めていないこと」)
+   ↑↓ UART 1Mbaud(STM32 の USART1、PB6・PB7。2026-11-30 に 115200 から上げた。8 章)
  STM32H562 … 今までどおり UART に文字を書く・読むだけ
 ```
 
@@ -134,8 +134,17 @@ PC: ログからターンの出口の位置・角度のずれを計算 → 次�
 ```
 
 - スタートは **手をかざしてから**(MK3 と同じ)。機体を置き直す時間をとるため、PC から送ったらすぐ走り出す形にはしない
-- PC 側の「次の値を決める」は、最初は2分探索(出口のずれの符号で値を半分ずつ動かす)。うまくいけば、数値の最適化に広げる
+- PC 側の「次の値を決める」は `software/main-controller/tools/tune.py`(2026-11-30)。2分探索ではなく、測ったずれ [mm] から直接計算する:
+  左へ θ 曲がるターンで、前距離を d 長くすると出口のあとの道すじは前へ d × cosθ・左へ −d × sinθ、後距離を d 長くすると前へ d ずれるので、
+  Δ前距離 = 横のずれ ÷ sinθ、Δ後距離 = 前のずれ − Δ前距離 × cosθ(180° は横のずれを直せないので後距離だけ)。ずれが 1mm より小さくなるまでくり返す
+- **`tune.py fit`**(2026-11-30): 大回り 90° と 180° を 2 回ずつ走らせ(機体の滑りの補正は切る)、2 つの滑りの係数を決める。`--save` で
+  `slip.creep`・`slip.angle` を機体に残し、`turn.*` を 0 に戻す。そのあとは機体が、どの組・どの速さのターンでも前距離・後距離を直す
+  (`docs/control.md` の「ターン中の滑り」)。斜めの上で止まるターンにも効く
 - よい値が見つかったら `set` → `save` で機体に残す
+- **出口のずれは壁センサで測る**(2026-11-30、ユーザーの決定)。区画のまん中で止まるターン(大回り 90°・180°、斜め出 45°・135°)は、
+  止まる区画の左・右・前に壁を置いて走る。止まったら、横のずれ・前の壁までのずれ・前の壁に対する向きのずれを
+  `#BEGIN TURN_EXIT …` で返す(`docs/log.md` の 5.1、`sys/turn_test.c`)。ログ(エンコーダ・IMU)だけでは、タイヤが滑った分が見えないため。
+  斜めの上で止まるターン(斜め入り 45°・135°、V90°)は壁センサでは測れないので、向きのずれ(IMU)だけ
 
 ## 6. プログラムの書き込み
 
@@ -194,7 +203,7 @@ PC で `python tools/fw.py <プログラムの .bin> --ble`(有線なら `--port
 
 ### 6.6 HY0020 の最初の書き込みの手順(2026-11-27。道具は Raspberry Pi Pico の debugprobe の場合)
 
-HY0020 は中身が空で届くので、基板に載せたあと、最初に1回だけ SWD で書く。2回目からは BLE で書き換える(DFU)。
+HY0020 は、基板に載せたあと、最初に1回だけ SWD で書く(秋月の品はブートローダが書いてあるが、下の手順の 5 で全部消してから書く)。2回目からは BLE で書き換える(DFU)。
 
 **HY0020 の中で使う端子**(データシートの表と回路図 `ui.kicad_sch` の U5): P0.08 = 受信(マイコンの UART_TX から)、P0.06 = 送信(D99 → UART_RX)、P0.04 = UART_RX を見るだけ、P0.07 = マイコンの NRST を L に引く(D101)。
 32MHz と 32.768kHz の水晶は中にある(データシートの図3-1)。nRESET(P0.21)はつないでいない(中のプルアップのまま)。
@@ -212,7 +221,7 @@ nRF52 DK の UART のピンは TX P0.06・RX P0.08 で HY0020 の使い方と同
 3. 線をつなぐ(3本): Pico の **GP2 → TP3(BLE_SWDCLK)**、**GP3 → TP2(BLE_SWDIO)**、**GND → TP5(GND)**(2026-12-03 に TP2・TP3 のそばに置いた。前は J7 の5番)。TP2・TP3・TP5 は前の BLE モジュール U5 の右の 1mm の丸いパッド(TP3・TP5 は基板に名前の字がない。`hardware/kicad/KOGUMA-Mk4/README.md` の位置: TP2 (33.5, 2)、TP3 (33.5, −2)、TP5 (35.75, −2))。細い線をはんだ付けするか、ばねのピンを当てる
 4. 機体の電源を入れる(電池。Pico から機体に電気は送らない)
 5. 消す: `pyocd erase -t nrf52832 --mass -f 1m`。「locked」などと出たら、`--mass` のまま、もう一度(読み出しの禁止を外しながら全部消す)
-6. 書く(2 つを順に): `pyocd flash -t nrf52832 -f 1m build/mcuboot/zephyr/zephyr.hex` → `pyocd flash -t nrf52832 -f 1m build/ble/zephyr/zephyr.signed.hex`。どちらも最後に書けたという表示が出れば成功
+6. 書く(2 つを順に): `pyocd flash -t nrf52832 -f 1m build/mcuboot/zephyr/zephyr.hex` → `pyocd flash -t nrf52832 -f 1m build/ble/zephyr/zephyr.signed.hex`。**GitHub から取ったファイル(`software/ble/README.md`。PC に SDK はいらない)なら、`1_mcuboot.hex` → `2_koguma_ble.signed.hex` の順に、同じ命令で書く**。どちらも最後に書けたという表示が出れば成功
 7. 確かめる: スマホに Nordic の「nRF Connect」アプリを入れ、SCAN を押す → **KOGUMA-MK4** が出れば成功。CONNECT → 「Nordic UART Service」が見えれば、マイコンとの橋渡しが動いている
 8. 線を外す(2回目からは BLE で書き換える)
 
@@ -237,8 +246,7 @@ nRF52 DK の UART のピンは TX P0.06・RX P0.08 で HY0020 の使い方と同
 
 ## 8. まだ決めていないこと
 
-- UART の速さ: 1Mbaud にする(MK3 は 115200。256KB のログが約 22 秒かかる)。STLINK-V3 の仮想 COM ポートが 1Mbaud で使えるか確かめる
-  - 2026-11-29 時点では、ファームウェア(`Core/Src/usart.c`)・ブートローダ・HY0020・`tools/fw.py`・`mouse.py`・ビューアは、どれも 115200(`CUBEMX_SETUP.md` の「まず動かす」)。1Mbaud にするときは、これらを全部そろえて変える
+- ~~UART の速さ~~ → 2026-11-30 に **1Mbaud** にした(ユーザー)。STM32(`App/drv/uart.c` の「速さ」)・ブートローダ(`App/boot_uart.c`。中身は 4KB ためてから書く、`App/boot_lines.c`)・HY0020(overlay)・PC の道具(fw.py・mouse.py・ビューア)をそろえた。STLINK-V3 の仮想 COM ポートが 1Mbaud で使えるかは、実機で確かめる(`software/main-controller/BRINGUP.md` の 3 章)
 - ~~ログの列と、1 回の走行で取る長さ~~ → 2026-11-28 に決めた(`docs/log.md`)
 - `turn_test` のコースと、ずれの測り方(エンコーダ・IMU・壁センサのどれで出口を見るか)
 - 大会の規則(走行中の無線)。大会では、ログの取り出しとパラメータの変更だけに使う

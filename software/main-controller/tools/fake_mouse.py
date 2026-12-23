@@ -7,6 +7,8 @@ TCP の 5000 番で待ち、走るプログラムとブートローダのふり�
     python tools/mouse.py --port socket://localhost:5000 run turn_test 1   ← 1 秒走ったふり → status で待って get log
     python tools/mouse.py --port socket://localhost:5000 fw some.bin
     python tools/mouse.py --port socket://localhost:5000 sensor "R 104mm"   ← run 5 2 に、センサ値の記録を返す
+    python tools/tune.py --port socket://localhost:5000 big90      ← ターンの調整(run turn_test 1・2・5・6 に TURN_EXIT を返す)
+    python tools/tune.py --port socket://localhost:5000 fit        ← 2 本から滑りの係数を決める(隠した係数が見つかれば合っている)
 --drop 30 を付けると、書き込みの 30 行目を落とす(送り直しを試す)。
 --samples ファイル を付けると、get maze・get explore・get log に、そのファイルのかたまりを返す
 (software/main-controller/test で ./test_output --samples ファイル と打つと、本物のコードで作った出力ができる)。
@@ -19,11 +21,21 @@ TCP の 5000 番で待ち、走るプログラムとブートローダのふり�
 import argparse
 import base64
 import math
+import random
 import socket
 import time
 import zlib
 
+import turn_slip      # 同じフォルダの turn_slip.py(にせの機体の滑りも、同じ式で作る)
+
 RUN_SECONDS = 1.0     # run のあと、走っている(state=running)ふりをする長さ [秒]
+
+# turn_test の No. → (ターンの名前, 曲がる角度 [deg])。tools/tune.py と同じ(壁センサで出口を測れるターンだけ)
+TURN_OF_NUMBER = {1: ('big90', 90.0), 2: ('big180', 180.0), 5: ('out45', 45.0), 6: ('out135', 135.0)}
+# にせの機体の滑りの係数(tools/turn_slip.py の式)。tune.py fit がこれを見つければ合っている
+TRUE_CREEP = 0.000015        # 空回り(1000mm/s² で 1.5% 遅く)
+TRUE_SLIP = 0.000004         # 横すべり(1000mm/s² で外へ 0.23°)
+NOISE_MM = 0.2               # 測るたびのゆらぎ [mm]
 
 
 def with_end(kind, lines):
@@ -167,6 +179,8 @@ class FakeMouse:
             self.mode = target
             if target == (5, 2):
                 return ['#OK run 5 2'] + sample_sensor()     # 本物は、手をかざして離すと 1 秒測って出す
+            if target[0] == 3 and target[1] in TURN_OF_NUMBER:
+                return [f'#OK run 3 {target[1]}'] + self.turn_exit(line)   # 本物は、止まったところで測って出す
             # 走ったふり: RUN_SECONDS のあいだ running。ログを取り直す(行の数が変わる)
             self.run_until = time.time() + RUN_SECONDS
             self.log = self.samples.get('LOG', sample_log('run'))
@@ -176,6 +190,57 @@ class FakeMouse:
             self.in_boot = True            # 印を書いてリセットしたふり
             return ['#REBOOT bootloader']  # 本物と同じ(sys/cmd.c → ブートローダ。#BOOT ready は上の handle で足す)
         return ['#ERR unknown command: ' + line]
+
+    def param(self, name):
+        """値 name を数で返す(まだ set されていなければ 0)"""
+        return float(self.params.get(name, ('0', '', ''))[0])
+
+    def turn_exit(self, line):
+        """run turn_test <No.> 名前=値 …: 出口のずれを作って、TURN_EXIT のかたまりを返す(App/sys/turn_test.c と同じ形)。
+        何も足さないときのずれは、TRUE_CREEP・TRUE_SLIP の滑りから tools/turn_slip.py で計算する。
+        足した分(*_ADJUST_MM・turn.*・機体の滑りの補正 slip.creep・slip.angle)の効き目は tools/tune.py の先頭のコメントの式
+        (前距離を d 長くすると、前へ d × cosθ、左へ −d × sinθ。後距離を d 長くすると、前へ d)"""
+        words = line.split()
+        number = int(words[2])
+        name, angle_deg = TURN_OF_NUMBER[number]
+        pre_mm = self.param(f'turn.{name}.pre_mm')
+        post_mm = self.param(f'turn.{name}.post_mm')
+        turn_set = int(self.param('turn.test_set'))
+        robot_creep = self.param('slip.creep')
+        robot_slip = self.param('slip.angle')
+        for word in words[3:]:                    # その 1 回だけの値
+            key, value = word.split('=')
+            if key == f'turn.{name}.pre_mm':
+                pre_mm = float(value)
+            if key == f'turn.{name}.post_mm':
+                post_mm = float(value)
+            if key == 'turn.test_set':
+                turn_set = int(float(value))
+            if key == 'slip.creep':
+                robot_creep = float(value)
+            if key == 'slip.angle':
+                robot_slip = float(value)
+        if turn_set < 1:
+            turn_set = 1
+        row = turn_slip.find_turn(turn_set, name)
+        base_gap_mm, base_shift_mm = turn_slip.exit_error(row, TRUE_CREEP, TRUE_SLIP)
+        # 機体の滑りの補正(App/ctrl/run.c の add_slip_offsets()。ターンの速さで曲がるので、表の 1 倍の点と同じ)
+        robot_gap_mm, robot_shift_mm = turn_slip.exit_error(row, robot_creep, robot_slip)
+        slip_pre_mm, slip_post_mm = turn_slip.offsets_to_cancel(row, robot_gap_mm, robot_shift_mm)
+        total_pre_mm = row['pre_adjust_mm'] + pre_mm + slip_pre_mm
+        total_post_mm = row['post_adjust_mm'] + post_mm + slip_post_mm
+        sin_value = math.sin(math.radians(angle_deg))
+        cos_value = math.cos(math.radians(angle_deg))
+        gap_mm = base_gap_mm - (total_pre_mm * cos_value + total_post_mm) + random.uniform(-NOISE_MM, NOISE_MM)
+        shift_mm = base_shift_mm - total_pre_mm * sin_value + random.uniform(-NOISE_MM, NOISE_MM)
+        left_mm = 84.0 - shift_mm
+        right_mm = 84.0 + shift_mm
+        front_mm = 84.0 + gap_mm
+        lines = [f'#BEGIN TURN_EXIT no={number} set={turn_set} diag=0',
+                 'left_shift_mm,front_gap_mm,wall_angle_deg,imu_angle_error_deg,wall_L,wall_R,wall_F,'
+                 'left_mm,right_mm,front_left_mm,front_right_mm',
+                 f'{shift_mm:.1f},{gap_mm:.1f},0.30,0.05,1,1,1,{left_mm:.1f},{right_mm:.1f},{front_mm:.1f},{front_mm:.1f}']
+        return with_end('TURN_EXIT', lines)
 
     def handle_boot(self, line):
         """ブートローダのふり(software/bootloader/App/boot_lines.c と同じ返事)"""

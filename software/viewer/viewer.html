@@ -12,7 +12,7 @@
     - マイコン(STM32)の書き込み: .bin を選んでボタン 1 つ(ブートローダ software/bootloader、手順は docs/ble.md の 6.3)
   ネットは使わない(外から何も読み込まない)。PC の Chrome / Edge で、このファイルを開いて使う(iPhone・iPad では使えない)。
 
-  - 「有線で接続」: USBシリアル(115200)を Web Serial で読む。Tera Term は閉じておく(同じCOMポートは1つしか開けない)
+  - 「有線で接続」: USBシリアル(1Mbaud。2026-11-30 に 115200 から上げた)を Web Serial で読む。Tera Term は閉じておく(同じCOMポートは1つしか開けない)
   - 「無線で接続」: BLE の機体(名前 KOGUMA-…)を選ぶ
   - 「保存先フォルダ」: 選ぶと、届いたデータを1つずつファイルにして自動で保存する(リポジトリの logs/ を選ぶとよい)
   - 「ファイルを開く」: 保存したファイルや、Tera Term のログを読み込んで表示する
@@ -443,6 +443,8 @@ const serialParser = new Parser((l) => {
   }
 }, (b) => { outGot.add(b.type); addBlock(b, "serial"); });
 function setStatus(text, on) { const s = $("status"); s.textContent = text; s.classList.toggle("on", !!on); }
+/* 有線の速さ [bps]。機体(STM32 の App/drv/uart.c の「速さ」)と同じにする */
+const SERIAL_BAUD = 1000000;
 async function connect() {
   if (!("serial" in navigator)) {
     alert("このブラウザでは USB シリアルを読めません。Windows の Chrome か Edge で開いてください。"
@@ -451,10 +453,10 @@ async function connect() {
   }
   try {
     port = await navigator.serial.requestPort();
-    /* 受け取りの入れ物は既定だと255バイト(115200bpsで約22ms分)しかなく、グラフを描いているあいだに
-     * あふれて、まとまって抜ける(2026-10-18、走行ログの100ms分や迷路がまるごと消えた)。1MB(約90秒分)にする */
-    try { await port.open({ baudRate: 115200, bufferSize: 1 << 20 }); }
-    catch (e) { if (e.name === "InvalidStateError") throw e; await port.open({ baudRate: 115200 }); }
+    /* 受け取りの入れ物は既定だと255バイト(1Mbaud で約 2.5ms 分)しかなく、グラフを描いているあいだに
+     * あふれて、まとまって抜ける(2026-10-18、走行ログの100ms分や迷路がまるごと消えた)。1MB(1Mbaud で約 10 秒分)にする */
+    try { await port.open({ baudRate: SERIAL_BAUD, bufferSize: 1 << 20 }); }
+    catch (e) { if (e.name === "InvalidStateError") throw e; await port.open({ baudRate: SERIAL_BAUD }); }
   } catch (e) {
     port = null;
     if (e.name !== "NotFoundError") alert("接続できませんでした: " + e.message + "\nTera Term などで同じ COM ポートを開いていたら閉じてください。");
@@ -468,7 +470,7 @@ async function connect() {
       try { await w.write(new TextEncoder().encode(text)); } finally { w.releaseLock(); }
     },
   };
-  connectedUI("接続中 有線 115200");
+  connectedUI("接続中 有線 " + SERIAL_BAUD);
   readLoop();
 }
 /* つながったときのボタンの見た目(有線・無線で同じ) */

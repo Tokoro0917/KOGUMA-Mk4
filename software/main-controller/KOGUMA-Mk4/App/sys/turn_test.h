@@ -6,5 +6,6 @@
 #define SYS_TURN_TEST_H
 
 void turn_test_run(int number);
+void turn_test_print_last_result(void);
 
 #endif /* SYS_TURN_TEST_H */

@@ -3,7 +3,8 @@
  *
  * - uart0: P0.06 送る(→ D99 → STM32 の UART_RX)、P0.08 受ける(← STM32 の UART_TX。中で引き上げる)。
  *   DK の初めの設定にある流れ制御の線(RTS P0.05・CTS P0.07)は外す(P0.07 は STM32 のリセットに使う)
- * - 速さは 115200(STM32 の USART1 と同じにする。1Mbaud にするときは両方を変える。docs/ble.md の 8 章)
+ * - 速さは 1Mbaud(2026-11-30 に 115200 から上げた。STM32 の USART1・ブートローダと同じにする。変えるときは全部を変える。
+ *   STM32 の software/main-controller/KOGUMA-Mk4/App/drv/uart.c の「速さ」)
  * - zephyr,user: このプログラムが使うピン(stm32_uart.c)
  */
 &pinctrl {
@@ -34,7 +35,7 @@
 };
 
 &uart0 {
-	current-speed = <115200>;
+	current-speed = <1000000>;
 };
 
 / {

@@ -36,6 +36,7 @@ set(APP_SOURCES
     App/ctrl/run.c
     App/ctrl/side_edge.c
     App/ctrl/trajectory.c
+    App/ctrl/turn_slip.c
     App/ctrl/wall_ctrl.c
     App/ctrl/wall_dist.c
     App/drv/boot.c
@@ -102,7 +103,7 @@ target_compile_definitions(STM32_Drivers PRIVATE
 # 消すには型のキャストを書くしかないため(CLAUDE.md の「printf のための型キャスト」を避ける)
 set_source_files_properties(${APP_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 
-# 走っているあいだに時間がかかる計算(迷路の計算と、割り込みで動く制御)だけは、Debug でも速くなるようにビルドする(-O2)。
+# 走っているあいだに時間がかかる計算(迷路の計算と、割り込みで動く制御と、ターンの滑りの計算)だけは、Debug でも速くなるようにビルドする(-O2)。
 # ToraNeko の APP_FAST_SOURCES と同じ。MK4 は電流の制御(20kHz)と、それが使うドライバも入れる
 set(APP_FAST_SOURCES
     App/maze/maze_map.c
@@ -113,6 +114,7 @@ set(APP_FAST_SOURCES
     App/ctrl/current_ctrl.c
     App/ctrl/odometry.c
     App/ctrl/trajectory.c
+    App/ctrl/turn_slip.c
     App/ctrl/wall_ctrl.c
     App/ctrl/wall_dist.c
     App/drv/current.c

@@ -4,7 +4,7 @@
  * ToraNeko.Mk3 の App/drv/uart.c から。MK4 では DMA を使わず割り込みで送り、受けるのを足した(2026-11-28)
  *
  * ■ 送る(ToraNeko と同じ考え)
- * UART は 1 文字送るのに約 87µs(115200bps)かかる。送り終わるまで待っていると、制御の処理が遅れてしまう。
+ * UART は 1 文字送るのに 10µs(1Mbaud。下の「速さ」)かかる。送り終わるまで待っていると、制御の処理が遅れてしまう。
  *   1. uart_write() は、送りたい文字を「送信待ちバッファ」に入れるだけで、すぐに戻る
  *   2. HAL_UART_Transmit_IT() が、バッファの文字を 1 文字ずつ割り込みで UART に渡す(CPU はそのあいだ別のことをする)
  *   3. 渡し終わると HAL_UART_TxCpltCallback() が呼ばれるので、残りがあれば続きを送る
@@ -40,6 +40,19 @@
  *     勝手に許可しないため。例: 割り込みを禁止した中で printf を呼んだとき)
  *   - 長い文字列でも、禁止するのは 16 文字ずつにする(20kHz・4kHz の処理を長く待たせないため)
  *
+ * ■ 速さ(2026-11-30 に 115200 から 1Mbaud に上げた。ユーザーの決定)
+ * 256KB のログを送るのに 115200 では約 22 秒、1Mbaud では約 3 秒。
+ * CubeMX の設定(Core/Src/usart.c)は 115200 のままにして、起動したときに uart_init() で次のように設定し直す
+ * (Core/ の生成コードは USER CODE 欄の外を書き換えない決まりなので。CUBEMX_SETUP.md の 7 章):
+ *   1. 速さを 1Mbaud にする。USART1 の時計は PCLK2 の 240MHz なので、240MHz ÷ 1MHz = 240 でちょうど割り切れる
+ *   2. FIFO(送る・受けるそれぞれ 8 文字)を使う。1Mbaud では 1 文字が 10µs で届くので、割り込みがすぐ来られなくても
+ *      8 文字(80µs)までは USART1 の中にたまるようにする。このファイルは今までどおり 1 文字ずつ受ける
+ *      (FIFO に文字が残っていれば、すぐ次の割り込みが来る)
+ *   3. 割り込みの優先度を 1 にする(20kHz の処理 0 より低く、4kHz の処理 2 より高い)。4kHz の処理は 1 回に 100µs を
+ *      超えることがあり、そのあいだ待たせると FIFO があふれるため。USART1 の割り込みは 1 回 数µs で終わる
+ * 同じ速さを、ブートローダ(software/bootloader/App/boot_uart.c)・HY0020(software/ble の overlay)・PC の道具
+ * (tools/fw.py・mouse.py・ビューア)にも使う。どれか 1 つを変えたら、全部をそろえる。
+ *
  * ■ かたまりの確かめの数(CRC32 と長さ。docs/ble.md の 4.1。2026-11-29)
  * #BEGIN 〜 #END のかたまりを出すとき、uart_crc_start() から uart_crc_finish() までに uart_write() に渡した文字の
  * CRC32(zlib と同じ)と数を数える。'\r' は数えない(PC は行を区切るときに '\r' を捨てるので、'\n' だけで数える)。
@@ -54,9 +67,12 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+#include "main.h"
 #include "usart.h"
 
-#define UART_BUF_SIZE 4096      /* 送信待ちバッファの大きさ [文字]。115200bps で約 0.36 秒分 */
+#define UART_BAUD_RATE 1000000  /* 速さ [bps](上の「速さ」) */
+#define UART_IRQ_PRIORITY 1     /* USART1 の割り込みの優先度(上の「速さ」の 3) */
+#define UART_BUF_SIZE 4096      /* 送信待ちバッファの大きさ [文字]。1Mbaud で約 41ms 分 */
 #define UART_RX_BUF_SIZE 1024   /* 受信バッファの大きさ [文字](1 行は長くても 300 文字くらい) */
 #define UART_CHUNK_SIZE 16      /* 割り込みを禁止して一度に入れる文字数 */
 #define UART_SEND_CHUNK 64      /* HAL に一度に渡す文字数の上限 */
@@ -127,9 +143,30 @@ static void start_receiving(void)
   }
 }
 
+/* 速さを 1Mbaud にし、FIFO を使い、割り込みの優先度を上げる(先頭のコメントの「速さ」)。
+ * HAL_UART_Init() は、もう設定してある USART1 に呼ぶと、ピンの設定はそのままで、速さなどだけを設定し直す */
+static void set_speed(void)
+{
+  huart1.Init.BaudRate = UART_BAUD_RATE;
+  if (HAL_UART_Init(&huart1) != HAL_OK) {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetTxFifoThreshold(&huart1, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK) {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetRxFifoThreshold(&huart1, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK) {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_EnableFifoMode(&huart1) != HAL_OK) {
+    Error_Handler();
+  }
+  HAL_NVIC_SetPriority(USART1_IRQn, UART_IRQ_PRIORITY, 0);
+}
+
 /* 起動時に呼ぶ */
 void uart_init(void)
 {
+  set_speed();
   /* printf は通常、文字を溜めてからまとめて出す。ここではすぐ uart_write に渡すように設定する
    * (溜める処理はこのファイルのバッファで行う)。
    * こうすると printf は 1 文字ずつ _write を呼ぶ(1 回の printf で 20〜30 回)が、1 回あたりは

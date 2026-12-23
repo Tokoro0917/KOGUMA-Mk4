@@ -25,11 +25,25 @@ typedef struct {
 extern USART_TypeDef fake_usart1;
 #define USART1 (&fake_usart1)
 
+/* 設定(uart.c は速さだけを変える。2026-11-30 に 1Mbaud にしたとき足した) */
+typedef struct {
+  uint32_t BaudRate;
+} UART_InitTypeDef;
+
 typedef struct {
   USART_TypeDef *Instance;
   volatile uint32_t gState;
   volatile uint32_t RxState;
+  UART_InitTypeDef Init;
 } UART_HandleTypeDef;
+
+#define UART_TXFIFO_THRESHOLD_1_8 0U
+#define UART_RXFIFO_THRESHOLD_1_8 0U
+
+/* 割り込みの番号(uart.c が USART1 の優先度を決めるときに使う) */
+typedef enum {
+  USART1_IRQn = 58
+} IRQn_Type;
 
 extern UART_HandleTypeDef huart1;
 
@@ -39,6 +53,11 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart);
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart);
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart);
 uint32_t HAL_GetTick(void);
+HAL_StatusTypeDef HAL_UART_Init(UART_HandleTypeDef *huart);
+HAL_StatusTypeDef HAL_UARTEx_SetTxFifoThreshold(UART_HandleTypeDef *huart, uint32_t threshold);
+HAL_StatusTypeDef HAL_UARTEx_SetRxFifoThreshold(UART_HandleTypeDef *huart, uint32_t threshold);
+HAL_StatusTypeDef HAL_UARTEx_EnableFifoMode(UART_HandleTypeDef *huart);
+void HAL_NVIC_SetPriority(IRQn_Type irq, uint32_t preempt_priority, uint32_t sub_priority);
 
 /* 割り込みを止める・戻す(PC では割り込みがないので、何もしない) */
 static inline uint32_t __get_PRIMASK(void)

@@ -111,7 +111,7 @@ notes = [
     '・受信(赤): BLE と有線の 2 つが 1 本の UART_RX に入る。R101 で H に引き上げ、送り手はダイオードを通して L に引くだけ',
     '  (ワイヤード AND)。H と L がぶつからないので、両方つないだままでよい。BLE は P0.04 で有線が送っているかを見て、待つ',
     '・リセット(紫): STLINK と BLE のどちらからもマイコンをリセットできる(BLE からはプログラムの書き込みのとき)。D101 で L に引くだけ',
-    '・中身は改行で区切ったテキスト(1Mbaud。最初は 115200)。@ で始まる行(@link up・@link down・@quiet on)だけ BLE が自分で使う',
+    '・中身は改行で区切ったテキスト(1Mbaud)。@ で始まる行(@link up・@link down・@quiet on)だけ BLE が自分で使う',
 ]
 for i, t in enumerate(notes):
     ax.text(4, 12.5 - i * 2.9, t, ha='left', va='center', fontsize=9.2)

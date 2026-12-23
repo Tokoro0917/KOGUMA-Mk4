@@ -124,7 +124,7 @@ python tools/mouse.py --help
 2. 上の「有線で接続」を押す → STLINK の COM ポートを選ぶ(機体がないときは、選ぶ画面に STLink Virtual COM Port が出るところまで)
 3. 「保存先フォルダ」に `software/main-controller/logs/` を選んでおくと、届いたログを自動で保存する
 
-- シリアルは **115200bps**
+- シリアルは **1Mbaud(1000000bps)**(2026-11-30 に 115200 から上げた。機体・ブートローダ・HY0020・PC の道具をそろえてある)
 - 1 つの COM ポートは 1 つのソフトしか開けない。ビューア・`mouse.py`・`fw.py`・VS Code の Serial Monitor のどれか 1 つだけで開く(書き込む前はビューアの接続を切る)
 
 ## 6. 無線(BLE)を使うときだけ
