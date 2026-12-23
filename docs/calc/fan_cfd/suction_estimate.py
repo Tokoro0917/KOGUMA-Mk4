@@ -48,3 +48,56 @@ for name, grams35, power35 in CASES:
         for area_name, area in AREAS:
             text += f' {area_name}: {p35 * scale * area * 1e-6 / 9.81 * 1000:.0f}g'
         print(text)
+
+
+# 2026-12-06: 実測(ユーザー、ファンの台に羽根を付けて 8V で 0.55A。2026-12-05)から回転数を出し、その回転数での吸引を見積もる。
+# 回転数は、逆起電力 = 電圧 - 巻線抵抗 × 電流 から出す(無負荷の電流がわからなくても出せる)。
+# 実測は机の上(スカートなし)なので、機体に付けて空気が流れにくくなると、負荷が軽くなって回転数は少し上がる(ここでは同じとする)。
+MEASURED_V = 8.0
+MEASURED_A = 0.55
+back_emf_v = MEASURED_V - R_OHM * MEASURED_A
+w_meas = back_emf_v / KE
+rpm_meas = w_meas * 60 / 2 / math.pi
+print(f'\n実測 {MEASURED_V:.1f}V・{MEASURED_A:.2f}A: 逆起電力 {back_emf_v:.2f}V → {rpm_meas:,.0f}rpm')
+for name, grams35, power35 in CASES:
+    p35 = grams35 / 1000 * 9.81 / (AREA_CFD_MM2 * 1e-6)
+    pressure_pa = p35 * (w_meas / W35) ** 2
+    text = f'  {name}: 負圧 {pressure_pa:.0f}Pa →'
+    for area_name, area in AREAS:
+        text += f' {area_name}: {pressure_pa * area * 1e-6 / 9.81 * 1000:.0f}g'
+    print(text)
+
+# 2026-12-06: 電圧を上げたとき(ユーザー「12V だったら?」)。実測の 8V・0.55A を元に、羽根を回すトルクは回転数の 2 乗に比例するとして解く。
+# 無負荷の電流は販売ページの 0.14A とする(実測の 0.55A のうち 0.41A が羽根を回す分)。
+I0_MEAS_A = 0.14
+torque_meas = KT * (MEASURED_A - I0_MEAS_A)       # 8V のときの羽根を回すトルク [N·m]
+
+
+def speed_from_measured(voltage):
+    """実測をもとに、電圧をかけたときの角速度 [rad/s] を二分法で解く"""
+    lo = 0.0
+    hi = voltage / KE
+    for i in range(100):
+        w = (lo + hi) / 2
+        torque = torque_meas * (w / w_meas) ** 2
+        if KE * w + R_OHM * (I0_MEAS_A + torque / KT) > voltage:
+            hi = w
+        else:
+            lo = w
+    return w
+
+
+# 実測の回転数での負圧 [Pa](すき間 0.05mm と 密閉)
+pressure_gap_pa = CASES[0][1] / 1000 * 9.81 / (AREA_CFD_MM2 * 1e-6) * (w_meas / W35) ** 2
+pressure_sealed_pa = CASES[1][1] / 1000 * 9.81 / (AREA_CFD_MM2 * 1e-6) * (w_meas / W35) ** 2
+print('\n電圧を上げたとき(実測の 8V・0.55A から。負圧は すき間 0.05mm 〜 密閉):')
+for voltage in (7.4, 8.0, 8.5, 10.0, 11.1, 12.0, 12.6):
+    w = speed_from_measured(voltage)
+    scale = (w / w_meas) ** 2
+    current = I0_MEAS_A + torque_meas * scale / KT
+    text = f'  {voltage:4.1f}V: {w * 60 / 2 / math.pi:,.0f}rpm、{current:.2f}A、{voltage * current:.1f}W →'
+    for area_name, area in AREAS[0:2]:
+        grams_lo = pressure_gap_pa * scale * area * 1e-6 / 9.81 * 1000
+        grams_hi = pressure_sealed_pa * scale * area * 1e-6 / 9.81 * 1000
+        text += f' {area_name}: {grams_lo:.0f}〜{grams_hi:.0f}g'
+    print(text)

@@ -93,7 +93,8 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 |---|---|---|
 | `KOGUMA-Mk4 boot (SYSCLK 240000000 Hz)` | 240000000 | 違う数なら、時計(HSE 10MHz の水晶 Y1)が動いていない。`Core/Src/main.c` の SystemClock_Config |
 | `Watchdog reset happened before this boot` | **出ないこと** | 出たら、20kHz・4kHz の処理が止まってリセットされた。6 章の `stats` を見る |
-| `IMU OK (LSM6DSR)` | OK | `IMU NG: WHO_AM_I=0x..` なら、IMU のはんだ・SPI1 の線 |
+| `Encoder L OK (angle …, warning …)`・`Encoder R OK (…)` | どちらも OK。`warning 1` は「磁界が弱い・強い」の印で、OK なら先へ進んでよい(7 章の 1 で見る) | `NG` なら、うしろの数を見る。`crc_ok 0`: エンコーダ基板のはんだ・J5・J6 の線・SPI1。`error 1`: 磁界が弱すぎるか SPI の誤り(次の行の `ERRFL`。`0x0002` なら磁界が半分より弱い)。左右とも `crc_ok 0` で線が正しければ、CRC の計算(実機でまだ確かめていない)を疑うので、行を Claude に見せる |
+| `IMU OK (LSM6DSR)` | OK | `IMU NG: WHO_AM_I=0x..` なら、IMU のはんだ・SPI2 の線 |
 | `Current zero L … R … (2048 = 1.65V)` | どちらも 1950〜2150 くらい | 大きく外れたら、INA241A3 のまわり(REF が電源の半分か) |
 | `Battery 12.00 V` | 電源装置の電圧と ±0.2V | 違えば、分圧の抵抗(47k・10k)か `drv/current.c` の倍率 |
 | `#STATUS state=idle batt=…` | 出ること | — |
@@ -132,6 +133,10 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    - よい: `encL`・`encR` がどちらも**増える**(1 回転で約 65536)。`encErrL`・`encErrR` は 0 のまま
    - 減ったら: `App/drv/encoder.c` の `ENCODER_LEFT_SIGN`・`ENCODER_RIGHT_SIGN`
    - あわせて、モードを選ぶ(左タイヤでモード、右タイヤで No.)ときに、LED の数が回した向きに増えるか
+   - **磁石の磁界を見る**: モード6 No.5(スイッチで決定 → 手をかざして離す)。0.5 秒ごとに 10 秒、`ENCODER_CHECK L agc … mag … errfl … | R …` が出る。タイヤは手でゆっくり回してよい
+     - よい: `ENCODER_CHECK result OK`(`agc` が 0 でも 255 でもなく、`errfl` に `0x0002` が立たない)
+     - `agc 255` だけで、`errfl` に `0x0002` がなく、`errors` も増えないとき: 磁界は弱いが角度は読めている。ToraNeko も同じ磁石でいつもこうだった(`docs/spec.md` の「エンコーダの磁石の磁界」)。先へ進んでよいが、出た行は `logs/` に残す
+     - `errfl 0x0002` が出る・`errors` が増えるとき: 角度を読めない回がある。**モーターを回す前に止めて**、磁石と IC のすき間を縮めるか、強い磁石に替える
 2. **ジャイロ**: 機体を机の上に置いて `stats` → 上から見て**左回り(反時計回り)に 90°** 回す → `stats`
    - よい: `gyro_deg` が約 **+90** 増える。置いたまま 10 秒で 1° も動かない
    - −90 なら: `App/drv/imu.c` の `GYRO_Z_SIGN`
@@ -156,15 +161,14 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    - よい: 電圧が + のとき、**どちらのタイヤも前に進む向きに回り**、`v_L`・`v_R` が + になる。電圧に比べて速さがだいたい比例する
    - 後ろに回ったら: `App/config/robot_params.h` の `MOTOR_LEFT_SIGN`・`MOTOR_RIGHT_SIGN`
    - **`i_L`(`i_R`)と `v_L`(`v_R`)の符号が食い違ったら、ここで止める**(電流を測る向きが逆。このまま 3 の電流の制御を使うと、電流が増える向きに働いて止まらない)。
-     回路図どおりなら起きない(2026-11-30 に `motor.kicad_sch` と MP6551・INA241 のデータシートで確かめた)。起きたら基板の配線が違うので、
+     回路図どおりなら起きない(2026-11-30 に `motor.kicad_sch` と MP6551・INA241 のデータシートで確かめた。2026-12-23 に、注文した回路図でも同じことを確かめた)。起きたら基板の配線が違うので、
      `App/drv/current.c` の `CURRENT_SENSE_LEFT_SIGN`(右は `CURRENT_SENSE_RIGHT_SIGN`)を −1 にして、この 2 をやり直す。出た表は Claude にも見せる
    - この表を `logs/` に残す(`#BEGIN 〜 #END` の形ではないので、自動では保存されない。走らせる前に別のターミナルで `python tools/mouse.py --port COM5 listen --seconds 120 --save` を動かしておくか、ビューアの「ぜんぶ保存」)→ Claude が巻線の抵抗 R と Ke を計算し、`robot_params.h` とシミュレーションのモデルを実測の値にする
 3. **電流のステップの応答**: モード4 No.14 → 終わったら `python tools/mouse.py --port COM5 log`(kind=current のログ)
    - よい: 目標の 500mA に 1ms くらいで追いつき、行きすぎ・ゆれが小さい
    - ログを Claude に見せる → `CURRENT_KP`・`CURRENT_KI`(`ctrl/current_ctrl.c`)を決める
-4. **エンコーダの校正**: モード6 No.5(タイヤを浮かせる。300rpm で 15 秒回す)
-   - よい: `ENCODER_CAL result L OK R OK` → 7 秒後に `ENCODER_CAL done. Turn the power off and on` が出たら、電源を入れ直す
-   - `FAILED` なら、もう一度。続くなら磁石とエンコーダのすき間を確かめる
+
+(前にあった「エンコーダの校正」は、2026-12-12 に IC を MT6835 から AS5147U に替えてなくなった。モード6 No.5 は、7 章の 1 の「磁石の磁界を見る」になった)
 
 ## 9. 無線(HY0020)
 

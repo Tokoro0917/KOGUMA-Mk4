@@ -3254,7 +3254,7 @@
 		)
 		(uuid "a138f7e1-4668-44c6-842a-182e9ba6737b")
 	)
-	(text "コアの電源(H562 の VFQFPN68 は LDO だけ。SMPS はない。DS14258 の図22・表22): VCAP は 2 本で、2.2µF を 1 つずつ(C54・C65、ESR 100mΩ 以下)。\nVCAP の 2 本は VCORE でつなぐ。C54・C65 は VCAP のピンのすぐそばに置く。\n2026-11-26 に STM32H725 の Direct SMPS から替えたので、L1・C53・C50・C55・C56 はなくなった。"
+	(text "コアの電源(H562 の VFQFPN68 は LDO だけ。SMPS はない。DS14258 の図22・表22): VCAP は 2 本で、2.2µF を 1 つずつ(C54・C65、ESR 100mΩ 以下)。\nVCAP の 2 本はつながない(2026-12-07、作者の決定。基板でつなぐ道がなかった)。31 番 + C54 は VCORE、66 番 + C65 は VCORE_66。DS14258 の決まりは「VCAP のピンそれぞれに 2.2µF」で、これは満たす(ST の AN5711 は 2 本をつなぐのをすすめている)。C54・C65 は VCAP のピンのすぐそばに置く。\n2026-11-26 に STM32H725 の Direct SMPS から替えたので、L1・C53・C50・C55・C56 はなくなった。"
 		(exclude_from_sim no)
 		(at 25.4 30.48 0)
 		(effects
@@ -3340,12 +3340,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "b80f379c-3336-4555-9f2d-85264b42757a")
-	)
-	(junction
-		(at 63.5 132.08)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "c054d3b3-c4f0-4976-bb7b-ab53e4f83fbd")
 	)
 	(junction
 		(at 63.5 127)
@@ -3661,16 +3655,6 @@
 		(uuid "7fef4265-0f43-459a-a2ce-80b4452d8a71")
 	)
 	
-	(wire
-		(pts
-			(xy 63.5 132.08) (xy 63.5 137.16)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "85c3e3fa-3940-4234-b2f1-1d634793d757")
-	)
 	
 	(wire
 		(pts
@@ -3958,7 +3942,7 @@
 		)
 		(uuid "40a12614-4208-4031-9aea-3b490822c05a")
 	)
-	(label "VCORE"
+	(label "VCORE_66"
 		(at 208.28 147.32 0)
 		(effects
 			(font
@@ -3967,6 +3951,16 @@
 			(justify left bottom)
 		)
 		(uuid "43aada7c-4520-49bb-a6e9-b6c470dd7e90")
+	)
+	(label "VCORE_66"
+		(at 63.5 137.16 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "bbe1d4f0-d0ef-4250-b97a-102164114337")
 	)
 	(label "VCORE"
 		(at 66.04 81.28 0)

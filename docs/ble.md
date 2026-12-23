@@ -212,11 +212,13 @@ HY0020 は中身が空で届くので、基板に載せたあと、最初に1回
 nRF52 DK の UART のピンは TX P0.06・RX P0.08 で HY0020 の使い方と同じなので、そのまま使える。ただし **DK の初めの設定のハードの流れ制御(RTS P0.05・CTS P0.07)は切る**(P0.07 はマイコンのリセットに使うため)。DC/DC を ON(`CONFIG_BOARD_ENABLE_DCDC=y`)、名前は `KOGUMA-MK4`。
 ビルドすると、ブートローダ `build/mcuboot/zephyr/zephyr.hex` と、このプログラム `build/ble/zephyr/zephyr.signed.hex` の 2 つができる(最初は両方書く)。
 
+**秋月の RP2040マイコンボードキット(AE-RP2040、販売コード 117542、700 円)でもよい**(2026-12-13、回路図 `AE_RP2040_schematic.pdf` で確かめた): Pico と同じ 12MHz の水晶、BOOTSEL のボタン(SW1 BOOT)、2MB の Flash(W25Q16JV)があり、GPIO はすべて足に出ている(GP2・GP3 は左の列の IO2・IO3、GND は右の列)。Pico 用の `debugprobe_on_pico.uf2` がそのまま使える(見込み。実機は未確認)。違いは、USB が Type-C なことと、**基板に LED がない**こと(debugprobe の動いている印の LED が見えないだけで、書き込みには困らない)。足のピンは自分ではんだ付けする(線を IO2・IO3・GND に直接付けてもよい)。下の手順の「Pico」をこのボードに、「BOOTSEL」を「BOOT」に読み替える。
+
 **作者がやること**(上から順に):
 
 1. 書き込み器を作る: Raspberry Pi Pico の BOOTSEL のボタンを押しながら PC の USB に挿す → 出てきたドライブに、Raspberry Pi の公式の `debugprobe_on_pico.uf2`(GitHub の raspberrypi/debugprobe の Releases)をコピーする。ドライブが消えれば成功
 2. PC に pyOCD を入れる: `pip install pyocd` → `pyocd list` で Pico(「CMSIS-DAP」と出る)が見えれば成功
-3. 線をつなぐ(3本): Pico の **GP2 → TP3(BLE_SWDCLK)**、**GP3 → TP2(BLE_SWDIO)**、**GND → 機体の GND**(J7 の5番など)。TP2・TP3 は前の BLE モジュール U5 の右の 1mm の丸いパッド。細い線をはんだ付けするか、ばねのピンを当てる
+3. 線をつなぐ(3本): Pico の **GP2 → TP3(BLE_SWDCLK)**、**GP3 → TP2(BLE_SWDIO)**、**GND → TP5(GND)**(2026-12-03 に TP2・TP3 のそばに置いた。前は J7 の5番)。TP2・TP3・TP5 は前の BLE モジュール U5 の右の 1mm の丸いパッド(TP3・TP5 は基板に名前の字がない。`hardware/kicad/KOGUMA-Mk4/README.md` の位置: TP2 (33.5, 2)、TP3 (33.5, −2)、TP5 (35.75, −2))。細い線をはんだ付けするか、ばねのピンを当てる
 4. 機体の電源を入れる(電池。Pico から機体に電気は送らない)
 5. 消す: `pyocd erase -t nrf52832 --mass -f 1m`。「locked」などと出たら、`--mass` のまま、もう一度(読み出しの禁止を外しながら全部消す)
 6. 書く(2 つを順に): `pyocd flash -t nrf52832 -f 1m build/mcuboot/zephyr/zephyr.hex` → `pyocd flash -t nrf52832 -f 1m build/ble/zephyr/zephyr.signed.hex`。どちらも最後に書けたという表示が出れば成功

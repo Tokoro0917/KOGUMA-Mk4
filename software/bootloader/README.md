@@ -69,17 +69,6 @@ cmake --preset Release && cmake --build --preset Release
 できるもの: `build/Release/KOGUMA-Mk4-bootloader.elf`・`.hex`・`.bin`。大きさ(2026-11-28)は Release で 19KB、Debug で 36KB(64KB の中)。
 いるもの: arm-none-eabi-gcc、CMake、Ninja(VS Code の STM32Cube の拡張で入るもの)。
 
-**行の処理の試験**(`test/`。2026-11-30): `App/boot_lines.c` を PC でコンパイルし(Flash は配列)、`tools/fw.py` と同じ送り方で、
-行を落とす・返事が届かない、などの 6 つの場合に、最後まで書けて CRC が合うこと、Flash に書くのが 1 まとまりに 1 回だけであることを見る。
-
-```bash
-cd software/bootloader/test
-cc -std=c11 -Wall -Wextra -I../App -o test_lines test_lines.c ../App/boot_lines.c ../App/base64.c ../App/crc32.c
-python3 run_test.py ./test_lines
-```
-
-「すべて成功」と出れば合っている。
-
 前に、PC の道具とブートローダの行の処理を、PC の上で試した(`boot_lines.c`・`base64.c`・`crc32.c` を PC でコンパイルし、Flash を配列にして、
 `tools/fw.py --port socket://localhost:5000` で 50KB を送る。行を落とさないとき・途中の行を落としたとき・最後の行を落としたときに、書けた中身が元と同じ)。**実機では未確認。**
 
