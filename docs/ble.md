@@ -203,7 +203,7 @@ PC で `python tools/fw.py <プログラムの .bin> --ble`(有線なら `--port
 
 ### 6.6 HY0020 の最初の書き込みの手順(2026-11-27。道具は Raspberry Pi Pico の debugprobe の場合)
 
-HY0020 は中身が空で届くので、基板に載せたあと、最初に1回だけ SWD で書く。2回目からは BLE で書き換える(DFU)。
+HY0020 は、基板に載せたあと、最初に1回だけ SWD で書く(秋月の品はブートローダが書いてあるが、下の手順の 5 で全部消してから書く)。2回目からは BLE で書き換える(DFU)。
 
 **HY0020 の中で使う端子**(データシートの表と回路図 `ui.kicad_sch` の U5): P0.08 = 受信(マイコンの UART_TX から)、P0.06 = 送信(D99 → UART_RX)、P0.04 = UART_RX を見るだけ、P0.07 = マイコンの NRST を L に引く(D101)。
 32MHz と 32.768kHz の水晶は中にある(データシートの図3-1)。nRESET(P0.21)はつないでいない(中のプルアップのまま)。
@@ -221,7 +221,7 @@ nRF52 DK の UART のピンは TX P0.06・RX P0.08 で HY0020 の使い方と同
 3. 線をつなぐ(3本): Pico の **GP2 → TP3(BLE_SWDCLK)**、**GP3 → TP2(BLE_SWDIO)**、**GND → TP5(GND)**(2026-12-03 に TP2・TP3 のそばに置いた。前は J7 の5番)。TP2・TP3・TP5 は前の BLE モジュール U5 の右の 1mm の丸いパッド(TP3・TP5 は基板に名前の字がない。`hardware/kicad/KOGUMA-Mk4/README.md` の位置: TP2 (33.5, 2)、TP3 (33.5, −2)、TP5 (35.75, −2))。細い線をはんだ付けするか、ばねのピンを当てる
 4. 機体の電源を入れる(電池。Pico から機体に電気は送らない)
 5. 消す: `pyocd erase -t nrf52832 --mass -f 1m`。「locked」などと出たら、`--mass` のまま、もう一度(読み出しの禁止を外しながら全部消す)
-6. 書く(2 つを順に): `pyocd flash -t nrf52832 -f 1m build/mcuboot/zephyr/zephyr.hex` → `pyocd flash -t nrf52832 -f 1m build/ble/zephyr/zephyr.signed.hex`。どちらも最後に書けたという表示が出れば成功
+6. 書く(2 つを順に): `pyocd flash -t nrf52832 -f 1m build/mcuboot/zephyr/zephyr.hex` → `pyocd flash -t nrf52832 -f 1m build/ble/zephyr/zephyr.signed.hex`。**GitHub から取ったファイル(`software/ble/README.md`。PC に SDK はいらない)なら、`1_mcuboot.hex` → `2_koguma_ble.signed.hex` の順に、同じ命令で書く**。どちらも最後に書けたという表示が出れば成功
 7. 確かめる: スマホに Nordic の「nRF Connect」アプリを入れ、SCAN を押す → **KOGUMA-MK4** が出れば成功。CONNECT → 「Nordic UART Service」が見えれば、マイコンとの橋渡しが動いている
 8. 線を外す(2回目からは BLE で書き換える)
 

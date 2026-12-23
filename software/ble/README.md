@@ -34,7 +34,17 @@ HY0020 の中は nRF52832 で、UART のピン(送る P0.06・受ける P0.08)�
 
 PC からの `@` の行には `#OK @…` か `#ERR unknown @ command` を返します。
 
-## ビルド
+## ビルドしたファイルを GitHub から取る(2026-12-24。PC に SDK を入れなくてよい)
+
+このフォルダを変えて push すると、GitHub が同じ SDK(v3.4.2)でビルドする(`.github/workflows/ble-build.yml`)。
+
+1. GitHub の **Actions** → 左の **ble-build** → 緑のチェックの付いた、いちばん新しい実行を開く
+2. 下の **Artifacts** の **koguma-mk4-ble** を押してダウンロードし、zip を開く(GitHub にログインしていないと押せない)
+   - `1_mcuboot.hex`(ブートローダ)・`2_koguma_ble.signed.hex`(このプログラム)… 最初の 1 回、この順に両方書く(`docs/ble.md` の 6.6)
+   - `dfu_application.zip` … 2 回目から、BLE で書き換えるとき
+3. ファイルは 90 日で消える。消えていたら、ble-build の画面の **Run workflow** で作り直す
+
+## ビルド(自分の PC で)
 
 **nRF Connect SDK v3.4.2** を使います(2026-11-28 に確かめた版)。
 
@@ -62,6 +72,6 @@ uart0 は STM32 につながっているので、ログは UART には出さず�
 
 ## まだ確かめていないこと(実機で)
 
-- 1Mbaud で、STM32 から受ける文字を取りこぼさないか(2026-11-30 に 1Mbaud にした。速さは overlay の `current-speed`、STM32 の `App/drv/uart.c`、ブートローダの `App/boot_uart.c` をそろえる。**1Mbaud にしてからは、まだビルドしていない**)
+- 1Mbaud で、STM32 から受ける文字を取りこぼさないか(2026-11-30 に 1Mbaud にした。速さは overlay の `current-speed`、STM32 の `App/drv/uart.c`、ブートローダの `App/boot_uart.c` をそろえる。1Mbaud でビルドできることは、2026-12-24 に GitHub の ble-build で確かめた。Flash 160KB / 212KB、RAM 63.8KB / 64KB)
 - `@flash` で STM32 がブートローダに入るか(STM32 のブートローダはまだ作っていない)
 - XOFF が間に合うか(PC へ送る列 8KB の 3/4 で XOFF)
