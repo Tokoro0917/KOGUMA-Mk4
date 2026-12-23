@@ -15,7 +15,7 @@
 #   test_battery_guard  電池が少ないまま置かれたときの守り(App/sys/battery_guard.c。2026-12-03)
 #   test_uart  本物の App/drv/uart.c(送信待ち、#END の確かめの数、XON・XOFF、stop)。HAL は stub/usart.h の代わり
 #   sim_control  制御のシミュレーション(control.c・current_ctrl.c・trajectory.c・odometry.c を、PC の上の機体のモデルで走らせる。
-#                ./sim_control --csv /tmp/sim でグラフ用の CSV。係数のくらべは ../tools/sim_sweep.py、グラフは ../tools/sim_plot.py)
+#                ./sim_control --slip でタイヤが滑る場面。./sim_control --csv /tmp/sim でグラフ用の CSV。係数のくらべは ../tools/sim_sweep.py、グラフは ../tools/sim_plot.py)
 #   sim_maze  迷路を通しで走るシミュレーション(探索 → 最短走行を、run.c・explore.c・shortest.c・wall_ctrl.c も入れて、
 #             迷路と壁センサのモデルの中で走らせる。./sim_maze --csv /tmp/run で跡の CSV、絵は ../tools/sim_maze_plot.py)
 #   test_wall_ctrl  壁の終わりの見分け（App/ctrl/wall_ctrl.c）、壁の終わり・柱の端（App/ctrl/side_edge.c）。壁センサは仮。
@@ -77,6 +77,7 @@ test: test_maze test_mode test_output test_flash test_trajectory test_wall_dist 
 	./test_mode
 	./test_battery_guard
 	./sim_control
+	./sim_control --slip
 	./sim_maze
 	./test_current
 	./test_cmd

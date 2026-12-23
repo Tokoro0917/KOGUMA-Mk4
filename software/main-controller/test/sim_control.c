@@ -30,10 +30,22 @@
  *   6. 吸引探索のスラローム(1000mm/s。角速度 2 倍・角加速度 4 倍)
  *   7. 外から押す: 500mm/s で直進中に、後ろから 0.3N で 30ms 押す(ぶつかった・床の段差のかわり)。速さの係数で戻り方が変わる
  *   8. 外から回す: 500mm/s で直進中に、0.002N・m で 30ms 回す(片輪が滑った・柱をこすったかわり)。角度の係数で戻り方が変わる
+ *
+ * ■ タイヤが滑るモデル(--slip のときだけ。2026-12-23)
+ * 上のモデルは「タイヤは滑らない」としている。--slip では、タイヤの回転と機体の速さを別々に進めて、滑りも計算する。
+ *   1. モーターの力は、まずタイヤを回す(タイヤ 1 つの回る部品の重さは、有効質量 − 機体の質量 の半分)
+ *   2. タイヤの面と床の「ずれの速さ」から、床がタイヤを押す力を求める(tire_force)。力はグリップの上限で頭打ちになり、
+ *      滑り出すと少し下がる(SLIDE_RATIO)。前後と横の力は、合わせて上限まで(摩擦円)
+ *   3. 機体は、床から受ける力だけで動く。だから滑ると、エンコーダ(タイヤの回転)と本当の速さがずれる
+ * グリップは「滑り出す加速度 [mm/s²]」で決める。吸引なしの 14900 は μ 1.52(docs/spec.md。MK3 で測った下限)× 9810mm/s²。
+ * 片輪だけ・一部だけ滑りやすい床(ほこり)も入れられる。走らせる場面と確かめは s_slip_cases のところ。
+ * 滑りの形(SLIDE_RATIO・GRIP_SLIP_*)は仮の値なので、細かい数字ではなく、止まるか・暴れるかを見る。
+ *
  * ジャイロは、LSM6DSR の中のフィルタの遅れのかわりに、時定数 --gyro-delay-ms(初めは 0.3ms)で遅らせる。
  *
  * ■ 使い方(test/ で)
  *   make sim_control && ./sim_control                 ← まとめの表と、確かめ(make でも走る)
+ *   ./sim_control --slip                                 ← タイヤが滑る場面の表と、確かめ(make でも走る)
  *   ./sim_control --csv /tmp/sim                         ← 動きごとに /tmp/sim_1.csv … を書く(tools/sim_plot.py でグラフに)
  *   ./sim_control --inductance-uH 30 --friction-scale 3 --mass-scale 1.2 --gyro-delay-ms 1   ← モデルを変えて、ずれに強いかを見る
  *   python3 ../tools/sim_sweep.py                        ← 係数を変えて何回も作り直し、くらべる
@@ -87,6 +99,18 @@ static float s_disturb_torque_nm = 0.0f;
 static float s_time_s = 0.0f;            /* 動きを始めてからの時刻 [s] */
 static float s_gyro_filtered_dps = 0.0f; /* 遅らせたジャイロの値 */
 
+/* タイヤの滑り(先頭のコメントの「タイヤが滑るモデル」。--slip のときだけ使う)。s_grip_mm_s2 が 0 なら滑らない(今までのモデル) */
+#define SLIDE_RATIO 0.8f             /* 滑り出したあとのグリップが、滑り出す前の何倍か(仮) */
+#define GRIP_SLIP_BASE_MM_S 5.0f     /* グリップが上限になる滑りの速さ [mm/s](ゆっくりのとき。仮) */
+#define GRIP_SLIP_RATIO 0.05f        /* それに足す、タイヤの速さに対する割合(5%。ゴムのタイヤの、だいたいの値) */
+#define SLIDING_MM_S 100.0f          /* これより速くずれていたら「滑っている」と数える [mm/s] */
+static float s_grip_mm_s2 = 0.0f;    /* 滑り出す加速度 [mm/s²](両輪とも同じ床のとき) */
+static float s_patch_start_mm = -1.0f;  /* ほこりのある所が始まる、機体の進んだ距離 [mm](−1 ならない) */
+static float s_patch_length_mm = 0.0f;  /* ほこりのある所の長さ [mm] */
+static float s_patch_left_ratio = 1.0f;   /* ほこりのある所での、左のタイヤのグリップの倍率 */
+static float s_patch_right_ratio = 1.0f;
+static float s_path_mm = 0.0f;           /* 機体が本当に進んだ距離 [mm] */
+
 /* ---------------------------------------------------------------------------
  * 機体の本当の状態
  * ------------------------------------------------------------------------- */
@@ -102,6 +126,12 @@ typedef struct {
   float right_wheel_m;
   float left_current_a;   /* 左のモーターの電流 [A](前に進む向きが +) */
   float right_current_a;
+  /* ここから下は、滑るモデルだけが使う */
+  float side_speed_m_s;   /* 機体が横へ滑る速さ [m/s](左が +) */
+  float left_tire_m_s;    /* 左のタイヤの、床に触れる面の速さ [m/s] */
+  float right_tire_m_s;
+  float left_slip_m_s;    /* 左のタイヤと床の、前後のずれの速さ [m/s](+ なら空回り) */
+  float right_slip_m_s;
 } plant_t;
 
 static plant_t s_plant;
@@ -182,6 +212,108 @@ static void step_plant(float dt_s)
   s_plant.left_wheel_m = s_plant.left_wheel_m + left_speed * dt_s;
   s_plant.right_wheel_m = s_plant.right_wheel_m + right_speed * dt_s;
   /* ジャイロの遅れ(1 次の遅れ: 時定数ぶんかけて、本当の値に近づく) */
+  float true_dps = s_plant.omega_rad_s / DEG_TO_RAD;
+  s_gyro_filtered_dps = s_gyro_filtered_dps + (true_dps - s_gyro_filtered_dps) * dt_s / (s_gyro_delay_s + dt_s);
+  s_time_s = s_time_s + dt_s;
+}
+
+/* タイヤ 1 つが床から受ける力 [N] を求める。
+ *   slip_forward・slip_side: タイヤの面が床に対してずれる速さ [m/s](前・左が +)
+ *   grip_n: このタイヤが出せる力の上限 [N](前後と横を合わせた大きさの上限)
+ * ずれが小さいうちは、ずれに比例して力が増える。上限まで来ると滑り出し、力は SLIDE_RATIO 倍まで下がる。
+ * 力の向きは、ずれを減らす向き */
+static void tire_force(float slip_forward, float slip_side, float tire_speed_m_s, float grip_n,
+                       float *force_forward, float *force_side)
+{
+  float slip = sqrtf(slip_forward * slip_forward + slip_side * slip_side);
+  if (slip < 1e-7f) {
+    *force_forward = 0.0f;
+    *force_side = 0.0f;
+    return;
+  }
+  float full_slip = GRIP_SLIP_BASE_MM_S / 1000.0f + GRIP_SLIP_RATIO * fabsf(tire_speed_m_s);
+  float x = slip / full_slip;   /* 1 で上限 */
+  float ratio = x;
+  if (x > 1.0f) {
+    ratio = 1.0f - (1.0f - SLIDE_RATIO) * (x - 1.0f);   /* 上限を超えたら、ずれが 2 倍になるまでに SLIDE_RATIO まで下げる */
+    if (ratio < SLIDE_RATIO) {
+      ratio = SLIDE_RATIO;
+    }
+  }
+  *force_forward = grip_n * ratio * slip_forward / slip;
+  *force_side = grip_n * ratio * slip_side / slip;
+}
+
+/* 機体を dt 秒進める(タイヤが滑るモデル。先頭のコメント) */
+static void step_plant_with_slip(float dt_s)
+{
+  float half_tread_m = TREAD_MM / 2000.0f;
+  float body_kg = ROBOT_MASS_G / 1000.0f * s_mass_scale;
+  float wheel_kg = (EFFECTIVE_MASS_G - ROBOT_MASS_G) / 2000.0f;   /* タイヤ 1 つの、回る部品の重さ(質量に直した分) */
+  float inertia = INERTIA_G_CM2 * 1e-7f * s_mass_scale;
+
+  /* 1. モーターの電流と、タイヤを回す力 */
+  s_plant.left_current_a = step_current(s_plant.left_current_a, s_duty_left, s_plant.left_tire_m_s, dt_s);
+  s_plant.right_current_a = step_current(s_plant.right_current_a, s_duty_right, s_plant.right_tire_m_s, dt_s);
+  float force_per_a = MOTOR_KT_NM_PER_A * GEAR_RATIO / (TIRE_DIAMETER_MM / 2000.0f);
+  float left_motor_n = force_per_a * s_plant.left_current_a;
+  float right_motor_n = force_per_a * s_plant.right_current_a;
+
+  /* 2. タイヤと床のずれ → 床から受ける力 */
+  float left_ground = s_plant.speed_m_s - s_plant.omega_rad_s * half_tread_m;
+  float right_ground = s_plant.speed_m_s + s_plant.omega_rad_s * half_tread_m;
+  s_plant.left_slip_m_s = s_plant.left_tire_m_s - left_ground;
+  s_plant.right_slip_m_s = s_plant.right_tire_m_s - right_ground;
+  float wheel_grip_n = body_kg * s_grip_mm_s2 / 1000.0f / 2.0f;
+  float left_grip_n = wheel_grip_n;
+  float right_grip_n = wheel_grip_n;
+  if (s_patch_start_mm >= 0.0f && s_path_mm >= s_patch_start_mm && s_path_mm < s_patch_start_mm + s_patch_length_mm) {
+    left_grip_n = wheel_grip_n * s_patch_left_ratio;
+    right_grip_n = wheel_grip_n * s_patch_right_ratio;
+  }
+  float left_forward_n = 0.0f;
+  float left_side_n = 0.0f;
+  float right_forward_n = 0.0f;
+  float right_side_n = 0.0f;
+  tire_force(s_plant.left_slip_m_s, -s_plant.side_speed_m_s, s_plant.left_tire_m_s, left_grip_n, &left_forward_n, &left_side_n);
+  tire_force(s_plant.right_slip_m_s, -s_plant.side_speed_m_s, s_plant.right_tire_m_s, right_grip_n, &right_forward_n, &right_side_n);
+
+  /* 3. 転がりの摩擦と、外からの力 */
+  float friction = 0.0f;
+  if (s_plant.speed_m_s > 0.001f) {
+    friction = s_friction_n;
+  } else if (s_plant.speed_m_s < -0.001f) {
+    friction = -s_friction_n;
+  }
+  float disturb_force = 0.0f;
+  float disturb_torque = 0.0f;
+  if (s_time_s >= s_disturb_start_s && s_time_s < s_disturb_start_s + s_disturb_length_s) {
+    disturb_force = s_disturb_force_n;
+    disturb_torque = s_disturb_torque_nm;
+  }
+
+  /* 4. 力から、タイヤと機体の速さを進める。機体の向きが変わるので、前と横の速さは入れかわっていく(omega の項) */
+  s_plant.accel_m_s2 = (left_forward_n + right_forward_n - friction + disturb_force) / body_kg;
+  float side_accel = (left_side_n + right_side_n) / body_kg;
+  float alpha = ((right_forward_n - left_forward_n) * half_tread_m + disturb_torque) / inertia;
+  float speed = s_plant.speed_m_s;
+  float side_speed = s_plant.side_speed_m_s;
+  s_plant.speed_m_s = speed + (s_plant.accel_m_s2 + s_plant.omega_rad_s * side_speed) * dt_s;
+  s_plant.side_speed_m_s = side_speed + (side_accel - s_plant.omega_rad_s * speed) * dt_s;
+  s_plant.omega_rad_s = s_plant.omega_rad_s + alpha * dt_s;
+  s_plant.left_tire_m_s = s_plant.left_tire_m_s + (left_motor_n - left_forward_n) / wheel_kg * dt_s;
+  s_plant.right_tire_m_s = s_plant.right_tire_m_s + (right_motor_n - right_forward_n) / wheel_kg * dt_s;
+
+  /* 5. 位置・向き・タイヤが回った距離(エンコーダが読むのは、タイヤが回った距離) */
+  float c = cosf(s_plant.heading_rad);
+  float n = sinf(s_plant.heading_rad);
+  s_plant.x_m = s_plant.x_m + (s_plant.speed_m_s * c - s_plant.side_speed_m_s * n) * dt_s;
+  s_plant.y_m = s_plant.y_m + (s_plant.speed_m_s * n + s_plant.side_speed_m_s * c) * dt_s;
+  s_plant.heading_rad = s_plant.heading_rad + s_plant.omega_rad_s * dt_s;
+  s_plant.left_wheel_m = s_plant.left_wheel_m + s_plant.left_tire_m_s * dt_s;
+  s_plant.right_wheel_m = s_plant.right_wheel_m + s_plant.right_tire_m_s * dt_s;
+  s_path_mm = s_path_mm + fabsf(s_plant.speed_m_s) * dt_s * 1000.0f;
+
   float true_dps = s_plant.omega_rad_s / DEG_TO_RAD;
   s_gyro_filtered_dps = s_gyro_filtered_dps + (true_dps - s_gyro_filtered_dps) * dt_s / (s_gyro_delay_s + dt_s);
   s_time_s = s_time_s + dt_s;
@@ -297,7 +429,11 @@ static void sim_tick(void)
     sim_tick_control();
   }
   for (int i = 0; i < SUB_STEPS; i++) {
-    step_plant(CURRENT_CTRL_PERIOD_S / SUB_STEPS);
+    if (s_grip_mm_s2 > 0.0f) {
+      step_plant_with_slip(CURRENT_CTRL_PERIOD_S / SUB_STEPS);
+    } else {
+      step_plant(CURRENT_CTRL_PERIOD_S / SUB_STEPS);
+    }
   }
 }
 
@@ -389,6 +525,10 @@ typedef struct {
   float current_rms_error_mA;   /* 電流の目標とのずれ(2 乗平均の平方根) */
   float settle_wobble_dps;      /* 止まったあとの角速度のゆれ(最後の 0.1 秒の |ω| の最大) */
   bool failsafe;
+  float max_slip_mm_s;          /* タイヤと床の前後のずれの、いちばん大きいもの(滑るモデルだけ) */
+  float max_side_slip_mm_s;     /* 機体が横へ滑る速さの、いちばん大きいもの */
+  float slide_ms;               /* どちらかのタイヤが滑っていた時間 */
+  bool tripped;                 /* 電流の守り(5.5A)で止まった */
 } result_t;
 
 /* value が今までの最大より大きければ入れ替える */
@@ -404,6 +544,7 @@ static result_t run_scenario(const scenario_t *scenario, FILE *csv)
 {
   memset(&s_plant, 0, sizeof(s_plant));
   s_time_s = 0.0f;
+  s_path_mm = 0.0f;
   s_gyro_filtered_dps = 0.0f;
   s_disturb_start_s = scenario->disturb_start_s;
   s_disturb_length_s = 0.03f;
@@ -415,6 +556,7 @@ static result_t run_scenario(const scenario_t *scenario, FILE *csv)
   s_failsafe = false;
   s_tick_count = 0;
   s_random_state = 12345;
+  current_ctrl_unlock();   /* 前の動きが守り・フェイルセーフで止まっていても、また回せるようにする */
   current_ctrl_stop();
   odometry_init();
   control_start();
@@ -469,6 +611,18 @@ static result_t run_scenario(const scenario_t *scenario, FILE *csv)
     keep_max(&result.max_speed_error_mm_s, target_speed - speed_mm_s);
     keep_max(&result.max_omega_error_dps, target_omega - omega_dps);
     keep_max(&result.max_position_error_mm, position_error);
+    keep_max(&result.max_slip_mm_s, s_plant.left_slip_m_s * 1000.0f);
+    keep_max(&result.max_slip_mm_s, s_plant.right_slip_m_s * 1000.0f);
+    keep_max(&result.max_side_slip_mm_s, s_plant.side_speed_m_s * 1000.0f);
+    bool sliding = fabsf(s_plant.left_slip_m_s) * 1000.0f > SLIDING_MM_S
+                   || fabsf(s_plant.right_slip_m_s) * 1000.0f > SLIDING_MM_S
+                   || fabsf(s_plant.side_speed_m_s) * 1000.0f > SLIDING_MM_S;
+    if (sliding) {
+      result.slide_ms = result.slide_ms + CURRENT_CTRL_PERIOD_S * 1000.0f;
+    }
+    if (current_ctrl_is_tripped()) {
+      result.tripped = true;
+    }
     keep_max(&result.max_current_mA, s_plant.left_current_a * 1000.0f);
     keep_max(&result.max_current_mA, s_plant.right_current_a * 1000.0f);
     keep_max(&result.max_duty, s_duty_left);
@@ -509,10 +663,114 @@ static void check(bool ok, const char *name, const char *message)
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * タイヤが滑る場面(--slip)
+ * ------------------------------------------------------------------------- */
+
+#define GRIP_NORMAL 14900.0f        /* 吸引なしで滑り出す加速度 [mm/s²](μ 1.52 × 9810) */
+#define GRIP_SUCTION_5V 47000.0f    /* 吸引 5V のとき。押しつける力が (機体 60.1g + 吸引 130g) ÷ 60.1g ≒ 3.2 倍(吸引の力は仮) */
+#define NO_PATCH (-1.0f)            /* 滑りやすい所はない */
+
+/* 滑る場面 1 つ */
+typedef struct {
+  const char *name;
+  int scenario_index;        /* s_scenarios の何番目の動きか(0 から) */
+  float grip_mm_s2;          /* 滑り出す加速度 [mm/s²] */
+  float patch_start_mm;      /* ほこりのある所の始まり(NO_PATCH ならない) */
+  float patch_length_mm;     /* ほこりのある所の長さ */
+  float patch_left_ratio;    /* そこでの、左のタイヤのグリップの倍率 */
+  float patch_right_ratio;
+  bool must_finish;          /* true: 最後まで走れないといけない。false: フェイルセーフで止まってもよい */
+} slip_case_t;
+
+static const slip_case_t s_slip_cases[] = {
+  /* ふつうの床。滑らないはず */
+  {"ふつうの床: 探索の直進", 0, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
+  {"ふつうの床: 探索のスラローム", 1, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
+  {"ふつうの床: その場 180°", 2, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
+  {"ふつうの床: 大回り 90°", 4, GRIP_NORMAL, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
+  {"吸引 5V: 最短の直進", 3, GRIP_SUCTION_5V, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
+  {"吸引 5V: 吸引探索のスラローム", 5, GRIP_SUCTION_5V, NO_PATCH, 0.0f, 1.0f, 1.0f, true},
+  /* 片輪だけほこりを踏む(グリップが 1/10)。もう片方のタイヤで立て直せるはず */
+  {"片輪ほこり 30mm: 探索の加速中", 0, GRIP_NORMAL, 10.0f, 30.0f, 0.1f, 1.0f, true},
+  {"片輪ほこり 30mm: スラロームの途中", 1, GRIP_NORMAL, 110.0f, 30.0f, 0.1f, 1.0f, true},
+  {"片輪ほこり 90mm: 最短の加速中", 3, GRIP_SUCTION_5V, 100.0f, 90.0f, 0.1f, 1.0f, true},
+  {"片輪ほこり 90mm: 最短の減速中", 3, GRIP_SUCTION_5V, 1950.0f, 90.0f, 0.1f, 1.0f, true},
+  /* 両輪とも滑る。止まってもよいが、電流が増えすぎてはいけない */
+  {"両輪ほこり 30mm: スラロームの途中", 1, GRIP_NORMAL, 110.0f, 30.0f, 0.1f, 0.1f, false},
+  {"グリップ 1/4 の床: 探索のスラローム", 1, 3600.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
+  {"グリップ 1/4 の床: 大回り 90°", 4, 3600.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
+  {"グリップ 1/10 の床: その場 180°", 2, 1500.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
+  {"吸引が弱い(1/4): 最短の直進", 3, 11400.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
+  {"吸引が弱い(1/4): 吸引探索スラローム", 5, 11400.0f, NO_PATCH, 0.0f, 1.0f, 1.0f, false},
+};
+#define SLIP_CASE_COUNT ((int)(sizeof(s_slip_cases) / sizeof(s_slip_cases[0])))
+
+/* 滑る場面を 1 つ走らせて、表の 1 行を出し、確かめる */
+static void run_slip_case(const slip_case_t *slip_case, FILE *csv)
+{
+  s_grip_mm_s2 = slip_case->grip_mm_s2;
+  s_patch_start_mm = slip_case->patch_start_mm;
+  s_patch_length_mm = slip_case->patch_length_mm;
+  s_patch_left_ratio = slip_case->patch_left_ratio;
+  s_patch_right_ratio = slip_case->patch_right_ratio;
+  result_t r = run_scenario(&s_scenarios[slip_case->scenario_index], csv);
+
+  const char *end_text = "最後まで走った";
+  if (r.failsafe) {
+    end_text = "フェイルセーフ";
+  }
+  printf("%8.0f %8.0f %8.0f %8.1f %8.2f %7.0f %6.2f  %s  %s\n", r.max_slip_mm_s, r.max_side_slip_mm_s, r.slide_ms,
+         r.end_position_error_mm, r.end_heading_error_deg, r.max_current_mA, r.max_duty, end_text, slip_case->name);
+
+  const char *name = slip_case->name;
+  check(!r.tripped, name, "電流の守り(5.5A)で止まらない");
+  check(r.max_current_mA < CURRENT_LIMIT_MA * 1.05f, name, "電流は、上限(3A)を 5% より大きく超えない");
+  if (slip_case->must_finish) {
+    check(!r.failsafe, name, "フェイルセーフで止まらない");
+    check(fabsf(r.end_heading_error_deg) < 1.0f, name, "止まったときの向きのずれは 1° より小さい");
+    check(r.settle_wobble_dps < 20.0f, name, "止まったあと、ゆれ続けない(角速度 20deg/s より小さい)");
+  }
+  if (slip_case->must_finish && slip_case->patch_start_mm < 0.0f) {
+    check(r.slide_ms < 0.1f, name, "ふつうの床では滑らない");
+  }
+}
+
+/* 滑る場面を全部走らせる */
+static void run_slip_cases(const char *csv_prefix)
+{
+  printf("タイヤが滑る場面(空転・横滑りは、床とのずれの速さ。滑った時間は、ずれが %.0fmm/s より大きい時間)\n", SLIDING_MM_S);
+  printf("空転mm/s 横滑mm/s 滑ったms 位置ずmm 向ずれdeg 電流mA   duty\n");
+  for (int i = 0; i < SLIP_CASE_COUNT; i++) {
+    FILE *csv = NULL;
+    if (csv_prefix != NULL) {
+      char path[256];
+      snprintf(path, sizeof(path), "%s_slip_%d.csv", csv_prefix, i + 1);
+      csv = fopen(path, "w");
+    }
+    run_slip_case(&s_slip_cases[i], csv);
+    if (csv != NULL) {
+      fclose(csv);
+    }
+  }
+}
+
+/* 失敗の数を表示して、main の返り値(0 なら成功)を返す */
+static int print_check_result(void)
+{
+  if (s_fail_count == 0) {
+    printf("すべて成功\n");
+    return 0;
+  }
+  printf("失敗 %d 件\n", s_fail_count);
+  return 1;
+}
+
 int main(int argc, char *argv[])
 {
   const char *csv_prefix = NULL;
   bool quiet = false;
+  bool slip = false;
   for (int i = 1; i < argc; i++) {
     if (strcmp(argv[i], "--csv") == 0 && i + 1 < argc) {
       csv_prefix = argv[i + 1];
@@ -533,6 +791,8 @@ int main(int argc, char *argv[])
       s_noise = false;
     } else if (strcmp(argv[i], "--quiet") == 0) {
       quiet = true;
+    } else if (strcmp(argv[i], "--slip") == 0) {
+      slip = true;
     }
   }
 
@@ -543,6 +803,10 @@ int main(int argc, char *argv[])
   printf("制御のシミュレーション: L %.0fµH、摩擦 %.3fN、重さ・慣性 ×%.2f、ジャイロの遅れ %.2fms、ゆれ %s\n",
          s_inductance_h * 1e6f, s_friction_n, s_mass_scale, s_gyro_delay_s * 1000.0f, noise_text);
   printf("係数: SPEED_KP %.2f SPEED_KI %.1f OMEGA_KP %.2f ANGLE_KI %.1f\n", SPEED_KP, SPEED_KI, OMEGA_KP, ANGLE_KI);
+  if (slip) {
+    run_slip_cases(csv_prefix);
+    return print_check_result();
+  }
   printf("%-30s %8s %8s %8s %8s %8s %7s %6s %8s %7s\n", "動き", "速さずれ", "角速ずれ", "位置ずれ", "終り位置", "終り向き",
          "電流max", "duty", "電流rms", "止揺れ");
   printf("%-30s %8s %8s %8s %8s %8s %7s %6s %8s %7s\n", "", "mm/s", "deg/s", "mm", "mm", "deg", "mA", "", "mA", "deg/s");
@@ -584,10 +848,5 @@ int main(int argc, char *argv[])
     check(r.max_duty < 0.95f, name, "duty が上限(0.95)に張り付かない");
   }
   printf("SCORE %.2f\n", score);
-  if (s_fail_count == 0) {
-    printf("すべて成功\n");
-    return 0;
-  }
-  printf("失敗 %d 件\n", s_fail_count);
-  return 1;
+  return print_check_result();
 }
