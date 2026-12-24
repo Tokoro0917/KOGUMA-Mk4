@@ -263,12 +263,11 @@ static void run_explore(int number)
     failsafe_clear();
   } else if (result == EXPLORE_RESULT_NO_ROUTE) {
     /* 道がなくなった（行き・帰りのどちらか）か、動きすぎた。迷路は保存しない。
-     * 壁の読み違いで道がなくなったときは、RAM の迷路にその壁が残り、次の探索・最短走行も同じように失敗するので、
-     * 最後に保存した迷路に戻す（保存した迷路がなければ、何もない迷路にする。2026-11-29） */
-    if (!flash_load_maze()) {
-      maze_map_init();
-    }
+     * RAM の迷路は、読み間違えたかもしれない最後の 5 区画を戻してある（explore.c。2026-12-24 に ToraNeko と同じにした。
+     * もっと前の読み間違いで、次も道がなければ、モード7 で保存した迷路を呼び出す） */
     ui_signal_error();
+  } else if (result == EXPLORE_RESULT_SAVE_FAILED) {
+    ui_signal_error();  /* 走り終わったが、迷路を Flash に保存できなかった。電源を切らなければ、RAM の迷路で最短走行はできる */
   }
 }
 
@@ -322,11 +321,16 @@ static void input_goal(void)
     ui_blink_all(2);  /* y の入力 */
     int goal_y = input_goal_value(goal_get_y(), GOAL_Y_MAX);
 
+    if (!goal_is_valid(goal_x, goal_y)) {
+      ui_signal_error();  /* 使えない位置：もう一度、x から入れる */
+      continue;
+    }
     if (goal_set(goal_x, goal_y)) {
       ui_signal_ok();
-      return;
+    } else {
+      ui_signal_error();  /* Flash に保存できなかった（ゴールは変わったが、電源を切ると前のゴールに戻る） */
     }
-    ui_signal_error();
+    return;
   }
 }
 

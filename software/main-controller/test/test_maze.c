@@ -61,6 +61,15 @@
  * そのため Makefile では dijkstra.c を別にコンパイルしない */
 #include "maze/dijkstra.c"
 
+/* 割り込みを止める・戻す（本物は App/drv/irq.c）。PC では割り込みがないので、何もしない */
+void irq_disable(void)
+{
+}
+
+void irq_enable(void)
+{
+}
+
 /* ---------------------------------------------------------------------------
  * テスト結果の数え方
  * ------------------------------------------------------------------------- */
@@ -155,6 +164,14 @@ static bool load_maze_file(const char *path)
  * 1. 壁の地図のテスト
  * ------------------------------------------------------------------------- */
 
+/* スタート区画と、その北の (0,1) を壁で囲む（閉じ込められたときのテスト用。スタート区画の北は規則で必ず開いているので、
+ * (0,1) の北と東をふさいで、2 区画から出られないようにする。西は外周。ToraNeko の test_maze.c から） */
+static void close_start_area(void)
+{
+  maze_map_set_wall(0, 1, DIR_NORTH, WALL_EXIST);
+  maze_map_set_wall(0, 1, DIR_EAST, WALL_EXIST);
+}
+
 static void test_maze_map(void)
 {
   printf("[1] 壁の地図\n");
@@ -177,6 +194,12 @@ static void test_maze_map(void)
   /* 外周の壁は消せない */
   maze_map_set_wall(0, 0, DIR_WEST, WALL_NONE);
   check(maze_map_get_wall(0, 0, DIR_WEST) == WALL_EXIST, "外周の壁は消えない");
+
+  /* スタートの北は、読み間違えて「あり」を書いても、開いたまま（スタートへ戻る道をなくさない） */
+  maze_map_set_wall(0, 0, DIR_NORTH, WALL_EXIST);
+  check(maze_map_get_wall(0, 0, DIR_NORTH) == WALL_NONE, "スタートの北は、壁を書いても開いたまま");
+  maze_map_record_walls(0, 1, DIR_SOUTH, true, false, false);
+  check(maze_map_get_wall(0, 1, DIR_SOUTH) == WALL_NONE, "(0,1) から見て前に壁を記録しても、スタートの北は開いたまま");
 
   /* スタート区画の東の壁（規則で必ずある）も消せない */
   maze_map_set_wall(0, 0, DIR_EAST, WALL_NONE);
@@ -274,14 +297,14 @@ static void test_step_map(void)
   int cell_y;
   direction_t wall_dir;
   maze_map_init();
-  maze_map_set_wall(0, 0, DIR_NORTH, WALL_EXIST);
+  close_start_area();
   check(!search_plan_unknown_walls(10, 10, 1, 1), "閉じ込められていたら未知壁探索の経路は計算できない");
   check(search_check_unknown_walls(&cell_x, &cell_y, &wall_dir) == UNKNOWN_WALL_NO_PLAN,
         "経路が計算できなかったら UNKNOWN_WALL_NO_PLAN（「全部見た」と区別する）");
 
   /* 囲まれていてたどり着けないときは止まる */
   maze_map_init();
-  maze_map_set_wall(0, 0, DIR_NORTH, WALL_EXIST);
+  close_start_area();
   search_set_target(10, 10, 1, 1);
   search_update_step_map();
   check(search_decide_action(0, 0, DIR_NORTH) == ACTION_STOP, "閉じ込められたら ACTION_STOP");
@@ -1739,6 +1762,8 @@ static direction_t s_sim_dir = DIR_NORTH;
 static bool s_sim_stopped = true;      /* 区画の真ん中で止まっているか */
 static bool s_sim_at_start = false;    /* スタート区画に置かれて、まだ走り出していないか */
 static int s_sim_motion_count = 0;     /* 動きを頼まれた回数 */
+static uint32_t s_sim_time_ms = 0;        /* 仮の時計 [ms]（timebase_get_ms() が返す。探索の時間の上限のテストで使う） */
+static uint32_t s_sim_ms_per_motion = 0;  /* 動き 1 つで進める仮の時計 [ms]（ふだんは 0：時計は進まず、時間で帰らない） */
 static int s_sim_failsafe_at = -1;     /* この回数目の動きでフェイルセーフを起こす（-1 なら起こさない） */
 static bool s_sim_failsafe = false;    /* フェイルセーフで止まっているか */
 static bool s_sim_all_walls = false;   /* true なら、センサがいつも「前・左・右とも壁あり」と答える（読み間違いの試験） */
@@ -1837,6 +1862,7 @@ static bool sim_begin_motion(void)
     return false;
   }
   s_sim_motion_count = s_sim_motion_count + 1;
+  s_sim_time_ms = s_sim_time_ms + s_sim_ms_per_motion;
   if (s_sim_motion_count == s_sim_failsafe_at) {
     s_sim_failsafe = true;
     s_sim_stopped = true;
@@ -1885,6 +1911,12 @@ void log_record_explore(int x, int y, int dir, bool wall_front, bool wall_left, 
   (void)calc_us;
   s_explore_log_count = s_explore_log_count + 1;
 }
+/* 仮の時計（sys/explore.c の「時間で帰る」が読む） */
+uint32_t timebase_get_ms(void)
+{
+  return s_sim_time_ms;
+}
+
 uint32_t timebase_get_us(void)
 {
   return 0;
@@ -2161,14 +2193,17 @@ bool failsafe_is_stopped(void)
   return s_sim_failsafe;
 }
 
+static bool s_sim_save_fails = false;  /* true なら、迷路の保存に失敗したと答える */
+
 /* 迷路の保存：止まっているかを調べ、保存した回数を数えて、地図を写しておく */
-void flash_save_maze(void)
+bool flash_save_maze(void)
 {
   if (!s_sim_stopped) {
     sim_error("走っているあいだに Flash に保存した");
   }
   s_sim_save_count = s_sim_save_count + 1;
   copy_map(&s_sim_flash);
+  return !s_sim_save_fails;
 }
 
 /* 全部の壁を知っているときの最短経路のコスト（未知壁探索の目標） */
@@ -2334,8 +2369,8 @@ static bool explore_and_check(explore_type_t type, bool verbose)
   if (is_unknown_walls_type(type) && cost != best_cost) {
     ok = false;
   }
-  /* 全面探索：行ける区画は全部見て（見に行く回数の上限 FULL_SEARCH_MAX_MOVES より前に終わったとき）、最短経路も同じ */
-  if (is_full_type(type) && s_sim_motion_count < FULL_SEARCH_MAX_MOVES) {
+  /* 全面探索：行ける区画は全部見て（時間で帰らなかったとき）、最短経路も同じ */
+  if (is_full_type(type) && !explore_was_time_up()) {
     if (count_reachable_unknown_cells() != 0 || cost != best_cost) {
       ok = false;
     }
@@ -2480,6 +2515,107 @@ static void test_explore_failsafe(const char *file_path)
   check(fail_count == 0, "最後の 5 区画ぶんを戻して保存し、続きから探索できる");
 }
 
+/* 走り方 type で、動き 1 つに ms_per_motion [ms] かかるとして探索させる。スタートに戻って北を向いて止まり、1 回保存し、
+ * 壁を読み間違えずに終われば true。片道でも、時間で帰ったときはスタートに戻る */
+static bool explore_with_clock(explore_type_t type, uint32_t ms_per_motion)
+{
+  maze_map_init();
+  sim_place_at_start(-1);
+  s_sim_turn_back_count = 0;
+  s_sim_back_to_wall_count = 0;
+  s_sim_time_ms = 0;
+  s_sim_ms_per_motion = ms_per_motion;
+  if (!is_unknown_walls_type(type)) {
+    s_sim_uturn_only = true;  /* 往復・片道・全面探索は、時間で帰るときも止まらない */
+  }
+  explore_result_t result = explore_run(type, s_goal_x, s_goal_y, s_goal_width, s_goal_height);
+  s_sim_uturn_only = false;
+  s_sim_ms_per_motion = 0;
+
+  bool ok = true;
+  if (result != EXPLORE_RESULT_DONE || s_sim_error_count != 0 || !s_sim_stopped || count_wrong_walls() != 0) {
+    ok = false;
+  }
+  if (s_sim_save_count != 1) {
+    ok = false;
+  }
+  bool should_be_at_start = true;
+  if (type == EXPLORE_ONE_WAY && !explore_was_time_up()) {
+    should_be_at_start = false;  /* 片道で、時間の前にゴールに着いた */
+  }
+  if (should_be_at_start) {
+    if (s_sim_x != 0 || s_sim_y != 0 || s_sim_dir != DIR_NORTH || s_sim_turn_back_count != 1 || s_sim_back_to_wall_count != 1) {
+      ok = false;
+    }
+  } else {
+    if (!is_in_goal(s_sim_x, s_sim_y)) {
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+/* 探索の時間の上限（sys/explore.c の「時間で帰る」）：上限をこえたら、行き・未知壁探索・全面探索のどこからでも、
+ * スタートだけを目的地にして帰ってくる（ToraNeko の test_maze.c から） */
+static void test_explore_time_limit(const char *file_path)
+{
+  printf("[9] 探索走行：時間の上限 %d 秒をこえたら、スタートへ帰る: %s\n", EXPLORE_TIME_LIMIT_MS / 1000, file_path);
+  if (!load_maze_file(file_path)) {
+    check(false, "迷路ファイルが読めない");
+    return;
+  }
+  explore_type_t types[6] = {EXPLORE_ROUND_TRIP, EXPLORE_ONE_WAY, EXPLORE_UNKNOWN_WALLS, EXPLORE_UNKNOWN_WALLS_KNOWN,
+                             EXPLORE_FULL, EXPLORE_FULL_KNOWN};
+  bool ok = true;
+  bool early_all_time_up = true;
+  bool full_fewer_motions = true;
+  int max_return_motions = 0;  /* 時間で帰ることにしてから、スタートに着くまでの動きの回数（いちばん多いもの） */
+  bool untimed_not_time_up = true;
+  for (int i = 0; i < 6; i++) {
+    /* 時計が進まないとき（ふつうのテスト）は、時間では帰らない */
+    if (!explore_with_clock(types[i], 0)) {
+      ok = false;
+    }
+    if (explore_was_time_up()) {
+      untimed_not_time_up = false;
+    }
+    int untimed_motions = s_sim_motion_count;
+
+    /* 時間の上限が、20・100・250 回目の動きのあたりで来るようにする */
+    int limit_motions[3] = {20, 100, 250};
+    int timed_motions[3] = {0, 0, 0};
+    for (int limit_index = 0; limit_index < 3; limit_index++) {
+      uint32_t ms_per_motion = EXPLORE_TIME_LIMIT_MS / limit_motions[limit_index] + 1;
+      if (!explore_with_clock(types[i], ms_per_motion)) {
+        ok = false;
+      }
+      if (limit_index == 0 && !explore_was_time_up()) {
+        early_all_time_up = false;  /* 20 回目では、どの走り方もまだ終わらないので、時間で帰るはず */
+      }
+      if (explore_was_time_up()) {
+        int return_motions = s_sim_motion_count - limit_motions[limit_index];
+        if (return_motions > max_return_motions) {
+          max_return_motions = return_motions;
+        }
+        /* 往復などは、早く帰ると、まだ見ていない区画を通って帰るので、かえって回数が増えることがある。
+         * 全面探索は、見に行くのをやめる分だけ必ず減る */
+        if (is_full_type(types[i]) && s_sim_motion_count >= untimed_motions) {
+          full_fewer_motions = false;
+        }
+      }
+      timed_motions[limit_index] = s_sim_motion_count;
+    }
+    printf("  %s：動く回数（帰り道も入れる）は、時間なし %d 回、上限が 20・100・250 回目のあたりなら %d・%d・%d 回\n",
+           explore_type_name(types[i]), untimed_motions, timed_motions[0], timed_motions[1], timed_motions[2]);
+  }
+  check(ok, "時間で帰っても、どの走り方もスタートに戻って北を向いて止まり、1 回保存する（片道も、時間で帰ったらスタートに戻る）");
+  check(untimed_not_time_up, "時計が進まなければ、時間では帰らない");
+  check(early_all_time_up, "上限が 20 回目の動きのあたりで来れば、どの走り方も時間で帰る（ゴールに着く前でも）");
+  check(full_fewer_motions, "全面探索は、時間で帰ったときのほうが動く回数が少ない");
+  printf("  帰り道は、いちばん長くて %d 回\n", max_return_motions);
+  check(max_return_motions <= 100, "帰り道は 100 回まで（1 回 0.4 秒くらいなので、40 秒くらい）");
+}
+
 /* センサが読み間違えて、ゴールへの道がなくなったとき */
 static void test_explore_no_route(void)
 {
@@ -2496,6 +2632,7 @@ static void test_explore_no_route(void)
   check(result == EXPLORE_RESULT_NO_ROUTE, "道がなくなったと答える");
   check(s_sim_stopped, "その場で止まっている");
   check(s_sim_save_count == 0, "保存しない");
+  check(!maze_map_is_visited(0, 1), "最後に記録した区画 (0,1) を、RAM の迷路でも記録する前に戻す");
   check(s_sim_error_count == 0, "おかしな動きをしない");
 
   /* 道がなくなって止まる途中（2 回目の動き）でぶつかったときは、フェイルセーフとして扱う */
@@ -2507,6 +2644,27 @@ static void test_explore_no_route(void)
   check(result == EXPLORE_RESULT_FAILSAFE, "道がなくなって止まる途中でぶつかったら、フェイルセーフと答える");
   check(s_sim_save_count == 1, "そのときは、戻してから 1 回保存する");
   check(!maze_map_is_visited(0, 1), "そのときは、最後に記録した区画 (0,1) を、記録する前に戻す");
+}
+
+/* 走り終わって迷路を Flash に保存できなかったとき（往復はスタート、片道はゴールで保存する） */
+static void test_explore_save_failed(void)
+{
+  printf("[9] 探索走行：迷路を保存できなかったとき\n");
+  if (!load_maze_file("mazes/maze16_center2x2.txt")) {
+    check(false, "迷路ファイルが読めない");
+    return;
+  }
+  s_sim_save_fails = true;
+  maze_map_init();
+  sim_place_at_start(-1);
+  explore_result_t round_trip = explore_run(EXPLORE_ROUND_TRIP, s_goal_x, s_goal_y, s_goal_width, s_goal_height);
+  maze_map_init();
+  sim_place_at_start(-1);
+  explore_result_t one_way = explore_run(EXPLORE_ONE_WAY, s_goal_x, s_goal_y, s_goal_width, s_goal_height);
+  s_sim_save_fails = false;
+  check(round_trip == EXPLORE_RESULT_SAVE_FAILED, "往復：保存できなかったと答える");
+  check(one_way == EXPLORE_RESULT_SAVE_FAILED, "片道：保存できなかったと答える");
+  check(s_sim_stopped, "止まっている");
 }
 
 /* 探索を始めるときに、前の走行で記録した区画を忘れる（フェイルセーフで戻すのは、この走行で記録した区画だけ） */
@@ -3406,7 +3564,10 @@ int main(void)
   test_explore_types("mazes/maze16_offset3x3.txt", 9);
   test_explore_failsafe("mazes/maze16_center2x2.txt");
   test_explore_failsafe("mazes/maze16_offset3x3.txt");
+  test_explore_time_limit("mazes/maze16_center2x2.txt");
+  test_explore_time_limit("mazes/maze16_offset3x3.txt");
   test_explore_no_route();
+  test_explore_save_failed();
   test_explore_forgets_previous_records();
   test_explore_random(300);
   test_explore_side_align("mazes/maze16_center2x2.txt");

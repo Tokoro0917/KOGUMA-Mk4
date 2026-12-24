@@ -465,3 +465,27 @@ void ui_stop_for_low_battery(void)
     ui_wait_ms(FAILSAFE_BLINK_MS);
   }
 }
+
+/* IMU（ジャイロ）が見つからないとき（ToraNeko の 2026-12-15 の変更から）。外側の 4 個（LED1・2・6・7）と真ん中の 3 個（LED3・4・5）を
+ * FAILSAFE_BLINK_MS ごとに入れ替えて点け続ける（電池が少ないとき・フェイルセーフと見分けるため）。
+ * ジャイロがないと、まっすぐ走れず、曲がる角度もわからないので、走れないようにするため、戻らない。
+ * 待っているあいだもコマンドは動くので（ui_wait_ms()）、PC から調べたり、プログラムを書き直したりできる */
+void ui_stop_for_imu_error(void)
+{
+  bool outer_lit = true;
+  while (true) {
+    ui_all_off();
+    if (outer_lit) {
+      led_set(1, true);
+      led_set(2, true);
+      led_set(6, true);
+      led_set(7, true);
+    } else {
+      led_set(3, true);
+      led_set(4, true);
+      led_set(5, true);
+    }
+    outer_lit = !outer_lit;
+    ui_wait_ms(FAILSAFE_BLINK_MS);
+  }
+}

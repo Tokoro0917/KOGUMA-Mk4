@@ -106,6 +106,7 @@
 #include "ctrl/wall_ctrl.h"
 #include "drv/fan.h"
 #include "drv/imu.h"
+#include "drv/irq.h"
 #include "ctrl/current_ctrl.h"
 #include "drv/current.h"
 #include "drv/encoder.h"
@@ -135,6 +136,7 @@ static volatile float s_align_omega_deg_s = 0.0f;   /* 前壁合わせの目標�
 static volatile float s_align_start_mm = 0.0f;      /* 前壁合わせを始めたときの、走った距離 [mm] */
 static volatile float s_wall_error = 0.0f;          /* 横の壁からのずれ（ゆれを減らしたもの。ログ用） */
 static volatile float s_wall_error_rate = 0.0f;     /* ずれの変わる速さ [1/s] */
+static volatile bool s_wall_error_restart = true;    /* 次の周期で、横の壁からのずれを測り直すか（ターンのあと・走り出し） */
 static volatile float s_wall_omega_deg_s = 0.0f;    /* 補正で曲げた角速度（ログ用） */
 static volatile int s_wall_used = 0;                /* 使った壁（ログ用） */
 static volatile bool s_on_diagonal = false;         /* 斜めの直進をしているか（ログに前のセンサの値を残す） */
@@ -176,6 +178,7 @@ static void start_common(void)
   s_slow_ticks = 0;
   s_stall_ticks = 0;
   s_failsafe_reason = CONTROL_FAILSAFE_NONE;
+  s_wall_error_restart = true;  /* 走り出しは、横の壁からのずれを測り直す（前の走りの値を使わない） */
 }
 
 /* 制御を始める（止まっているところから）。今の向きを、まっすぐの向きにする。
@@ -265,15 +268,21 @@ float control_get_heading_error_45_deg(void)
 void control_reset_heading_reference(void)
 {
   float angle_deg = imu_get_angle_deg();
+  /* 普通の処理から呼ばれたときに、読んでから書くまでのあいだに割り込みが同じ変数を書きかえると、その書きかえが消える。
+   * なので、そのあいだは割り込みを止める（割り込みの中から呼ばれたときも、止めて戻すだけなので困らない） */
+  irq_disable();
   /* 今の向きのずれの分だけ基準を動かすと、今の向きのずれが 0 になる（90° ごとの数は変わらない） */
   s_heading_reference_deg = s_heading_reference_deg + heading_error_from_grid_deg(angle_deg);
+  irq_enable();
 }
 
 /* 迷路の向きの基準を、angle_deg だけ回す（+ なら左へ）。斜めに置いて始めるとき（ターンの調整）に、
  * 置いた向きを「迷路の北」ではなく「斜め」とするために使う（ctrl/run.c） */
 void control_turn_heading_reference(float angle_deg)
 {
+  irq_disable();  /* 上と同じ理由 */
   s_heading_reference_deg = s_heading_reference_deg + angle_deg;
+  irq_enable();
 }
 
 /* 両側の壁が続いたら、基準の向きをリセットする（true）・しない（false）。探索と最短走行で入れる（ctrl/run.c） */
@@ -434,12 +443,19 @@ static float forward_current_mA(void)
 }
 
 /* 横の壁からのずれを読み、ゆれを減らして、変わる速さも求める。使う壁が変わったときは、そこから測り直す
- * （壁が急に見えたり見えなくなったりしたときに、変わる速さが大きく出ないように） */
+ * （壁が急に見えたり見えなくなったりしたときに、変わる速さが大きく出ないように）。
+ * 直進でないとき（ターン・その場旋回）も測り直す。曲がっているあいだは、横のセンサが壁をなめて、ずれが大きく動くので、
+ * それを直進に持ち込むと、ターンを抜けた最初の周期に、変わる速さの分（WALL_KD）が上限まで振り切れる
+ * （ToraNeko の 2026-12-13 の直しから。ToraNeko は実機のログで見つけた） */
 static void update_wall_error(void)
 {
   float raw_error = wall_ctrl_get_side_error();
   int used = wall_ctrl_get_side_walls_used();
-  if (used != s_wall_used) {
+  if (trajectory_get_kind() != TRAJECTORY_STRAIGHT) {
+    s_wall_error_restart = true;
+  }
+  if (used != s_wall_used || s_wall_error_restart) {
+    s_wall_error_restart = false;
     s_wall_used = used;
     s_wall_error = raw_error;
     s_wall_error_rate = 0.0f;

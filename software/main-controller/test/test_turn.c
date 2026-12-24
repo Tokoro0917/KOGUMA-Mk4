@@ -58,6 +58,15 @@
 #include "ctrl/trajectory.h"
 #include "ctrl/turn_slip.h"
 
+/* 割り込みを止める・戻す（本物は App/drv/irq.c）。PC では割り込みがないので、何もしない */
+void irq_disable(void)
+{
+}
+
+void irq_enable(void)
+{
+}
+
 /* 前距離・後距離の短いほうの長さ [mm]（--calc で最高角速度を決めるとき）。ToraNeko（ハーフ）の 3mm を、区画の大きさに合わせて 2 倍にした */
 #define TURN_MARGIN_MM 6.0f
 #define MAX_STEPS 100000      /* これだけ回しても終わらなければ失敗 */

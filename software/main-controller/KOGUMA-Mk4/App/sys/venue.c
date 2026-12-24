@@ -121,6 +121,16 @@ static sensor_scale_t scale_from_measured(void)
   return scale;
 }
 
+/* 保存できたら「うまくいった」、できなかったら「できなかった」を出す（できなくても、電源を切るまでは新しい値で動く） */
+static void signal_saved(bool saved)
+{
+  if (saved) {
+    ui_signal_ok();
+  } else {
+    ui_signal_error();
+  }
+}
+
 /* モード7 No.2：区画の境目で測って倍率を決め、使える値なら使い始めて保存する（流れは先頭のコメント） */
 void venue_measure_scale_run(void)
 {
@@ -139,9 +149,9 @@ void venue_measure_scale_run(void)
   }
 
   wall_ctrl_set_sensor_scale(scale);
-  flash_save_sensor_scale(scale);  /* 保存しているあいだは外側の 4 個が点く（sys/flash.c） */
-  venue_print();                   /* ケーブルを挿したまま測ったときのために、すぐにも出す */
-  ui_signal_ok();
+  bool saved = flash_save_sensor_scale(scale);  /* 保存しているあいだは外側の 4 個が点く（sys/flash.c） */
+  venue_print();                                /* ケーブルを挿したまま測ったときのために、すぐにも出す */
+  signal_saved(saved);
 }
 
 /* モード7 No.3：区画の中心で左右を測り、左右とも壁があると読めたら、壁制御の目標にして保存する（流れは先頭のコメント） */
@@ -162,9 +172,9 @@ void venue_measure_reference_run(void)
   reference.left = s_measured_left;
   reference.right = s_measured_right;
   wall_ctrl_set_wall_reference(reference);
-  flash_save_wall_reference(reference);
+  bool saved = flash_save_wall_reference(reference);
   venue_print();
-  ui_signal_ok();
+  signal_saved(saved);
 }
 
 /* モード7 No.4：倍率を全部 1（直さない）に、壁制御の目標を家の値（測っていない）に戻して、保存する */
@@ -181,9 +191,9 @@ void venue_reset_run(void)
   reference.right = 0.0f;
   wall_ctrl_set_sensor_scale(scale);
   wall_ctrl_set_wall_reference(reference);
-  flash_save_sensor_scale_and_reference(scale, reference);
+  bool saved = flash_save_sensor_scale_and_reference(scale, reference);
   venue_print();
-  ui_signal_ok();
+  signal_saved(saved);
 }
 
 /* 倍率の 1 つのセンサの行を出す（名前,今の倍率,最後に測った値,家の迷路での値）。まだ測っていなければ、測った値は 0 */

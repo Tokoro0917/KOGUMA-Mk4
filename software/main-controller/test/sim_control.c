@@ -76,6 +76,15 @@
 #include "sys/failsafe.h"
 #include "sys/log.h"
 
+/* 割り込みを止める・戻す（本物は App/drv/irq.c）。PC では割り込みがないので、何もしない */
+void irq_disable(void)
+{
+}
+
+void irq_enable(void)
+{
+}
+
 #define PI_VALUE 3.14159265f
 #define DEG_TO_RAD (PI_VALUE / 180.0f)
 #define SUB_STEPS 10                 /* 50µs を何回に分けてモデルを進めるか */

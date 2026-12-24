@@ -59,6 +59,7 @@ bool goal_is_valid(int goal_x, int goal_y)
 }
 
 /* ゴールを (goal_x, goal_y) にして、Flash に保存する。使えない位置なら何もしないで false。
+ * Flash に保存できなかったときも false（ゴールは変わっているが、電源を切ると前のゴールに戻る）。
  * 保存の場所はバンク 2 なので、書いているあいだもプログラム(バンク 1)は止まらないが、消すのに時間がかかり、
  * そのあいだは命令のキャッシュを切る(drv/flash_memory.c)ので、モーターを止めているときに呼ぶ */
 bool goal_set(int goal_x, int goal_y)
@@ -68,6 +69,5 @@ bool goal_set(int goal_x, int goal_y)
   }
   s_goal_x = goal_x;
   s_goal_y = goal_y;
-  flash_save_goal(goal_x, goal_y);
-  return true;
+  return flash_save_goal(goal_x, goal_y);
 }
