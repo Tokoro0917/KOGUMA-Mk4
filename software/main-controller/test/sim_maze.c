@@ -45,6 +45,7 @@
  *   python3 ../tools/sim_maze_plot.py mazes/maze16_center2x2.txt /tmp/run ../../../docs/img/sim_maze.png   ← 迷路の上に跡を描く
  *   ./sim_maze --no-noise                                   ← センサのゆれをなくす
  *   ./sim_maze --sensor-scale 0.8                           ← 壁センサの値を 0.8 倍にする(表と本当のセンサが合っていないとき)
+ *   ./sim_maze --front-drift 0.98 1.02                      ← 前壁合わせの目標を測ったあとに、左前が 0.98 倍・右前が 1.02 倍に変わったことにする
  *   ./sim_maze --home-reference                             ← 横の壁の補正の目標を、会場で合わせない(家の値のまま)にする
  *   ./sim_maze --gyro-scale 1.01 --gyro-bias-dps 0.14       ← ジャイロの倍率のずれ・かたよりを入れる(初めは どちらもなし)
  *   ./sim_maze --no-heading-reset                           ← 両側の壁で基準の向きをリセットしない(set ctrl.heading_reset 0 と同じ)
@@ -122,6 +123,9 @@ static float s_friction_n = 0.04f;        /* 転がりの摩擦の力 [N](test/s
 static float s_stick_scale = 0.0f;        /* 0 より大きければ、止まっているときに動き出しにくい摩擦も入れる(--align のとき。step_plant()) */
 static int s_explore_number = 1;          /* 探索のモード0 の No.(1〜8。--explore) */
 static float s_sensor_scale = 1.0f;
+/* 前壁合わせの目標を測ったあとに、左前・右前の値が何倍に変わったか(--front-drift。初めは変わらない) */
+static float s_front_left_drift = 1.0f;
+static float s_front_right_drift = 1.0f;
 static float s_gyro_scale = 1.0f;         /* ジャイロの倍率のずれ(--gyro-scale。1.01 なら 1% 多く読む) */
 static float s_gyro_bias_dps = 0.0f;      /* ジャイロのかたより [deg/s](--gyro-bias-dps。ゼロ点を測ったあとに残る流れ。
                                            * 実機では吸引していると止まっていても 1 秒に約 0.14° 流れた。ctrl/control.c の先頭のコメント) */
@@ -1466,6 +1470,10 @@ int main(int argc, char *argv[])
     } else if (strcmp(argv[i], "--sensor-scale") == 0 && i + 1 < argc) {
       s_sensor_scale = atof(argv[i + 1]);
       i++;
+    } else if (strcmp(argv[i], "--front-drift") == 0 && i + 2 < argc) {
+      s_front_left_drift = atof(argv[i + 1]);
+      s_front_right_drift = atof(argv[i + 2]);
+      i = i + 2;
     } else if (strcmp(argv[i], "--csv") == 0 && i + 1 < argc) {
       s_csv_prefix = argv[i + 1];
       i++;
@@ -1499,8 +1507,9 @@ int main(int argc, char *argv[])
     wall_ctrl_set_wall_reference(reference);
     front_reference_t front_reference;
     front_reference.is_set = true;
-    front_reference.front_left = value_of_mm(1, WALL_DIST_CENTER_MM) * s_sensor_scale;
-    front_reference.front_right = value_of_mm(4, WALL_DIST_CENTER_MM) * s_sensor_scale;
+    /* 目標のほうを倍率で割ると、あとから今の値だけがその倍率で変わったのと同じになる */
+    front_reference.front_left = value_of_mm(1, WALL_DIST_CENTER_MM) * s_sensor_scale / s_front_left_drift;
+    front_reference.front_right = value_of_mm(4, WALL_DIST_CENTER_MM) * s_sensor_scale / s_front_right_drift;
     wall_ctrl_set_front_reference(front_reference);
     printf("横の壁の補正の目標: 左 %.0f・右 %.0f(区画のまん中の値。--home-reference で家の値 %d・%d)\n", reference.left,
            reference.right, WALL_HOME_CENTER_LEFT, WALL_HOME_CENTER_RIGHT);

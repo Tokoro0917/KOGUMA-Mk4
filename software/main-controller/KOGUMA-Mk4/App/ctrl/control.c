@@ -57,7 +57,8 @@
  * （補正を切ったまま、いつも戻す。斜めの補正を入れているときは、斜めでは戻さない）。
  * 基準の向き：
  *   - 制御を始めたときの向き（control_start()。最短走行は、これだけ）
- *   - 壁で姿勢を合わせたとき（前壁合わせ・横壁合わせのあと。ctrl/run.c が control_reset_heading_reference() を呼ぶ）
+ *   - 壁で姿勢を合わせたとき（前壁合わせ・横壁合わせのあと。ctrl/run.c が control_fix_heading_reference() を呼ぶ。
+ *     1 回に動かすのは ALIGN_HEADING_FIX_LIMIT_DEG まで。2026-12-25）
  *   - 両側の壁が使えて、まん中に近く、横に動いていない状態が HEADING_RESET_DISTANCE_MM 続いたとき
  *     （control_set_heading_auto_reset(true) のときだけ。探索と最短走行で入れる。ジャイロの角度は、たくさん曲がるうちに
  *      誤差がたまり（探索の 8 秒で 2〜3°）、吸引していると止まっていても 1 秒に約 0.14° 流れる（2026-11-04、モード6 No.3）
@@ -272,8 +273,15 @@ float control_get_heading_error_45_deg(void)
   return turned_deg - eighth_count * 45.0f;
 }
 
+/* 今のジャイロの角度の、いちばん近い迷路の向き（縦横。90° ごと）からのずれ [deg]（+ なら左を向いている）。
+ * その場の 90° を始めるときに使う（ctrl/run.c の pivot()） */
+float control_get_heading_error_90_deg(void)
+{
+  return heading_error_from_grid_deg(imu_get_angle_deg());
+}
+
 /* 今の向きを、迷路の向き（90° ごと）とみなして、基準の向きをリセットする。
- * 壁で姿勢を合わせたあとに呼ぶ（ctrl/run.c）。割り込みの中（両側の壁が続いたとき）からも呼ぶ */
+ * 割り込みの中（両側の壁が続いたとき）から呼ぶ */
 void control_reset_heading_reference(void)
 {
   float angle_deg = imu_get_angle_deg();
@@ -282,6 +290,22 @@ void control_reset_heading_reference(void)
   irq_disable();
   /* 今の向きのずれの分だけ基準を動かすと、今の向きのずれが 0 になる（90° ごとの数は変わらない） */
   s_heading_reference_deg = s_heading_reference_deg + heading_error_from_grid_deg(angle_deg);
+  irq_enable();
+}
+
+/* 今の向きを、迷路の向き（90° ごと）とみなして、基準の向きを近づける。1 回に動かすのは limit_deg [deg] まで。
+ * 前の壁で姿勢を合わせたあとに呼ぶ（ctrl/run.c）。わけは config/run_params.h の ALIGN_HEADING_FIX_LIMIT_DEG */
+void control_fix_heading_reference(float limit_deg)
+{
+  float fix_deg = heading_error_from_grid_deg(imu_get_angle_deg());
+  if (fix_deg > limit_deg) {
+    fix_deg = limit_deg;
+  }
+  if (fix_deg < -limit_deg) {
+    fix_deg = -limit_deg;
+  }
+  irq_disable();  /* 上と同じ理由 */
+  s_heading_reference_deg = s_heading_reference_deg + fix_deg;
   irq_enable();
 }
 

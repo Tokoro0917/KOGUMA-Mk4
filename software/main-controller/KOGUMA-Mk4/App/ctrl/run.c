@@ -582,13 +582,22 @@ static void slalom(float angle_deg)
   go_straight(SLALOM_POST_MM);
 }
 
-/* その場で angle_deg 回って止まる（左が +） */
+/* その場で angle_deg 回って止まる（左が +。90 か −90）。
+ * 今の向きの、迷路の向きからのずれの分だけ回る角度を直して、迷路の向きでちょうど止まるようにする（2026-12-25。
+ * 最短走行のターンの fast_turn() と同じ考え）。たとえば左を向いて（+3°）いて左に 90° 回るときは、87° だけ回る */
 static void pivot(float angle_deg)
 {
   if (failsafe_is_stopped()) {
     return;
   }
-  trajectory_start_pivot(angle_deg, PIVOT_OMEGA_DEG_S, PIVOT_ALPHA_DEG_S2);
+  float heading_error_deg = control_get_heading_error_90_deg();
+  if (heading_error_deg > PIVOT_HEADING_FIX_LIMIT_DEG) {
+    heading_error_deg = PIVOT_HEADING_FIX_LIMIT_DEG;
+  }
+  if (heading_error_deg < -PIVOT_HEADING_FIX_LIMIT_DEG) {
+    heading_error_deg = -PIVOT_HEADING_FIX_LIMIT_DEG;
+  }
+  trajectory_start_pivot(angle_deg - heading_error_deg, PIVOT_OMEGA_DEG_S, PIVOT_ALPHA_DEG_S2);
   wait_until_done();
 }
 
@@ -738,7 +747,8 @@ static void align_if_front_wall(void)
       return;
     }
     control_restart();                   /* 直した向きを、まっすぐの向きにし直す */
-    control_reset_heading_reference();   /* 前の壁で向きを合わせたので、今の向きを迷路の向きとみなす（ctrl/control.c） */
+    /* 前の壁で向きを合わせたので、迷路の向きの基準を、今の向きに近づける（1 回に 1° まで。ctrl/control.c） */
+    control_fix_heading_reference(ALIGN_HEADING_FIX_LIMIT_DEG);
   }
 }
 

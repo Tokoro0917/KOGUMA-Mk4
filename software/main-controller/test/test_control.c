@@ -652,6 +652,19 @@ static void test_heading_hold(void)
   check(nearly_equal(after_reset, one_deg_omega), "リセットしたジャイロの向き（1°）を迷路の向きとみなし、目標の向き（0°）を左へ戻す");
   check(after_restart < -0.1f, "始め直しても基準（1°）が残り、目標の向き 2° を右へ戻す");
 
+  /* 前壁合わせのあとの直し方：基準を今の向きに近づけるが、1 回に動かすのは決めた角度まで（2026-12-25） */
+  s_fake_angle_deg = 0.0f;
+  reset();
+  s_fake_angle_deg = 5.0f;
+  control_fix_heading_reference(1.0f);
+  check(nearly_equal(control_get_heading_error_90_deg(), 4.0f), "5° 傾いて合わせたとき、基準が動くのは 1° まで（ずれは 4° 残る）");
+  s_fake_angle_deg = 90.0f;
+  control_fix_heading_reference(1.0f);
+  check(nearly_equal(control_get_heading_error_90_deg(), 0.0f), "右へ 1° なら、全部動く（90° 曲がった先でも同じ）");
+  s_fake_angle_deg = -3.0f;
+  control_fix_heading_reference(45.0f);
+  check(nearly_equal(control_get_heading_error_90_deg(), 0.0f), "上限を 45° にすると、今の向きがそのまま迷路の向きになる");
+
   /* 両側の壁が続いたら、基準の向きをリセットする（入れたときだけ） */
   s_fake_angle_deg = 0.0f;
   s_fake_walls_used = 3;

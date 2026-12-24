@@ -17,6 +17,8 @@ void control_set_wall_control(bool on);
 void control_set_on_diagonal(bool on);
 void control_set_diag_control(bool on);
 void control_reset_heading_reference(void);
+void control_fix_heading_reference(float limit_deg);
+float control_get_heading_error_90_deg(void);
 float control_get_heading_error_45_deg(void);
 void control_turn_heading_reference(float angle_deg);
 void control_set_heading_auto_reset(bool on);
