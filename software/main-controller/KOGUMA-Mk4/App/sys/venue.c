@@ -17,7 +17,7 @@
  *     wall_reference_left()。倍率で直した値と比べるので、目標も同じ倍率で割ってから比べる。そのままの値どうしで比べるのと同じ）。
  *     測っていないあいだは、家の迷路の値（ctrl/wall_ctrl.c の LEFT_WALL_REFERENCE・RIGHT_WALL_REFERENCE）を使う
  *   - 前壁合わせの目標（No.4。区画の中心で測る）：前の壁で位置と向きを直すときに、左前・右前のセンサの値を、この目標に合わせる。
- *     測った「そのままの値」どうしで比べる（ctrl/wall_ctrl.c の front_reference_left()）。
+ *     倍率は使わず、測った目標が家の値になるように今の値を直してから、距離で比べる（ctrl/wall_ctrl.c の align_front_left_value()）。
  *     測っていないあいだは、家の迷路の値（ctrl/wall_ctrl.h の WALL_HOME_CENTER_FRONT_LEFT・RIGHT）を使う
  *   倍率と目標は、どれを先に測ってもよい（目標はそのままの値で覚えているので、あとから倍率が変わっても、寄せる位置は変わらない）
  *

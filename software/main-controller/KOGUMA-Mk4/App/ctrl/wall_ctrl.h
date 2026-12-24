@@ -132,7 +132,7 @@ float wall_ctrl_get_right_mm(void);
 float wall_ctrl_get_front_right_mm(void);
 float wall_ctrl_get_front_distance_mm(void);  /* 左前と右前の平均 */
 
-/* 前壁合わせで見ている、前の壁までの距離 [mm]。会場で測った目標があるときは、倍率で割らない値から求める（走行ログに残す） */
+/* 前壁合わせで見ている、前の壁までの距離 [mm]。会場で測った目標があるときは、倍率ではなく、その目標で直した値から求める（走行ログに残す） */
 float wall_ctrl_get_align_front_left_mm(void);
 float wall_ctrl_get_align_front_right_mm(void);
 

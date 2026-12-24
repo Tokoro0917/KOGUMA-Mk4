@@ -360,15 +360,29 @@ static void test_front_reference(void)
   s_fake_front_left = 3150;
   s_fake_front_right = 3300;
   check(wall_ctrl_get_front_distance_error() > 1.0f, "前の壁に近づくと、距離のずれは +");
-  /* ずれは mm（目標と今の値を、それぞれ距離の表で直した差） */
-  float moved_mm = (wall_dist_front_left_mm(3100) - wall_dist_front_left_mm(3150)
-                    + wall_dist_front_right_mm(3250) - wall_dist_front_right_mm(3300)) / 2.0f;
+  /* ずれは mm。会場で測った目標が家の値になるように直してから、距離の表で直した差 */
+  int32_t home_left = lroundf(3150.0f * WALL_HOME_CENTER_FRONT_LEFT / 3100.0f);
+  int32_t home_right = lroundf(3300.0f * WALL_HOME_CENTER_FRONT_RIGHT / 3250.0f);
+  float moved_mm = (wall_dist_front_left_mm(WALL_HOME_CENTER_FRONT_LEFT) - wall_dist_front_left_mm(home_left)
+                    + wall_dist_front_right_mm(WALL_HOME_CENTER_FRONT_RIGHT) - wall_dist_front_right_mm(home_right)) / 2.0f;
   check(fabsf(wall_ctrl_get_front_distance_error() - moved_mm) < 0.01f, "距離のずれは、距離の表で直した mm");
-  check(fabsf(wall_ctrl_get_align_front_left_mm() - wall_dist_front_left_mm(3150)) < 0.01f,
-        "ログに残す距離は、倍率で割らない値から求める");
+  check(fabsf(wall_ctrl_get_align_front_left_mm() - wall_dist_front_left_mm(home_left)) < 0.01f,
+        "ログに残す距離は、会場で測った目標で直した値から求める");
   s_fake_front_left = 3150;
   s_fake_front_right = 3200;
   check(wall_ctrl_get_front_angle_error() > 1.0f, "左前のほうが近いと（右を向いていると）、向きのずれは +");
+
+  /* 会場の値が家の値より 10% 大きくても、ずれがわかる（2026-12-25。前は、目標も今の値も表のいちばん近い点より近いことになって、
+   * どこにいてもずれが 0 だった） */
+  reference.front_left = WALL_HOME_CENTER_FRONT_LEFT * 1.1f;
+  reference.front_right = WALL_HOME_CENTER_FRONT_RIGHT * 1.1f;
+  wall_ctrl_set_front_reference(reference);
+  s_fake_front_left = 3250 * 1.1f;
+  s_fake_front_right = 3270 * 1.1f;
+  check(wall_ctrl_get_front_distance_error() < -1.0f, "会場の値が 10% 大きくても、遠いことがわかる");
+  s_fake_front_left = 3330 * 1.1f;
+  s_fake_front_right = 3340 * 1.1f;
+  check(wall_ctrl_get_front_distance_error() > 1.0f, "会場の値が 10% 大きくても、近いことがわかる");
 
   /* ほかのテストのために戻す */
   scale.front_left = 1.0f;
