@@ -29,7 +29,15 @@
  * ゴールに着いたら、まだ見ていない壁がある区画を全部目的地にして（search_set_target_unknown_cells()）、足立法で
  * いちばん近いところへ進むのを繰り返す（run_full_search()）。行けるところがなくなったら、止まらずにスタートへ戻る。
  * 未知壁探索と違ってダイクストラを使わないので、止まって計算することはない（止まるのは U ターンと横壁合わせのときだけ）。
- * 時間を使いすぎないように、動く回数が FULL_SEARCH_MAX_MOVES（config/run_params.h）になったら、そこでやめてスタートへ戻る。
+ * 時間を使いすぎないように、下の「時間で帰る」でやめてスタートへ戻る。
+ *
+ * ■ 時間で帰る（2026-12-24。ToraNeko の 2026-12-14 の変更から）
+ * 探索を始めてから EXPLORE_TIME_LIMIT_MS（config/run_params.h）たったら、ほかの目的地をやめて、スタートだけを目的地にして
+ * 帰ってくる（大会の持ち時間を使いきらないため）。時間は 1 区画ごとに、次の 3 つのあいだだけ見る。
+ *   - 行き（ゴールへ向かっているあいだ）：ゴールに着いていなくても帰る（片道〈No.2〉も、スタートへ帰る）
+ *   - 未知壁探索のあいだ
+ *   - 全面探索のあいだ
+ * 帰り道では時間を見ない（必ずスタートまで戻って、迷路を保存する）。時間で帰ったときも、結果は「うまくいった」にする。
  *
  * ■ 既知区間加速（No.4・6。2026-10-27 に追加）
  * 走っているとき（行き・未知壁を見に行くあいだ・帰り）、今いる区画から先に「見たことのある区画をまっすぐ進む」が 2 区画以上続くなら、
@@ -74,6 +82,11 @@ static bool s_stopped = true;
 
 static bool s_use_known = false;  /* 既知区間加速をするか（No.4 のときだけ true） */
 
+/* 時間で帰る（先頭のコメント） */
+static uint32_t s_start_ms = 0;    /* 探索を始めた時刻 [ms] */
+static bool s_watch_time = false;  /* 時間を見るか（帰り道では見ない） */
+static bool s_time_up = false;     /* 時間の上限をこえて、帰ることにしたか */
+
 /* 探索の判断のログ(MK4。docs/log.md の 5 章)に使う: 最後に見た壁と、行き先を考え始めた時刻 */
 static bool s_wall_front = false;
 static bool s_wall_left = false;
@@ -81,6 +94,21 @@ static bool s_wall_right = false;
 static uint32_t s_plan_start_us = 0;
 
 #define LOG_ACTION_KNOWN_STRAIGHT 5  /* 探索の判断のログの action の列: 既知区間をまとめて走った(0〜4 は action_t と同じ) */
+
+/* 時間の上限をこえたか。こえていたら、帰ることにする（s_time_up を true にする）。
+ * 時間を見ていないとき（帰り道）と、上限が 0 のときは、いつも false */
+static bool time_is_up(void)
+{
+  if (!s_watch_time || EXPLORE_TIME_LIMIT_MS == 0) {
+    return false;
+  }
+  uint32_t elapsed_ms = timebase_get_ms() - s_start_ms;
+  if (elapsed_ms >= EXPLORE_TIME_LIMIT_MS) {
+    s_time_up = true;
+    return true;
+  }
+  return false;
+}
 
 /* ---------------------------------------------------------------------------
  * 1 区画ぶんの動き
@@ -272,6 +300,9 @@ static explore_result_t run_to_target(void)
     if (search_is_in_target(s_x, s_y)) {
       return EXPLORE_RESULT_DONE;
     }
+    if (time_is_up()) {
+      return EXPLORE_RESULT_DONE;  /* 時間で帰る（先頭のコメント）。止まらずに、このあとスタートへ向かう */
+    }
 
     if (align_if_too_close() && failsafe_is_stopped()) {
       return EXPLORE_RESULT_FAILSAFE;
@@ -322,12 +353,18 @@ static bool stop_and_plan(int goal_x, int goal_y, int goal_width, int goal_heigh
  * （止まったまま。このあとスタートへ戻る） */
 static explore_result_t scan_unknown_walls(int goal_x, int goal_y, int goal_width, int goal_height)
 {
+  if (time_is_up()) {
+    return EXPLORE_RESULT_DONE;  /* ゴールに着いたときに時間をこえていたら、止まって計算せずに帰る */
+  }
   /* ゴールの区画の真ん中で止まって、見に行く壁を計算する */
   if (!stop_and_plan(goal_x, goal_y, goal_width, goal_height)) {
     return EXPLORE_RESULT_FAILSAFE;
   }
 
   for (int move_count = 0; move_count < MOVE_LIMIT; move_count++) {
+    if (time_is_up()) {
+      return EXPLORE_RESULT_DONE;  /* 時間で帰る（先頭のコメント） */
+    }
     int cell_x;
     int cell_y;
     direction_t wall_dir;
@@ -409,11 +446,15 @@ static explore_result_t scan_unknown_walls(int goal_x, int goal_y, int goal_widt
 
 /* 全面探索（先頭のコメント）。ゴールの区画の入口の辺に着いたところから呼ぶ。
  * まだ見ていない壁がある区画のうち、いちばん近いところへ進むのを繰り返す。行けるところがなくなったか、
- * FULL_SEARCH_MAX_MOVES 回動いたら、EXPLORE_RESULT_DONE を返す（止まらない。このあと、そのままスタートへ戻る） */
+ * 時間の上限をこえたら、EXPLORE_RESULT_DONE を返す（止まらない。このあと、そのままスタートへ戻る）。
+ * 動く回数は、ほかの区間と同じく MOVE_LIMIT までにしておく（壁の読み間違いで回り続けないための、念のための上限） */
 static explore_result_t run_full_search(void)
 {
   search_set_target_unknown_cells();
-  for (int move_count = 0; move_count < FULL_SEARCH_MAX_MOVES; move_count++) {
+  for (int move_count = 0; move_count < MOVE_LIMIT; move_count++) {
+    if (time_is_up()) {
+      return EXPLORE_RESULT_DONE;  /* 時間で帰る（先頭のコメント）。止まらずに、このあとスタートへ向かう */
+    }
     if (align_if_too_close() && failsafe_is_stopped()) {
       return EXPLORE_RESULT_FAILSAFE;
     }
@@ -441,12 +482,18 @@ static explore_result_t run_full_search(void)
 
 /* 途中で終わったときの後始末をして、result をそのまま返す。
  * フェイルセーフで止まったときは、最後に壁を記録した 5 区画ぶんを戻してから、迷路を Flash に保存する
- * （ぶつかる直前に読み間違えたかもしれない壁を残さないため。モーターは止まっている） */
+ * （ぶつかる直前に読み間違えたかもしれない壁を残さないため。モーターは止まっている）。
+ * 道がなくなって止まったときも、最後の 5 区画ぶんを戻す（道がなくなったのは、壁を読み間違えて「ある」としたからかもしれない。
+ * 戻さないと、続けて走ったときに、その壁を信じてしまう。ToraNeko の 2026-12-14 の変更から）。
+ * こちらは保存しない（Flash に残っているのは、前に保存した迷路のまま） */
 static explore_result_t finish_early(explore_result_t result)
 {
   if (result == EXPLORE_RESULT_FAILSAFE) {
     maze_map_undo_recent_cells();
     flash_save_maze();  /* 保存できなくても、フェイルセーフの表示を出すので、結果はそのまま */
+  }
+  if (result == EXPLORE_RESULT_NO_ROUTE) {
+    maze_map_undo_recent_cells();
   }
   return result;
 }
@@ -498,6 +545,12 @@ static explore_result_t finish_at_start(void)
  * 探索走行
  * ------------------------------------------------------------------------- */
 
+/* いちばん新しい探索で、時間の上限をこえて帰ることにしたか */
+bool explore_was_time_up(void)
+{
+  return s_time_up;
+}
+
 /* 探索走行をする。機体をスタート区画に北向きに置いてから呼ぶ。走り終わるまで戻ってこない。
  * type で走り方を選ぶ（explore.h）。ゴールは、左下の区画 (goal_x, goal_y) と幅・高さ [区画] */
 explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int goal_width, int goal_height)
@@ -519,6 +572,11 @@ explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int go
   maze_map_clear_recent_cells();
   log_explore_start();  /* 探索の判断のログを最初から取る(MK4) */
 
+  /* ここから時間を数える（先頭のコメントの「時間で帰る」） */
+  s_start_ms = timebase_get_ms();
+  s_watch_time = true;
+  s_time_up = false;
+
   /* 1. スタート区画から走り出し、北隣の区画 (0, 1) の入口の辺まで進む */
   run_search_start();
   s_x = 0;
@@ -537,13 +595,15 @@ explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int go
     return finish_early(result);
   }
 
+  /* 行きで、ゴールに着く前に時間をこえたときは、3〜4b をとばして、5 の帰りへ進む */
+
   /* 3. 片道：ゴールの区画の真ん中で止まって終わり */
-  if (type == EXPLORE_ONE_WAY) {
+  if (type == EXPLORE_ONE_WAY && !s_time_up) {
     return finish_done();
   }
 
   /* 4. 未知壁探索 */
-  if (type == EXPLORE_UNKNOWN_WALLS) {
+  if (type == EXPLORE_UNKNOWN_WALLS && !s_time_up) {
     result = scan_unknown_walls(goal_x, goal_y, goal_width, goal_height);
     if (result != EXPLORE_RESULT_DONE) {
       return finish_early(result);
@@ -551,14 +611,16 @@ explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int go
   }
 
   /* 4b. 全面探索 */
-  if (type == EXPLORE_FULL) {
+  if (type == EXPLORE_FULL && !s_time_up) {
     result = run_full_search();
     if (result != EXPLORE_RESULT_DONE) {
       return finish_early(result);
     }
   }
 
-  /* 5. 帰り：スタートまで戻って止まり、迷路を保存してから、次にすぐスタートできるように北を向く */
+  /* 5. 帰り：スタートまで戻って止まり、迷路を保存してから、次にすぐスタートできるように北を向く。
+   * 帰り道では時間を見ない（必ずスタートまで戻る） */
+  s_watch_time = false;
   search_set_target(0, 0, 1, 1);
   result = run_to_target();
   if (result != EXPLORE_RESULT_DONE) {

@@ -975,6 +975,11 @@ void ui_wait_ms(uint32_t wait_ms)
   timebase_wait_ms(wait_ms);
 }
 
+uint32_t timebase_get_ms(void)
+{
+  return (uint32_t)(s_time_s * 1e3);
+}
+
 uint32_t timebase_get_us(void)
 {
   return (uint32_t)(s_time_s * 1e6);

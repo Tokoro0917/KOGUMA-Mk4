@@ -13,10 +13,13 @@
  *
  * ■ 使い方
  * 機体をスタート区画に北向きに置いてから explore_run() を呼ぶ。走り終わるまで戻ってこない。
+ * 始めてから EXPLORE_TIME_LIMIT_MS（config/run_params.h）たつと、途中でやめてスタートへ帰ってくる（結果は DONE）。
  * 迷路は、今 RAM にある迷路の続きから使う（電源を入れた直後なら空の迷路）。
  */
 #ifndef SYS_EXPLORE_H
 #define SYS_EXPLORE_H
+
+#include <stdbool.h>
 
 /* 探索の走り方 */
 typedef enum {
@@ -34,11 +37,15 @@ typedef enum {
   EXPLORE_RESULT_FAILSAFE,  /* フェイルセーフで止まった（最後に壁を記録した 5 区画ぶんを戻してから、迷路を保存した。
                              * スタートで後ろの壁へ下がる途中で止まったときは、戻さずに保存した） */
   EXPLORE_RESULT_NO_ROUTE,  /* 目的地（行きはゴール、帰りはスタート）へ行く道がなくなった（壁の読み間違いなど）、
-                             * または動きすぎた。その場で止まっている。迷路は保存しない */
+                             * または動きすぎた。その場で止まっている。RAM の迷路は、最後に壁を記録した
+                             * 5 区画ぶんを戻してある。迷路は保存しない */
   EXPLORE_RESULT_SAVE_FAILED,  /* 最後まで走ったが、迷路を Flash に保存できなかった。RAM の迷路はあるので、
                                 * 電源を切らなければ最短走行はできる。電源を切ると、前に保存した迷路に戻る */
 } explore_result_t;
 
 explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int goal_width, int goal_height);
+
+/* いちばん新しい探索で、時間の上限（EXPLORE_TIME_LIMIT_MS）をこえて帰ることにしたか（PC のテストで使う） */
+bool explore_was_time_up(void);
 
 #endif /* SYS_EXPLORE_H */

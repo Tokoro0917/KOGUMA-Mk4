@@ -1084,6 +1084,7 @@ static void test_no_route(void)
   check_leds_at(s_explore_time_ms + 40, "1100011", "外側の 4 個が点く");
   check_leds_at(s_explore_time_ms + 120, "0000000", "速く点滅する（消えたところ）");
   check(s_failsafe_clear_count == 0, "フェイルセーフの解除はしない");
+  check(s_flash_maze_load_count == 0, "RAM の迷路は、explore.c が 5 区画だけ戻したもののまま（保存した迷路に戻さない）");
 }
 
 /* 探索を走り終わったが、迷路を Flash に保存できなかったら「できなかった」を出す。RAM の迷路はそのまま残す */
