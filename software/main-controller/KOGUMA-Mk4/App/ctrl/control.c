@@ -19,8 +19,7 @@
  *      （ずれ × WALL_KP + ずれの変わる速さ × WALL_KD。左の壁に近ければ右へ曲げる）
  *      斜めの補正が入っているときは（斜めの直進。KOGUMA の calWallConrol_NANAME）、前のセンサがしきい値を超えた分で決めた分を足す
  *      （ずれ × DIAG_KP ×（目標の速さ ÷ 1000）。左の柱・壁に近ければ右へ曲げる。下の「斜めの直進」）
- *      横の壁の補正が入っているのに、左右とも使える壁がないとき（斜めの直進では、斜めの補正を入れているのに、柱や壁が
- *      見えていないとき）は、向きを迷路の向きに戻す分を足す（下の「向きを戻す」）
+ *      横の壁の補正が入っているのに、左右とも使える壁がないときは、向きを迷路の向きに戻す分を足す（下の「向きを戻す」）
  *   4. 左 = 前に進む分 − 向きの分、右 = 前に進む分 + 向きの分 をモーターにかける
  *      （左回りが + なので、左に向けたいときは右を速く、左を遅くする）
  *   5. 走行ログに 1 行渡す（sys/log.c が、決めた間隔ごとに残す）
@@ -43,15 +42,19 @@
  * ■ 向きを戻す（2026-11-04。斜めは 2026-11-23）
  * 横の壁の補正は、横の位置を直すために向きを少し変える。壁がなくなると、変えた向きがそのまま残り、斜めに進んでしまう
  * （柱のテストで、壁のない区間を 2〜4° 向いたまま走り、壁や柱に当たった）。そこで、縦横の直進で、横の壁の補正を入れて
- * いるのに左右とも使える壁がないときは、ジャイロで測った向きを「迷路の向き」（基準の向きから 90° ごと）に戻す：
- *     戻す角速度 ＝ −（向き − いちばん近い迷路の向き）× HEADING_HOLD_GAIN ×（目標の速さ ÷ 1000）（上限 HEADING_HOLD_LIMIT_DEG_S）
+ * いるのに左右とも使える壁がないときは、目標の向きを「迷路の向き」（基準の向きから 90° ごと）に戻す：
+ *     戻す角速度 ＝ −（目標の向き − いちばん近い迷路の向き）× HEADING_HOLD_GAIN ×（目標の速さ ÷ 1000）（上限 HEADING_HOLD_LIMIT_DEG_S）
+ * 戻す角速度は目標の向きに足されるので、目標の向きが迷路の向きへ戻り、機体は角度のフィードバック（ANGLE_KI）でそれについていく。
+ * 2026-12-25 までは、ジャイロで測った向きを見ていた。そうすると、ジャイロの向きと目標の向きの差（ANGLE_KI が直す分）も
+ * 一緒に直そうとして、同じずれを 2 か所で直してしまう（ToraNeko の 2026-12-14 の変更から）。
+ * 迷路の向きの基準（下の「基準の向き」）は、今までどおりジャイロの角度で決める（壁に合わせたときに、本当に向いている向きなので）。
  * 速さに比例させるのは、向きが戻るまでに進む距離を、速さによらずそろえるため（1000 ÷ HEADING_HOLD_GAIN mm で戻る）。
- * 斜めの直進でも、斜めの補正を入れているのに柱や壁が見えていない（前のセンサがしきい値を超えていない）ときは、
- * 同じように戻す。斜めの迷路の向きは、基準の向きから 45° ずらして 90° ごと（45°・135°・−45°・−135°）。
- * 斜めの補正で向きを変えたあと、柱を過ぎたら向きを戻すので、ずれた向きのまま次の柱へ向かって進まない。
+ * 斜めの直進では、斜めの補正を入れているときは戻さない（ToraNeko の 2026-12-19 の変更から。わけは should_hold_heading()）。
+ * 斜めの補正を切っているとき（ターンの調整）は、下の「壁を見ないで戻す」で戻す。斜めの迷路の向きは、基準の向きから
+ * 45° ずらして 90° ごと（45°・135°・−45°・−135°）。
  * 壁を見ないで戻す（control_set_heading_hold_without_walls(true)。ターンの調整。2026-11-23）：ターンの調整は、壁のない
  * 広いところで走るので、横の壁の補正も斜めの補正も切っている。そのときも、最短走行と同じように直進のあいだ向きを戻す
- * （補正を切ったまま、いつも戻す。斜めの補正を入れているときは、ふだんと同じく柱や壁が見えていないときだけ）。
+ * （補正を切ったまま、いつも戻す。斜めの補正を入れているときは、斜めでは戻さない）。
  * 基準の向き：
  *   - 制御を始めたときの向き（control_start()。最短走行は、これだけ）
  *   - 壁で姿勢を合わせたとき（前壁合わせ・横壁合わせのあと。ctrl/run.c が control_reset_heading_reference() を呼ぶ）
@@ -65,7 +68,8 @@
  * 横のセンサは斜めの直進では使えない（壁が斜めに並ぶので、まん中の値が決まらない）。そのかわり、前のセンサで柱や壁に
  * 近づいたことを見て、離れるように曲げる（control_set_diag_control(true) のときだけ）。
  * 速さに比例させる（KOGUMA と同じ）のは、同じ角度だけ向きを変えても、速いほど早く横にずれるため。
- * 走行ログには、横のセンサのかわりに前のセンサの値を残す（logs/README.md）。斜めの補正の値を決めるため
+ * 走行ログには、横のセンサのかわりに前のセンサの値を残す（logs/README.md）。斜めの補正の値を決めるため。
+ * 最短走行では、斜めのターンの、斜めの向きで走る前距離・後距離も、ここに入る（ctrl/run.c の fast_turn()。2026-12-25）
  *
  * ■ 前壁合わせ（control_set_front_align(true) のあいだ）
  * 目標の速さ・角速度を、ctrl/trajectory.c ではなく、前の壁からのずれ [mm] で決める（ctrl/wall_ctrl.c）。
@@ -156,7 +160,7 @@ static volatile bool s_heading_auto_reset = false;     /* 両側の壁が続い�
 static volatile float s_both_walls_mm = 0.0f;          /* 両側の壁で、まっすぐ・まん中を走れている状態が続いた距離 [mm] */
 static volatile int s_heading_auto_reset_count = 0;    /* 両側の壁で、基準の向きをリセットした回数（control_start() で 0 に戻す。sim で使う） */
 static volatile bool s_heading_hold_active = false;    /* 今、向きを戻しているか（ログ用） */
-static volatile float s_heading_error_deg = 0.0f;      /* 迷路の向きからのずれ [deg]（+ なら左を向いている。ログ用） */
+static volatile float s_heading_error_deg = 0.0f;      /* 目標の向きの、迷路の向きからのずれ [deg]（+ なら左を向いている。ログ用） */
 static volatile float s_heading_hold_omega_deg_s = 0.0f;  /* 向きを戻すために足した角速度（ログ用） */
 static volatile int s_slow_ticks = 0;               /* 「目標よりずっと遅い」が続いた制御周期の数 */
 static volatile int s_stall_ticks = 0;              /* 「ほとんど進んでいない」が続いた制御周期の数 */
@@ -571,8 +575,7 @@ static void update_heading_auto_reset(void)
   }
 }
 
-/* 今、向きを戻すときか（先頭のコメントの「向きを戻す」）。使える壁（s_wall_used）と、斜めの補正で使ったセンサ（s_diag_used）を
- * 決めてから呼ぶ */
+/* 今、向きを戻すときか（先頭のコメントの「向きを戻す」）。使える壁（s_wall_used）を決めてから呼ぶ */
 static bool should_hold_heading(float speed_mm_s)
 {
   if (!s_heading_hold_enabled || s_front_align) {
@@ -583,8 +586,12 @@ static bool should_hold_heading(float speed_mm_s)
   }
   if (s_on_diagonal) {
     if (s_diag_control) {
-      /* 斜めの補正を入れている：柱や壁が見えていないときだけ */
-      return s_diag_used == 0;
+      /* 斜めの補正を入れている：戻さない（ToraNeko の 2026-12-19 の変更から）。
+       * 前は「柱や壁が見えていないときだけ戻す」にしていた。そうすると、柱に近づいて向きを変えても、柱が見えなくなった
+       * とたんに元の向きへ戻してしまい、横にはほとんど戻れない（ToraNeko の実機のログ 20261219-160954 など）。
+       * 斜めでは、クラシックなら柱が 127mm ごとに左右交互に並ぶので、変えた向きを残しておき、寄りすぎたら反対側の柱で押し返す。
+       * 柱が見えないあいだは、ジャイロで向きを保つだけ */
+      return false;
     }
     /* 斜めの補正を切っている：壁を見ないで戻すとき（ターンの調整）だけ */
     return s_hold_without_walls;
@@ -602,7 +609,8 @@ static bool should_hold_heading(float speed_mm_s)
 static float heading_hold_omega_deg_s(void)
 {
   float speed_mm_s = trajectory_get_speed_mm_s();
-  s_heading_error_deg = heading_error_now_deg(imu_get_angle_deg());
+  /* ジャイロの角度ではなく、目標の向きのずれを見る（先頭のコメントの「向きを戻す」） */
+  s_heading_error_deg = heading_error_now_deg(s_target_heading_deg);
   s_heading_hold_active = should_hold_heading(speed_mm_s);
   if (!s_heading_hold_active) {
     s_heading_hold_omega_deg_s = 0.0f;
@@ -683,8 +691,8 @@ static float spin_guard_current_mA(void)
 static float turn_current_mA(void)
 {
   float target_omega = target_omega_deg_s();
-  /* 横の壁の補正・斜めの補正・向きを戻す分（同時には入らない。向きを戻すのは、使える壁や柱がないときだけ）。
-   * wall_omega_deg_s() が使える壁（s_wall_used）を、diag_omega_deg_s() が使ったセンサ（s_diag_used）を決めるので、
+  /* 横の壁の補正・斜めの補正・向きを戻す分（同時には入らない。向きを戻すのは、使える壁がないときだけで、
+   * 斜めの補正を入れているあいだは戻さない）。wall_omega_deg_s() が使える壁（s_wall_used）を決めるので、
    * 向きを戻す分より先に、1 行ずつ順に呼ぶ */
   float wall_deg_s = wall_omega_deg_s();
   float diag_deg_s = diag_omega_deg_s();
@@ -778,7 +786,7 @@ static void record_log(void)
   values.fan_current_mA = fan_get_current_mA();
   values.flags = log_flags();
   if (s_heading_hold_active) {
-    /* 向きを戻しているあいだは、wall_err の列に迷路の向きからのずれ [deg]、wall_out の列に戻す角速度(+ なら右へ)を入れる
+    /* 向きを戻しているあいだは、wall_err の列に目標の向きの、迷路の向きからのずれ [deg]、wall_out の列に戻す角速度(+ なら右へ)を入れる
      * (横の壁の補正は入っていないので、その列はあいている。ToraNeko と同じ) */
     values.wall_error = s_heading_error_deg;
     values.wall_out_deg_s = -s_heading_hold_omega_deg_s;

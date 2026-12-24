@@ -21,9 +21,12 @@
  * ■ 最短走行の動き（モード1 は sys/shortest.c、モード3 は sys/turn_test.c が使う）
  *   発進       ：制御を始めるだけ（動かない）。すぐあとに直進を頼む
  *   直進       ：決めた距離を、最高速まで速くしてから、決めた終わりの速さ（次のターンの速さ）まで遅くして進む
- *   斜めの直進 ：同じ。斜めのあいだは、横の壁に沿って走る補正を入れない（横のセンサが柱や斜めの壁を見るので）
+ *   斜めの直進 ：同じ。斜めのあいだは、横の壁に沿って走る補正を入れない（横のセンサが柱や斜めの壁を見るので）。
+ *                かわりに、前のセンサで柱に近づいたら離れるように曲げる（斜めの補正。ctrl/control.c）
  *   左・右     ：探索と同じスラローム（前距離 → 90° → 後距離）
- *   大回り・斜めのターン：前距離 → スラローム → 後距離。値は config/turn_params.h（ターンの速さで曲がる）
+ *   大回り・斜めのターン：前距離 → スラローム → 後距離。値は config/turn_params.h（ターンの速さで曲がる）。
+ *                斜めの向きで走る前距離（斜め出 45°・135°、V90）・後距離（斜め入り 45°・135°、V90）では、
+ *                斜めの直進と同じく斜めの補正を入れる（2026-12-25。config/run_params.h の DIAG_CONTROL_IN_TURN_ENABLE）
  *   止まる     ：決めた距離を進みながら止まり、モーターの出力を 0 にする
  *
  * ■ 前壁補正（config/run_params.h の FRONT_CORRECTION_*）
@@ -926,7 +929,8 @@ void run_fast_set_diag_correction(bool on)
   s_diag_correction = on;
 }
 
-/* 斜めの直進を始める前・終わったあとに、斜めの直進のしるしと、斜めの補正を入れる・切る（ctrl/control.c）。
+/* 斜めの直進（と、斜めのターンの、斜めの向きで走る前距離・後距離）を始める前・終わったあとに、
+ * 斜めの直進のしるしと、斜めの補正を入れる・切る（ctrl/control.c）。
  * 広いところで走っているとき（ターンの調整）は、斜めの直進のあいだ、壁を見ないで向きを戻す */
 static void set_on_diagonal(bool on)
 {
@@ -939,6 +943,31 @@ static void set_on_diagonal(bool on)
     control_set_diag_control(false);
     control_set_heading_hold_without_walls(false);  /* ターンの前距離・後距離には残さない（最短走行と同じにする） */
   }
+}
+
+/* 斜めのターンの、斜めの向きで走る前距離・後距離で、斜めの補正を入れるか（config/run_params.h の DIAG_CONTROL_IN_TURN_ENABLE）。
+ * 最短走行のときだけ入れる。ターンの調整（広いところ）では、ターンのずれと補正が混ざるので入れない */
+static bool diag_control_in_turn(void)
+{
+  if (DIAG_CONTROL_IN_TURN_ENABLE != 1) {
+    return false;
+  }
+  if (s_open_area) {
+    return false;
+  }
+  return true;
+}
+
+/* 斜めの向きで始まるターンか（前距離を、斜めの向きで走る） */
+static bool starts_on_diagonal(run_fast_turn_t kind)
+{
+  return kind == RUN_FAST_TURN_OUT45 || kind == RUN_FAST_TURN_OUT135 || kind == RUN_FAST_TURN_V90;
+}
+
+/* 斜めの向きで終わるターンか（後距離を、斜めの向きで走る） */
+static bool ends_on_diagonal(run_fast_turn_t kind)
+{
+  return kind == RUN_FAST_TURN_IN45 || kind == RUN_FAST_TURN_IN135 || kind == RUN_FAST_TURN_V90;
 }
 
 /* 最短走行を始める。ジャイロのゼロ点を測り直して、制御とログを始める（機体はまだ動かない） */
@@ -1044,7 +1073,7 @@ typedef struct {
  * 速さが足りないときなど）は、最高角速度を k 倍、角加速度を k² 倍にする（k = 速さ ÷ そのターンの速さ）。
  * こうすると、曲がる形はまったく同じで、かかる時間だけが 1/k 倍になるので、前距離・後距離はそのまま使える
  * （KOGUMA の最初のターンと同じ考え方） */
-static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left)
+static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left, run_fast_turn_t kind)
 {
   if (failsafe_is_stopped()) {
     return;
@@ -1057,8 +1086,18 @@ static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left)
   float pre_mm = turn.pre_mm;
   float post_mm = turn.post_mm;
   control_set_wall_control(false);
+  /* 斜めの向きで走る前距離・後距離では、斜めの直進と同じように斜めの補正を入れる（ToraNeko の 2026-12-18 の変更から）。
+   * 曲がっているあいだは入れない */
+  bool diag_control_pre = starts_on_diagonal(kind) && diag_control_in_turn();
+  bool diag_control_post = ends_on_diagonal(kind) && diag_control_in_turn();
+  if (diag_control_pre) {
+    set_on_diagonal(true);
+  }
   trajectory_start_straight(pre_mm, speed_mm_s, speed_mm_s, SEARCH_ACCEL_MM_S2);
   wait_until_done();
+  if (diag_control_pre) {
+    set_on_diagonal(false);
+  }
   if (failsafe_is_stopped()) {
     return;
   }
@@ -1082,8 +1121,14 @@ static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left)
   if (failsafe_is_stopped()) {
     return;
   }
+  if (diag_control_post) {
+    set_on_diagonal(true);
+  }
   trajectory_start_straight(post_mm, speed_mm_s, speed_mm_s, SEARCH_ACCEL_MM_S2);
   wait_until_done();
+  if (diag_control_post) {
+    set_on_diagonal(false);
+  }
 }
 
 /* 大回り・斜めのターンを、迷路の向きでちょうど終わるように直す(true)・直さない(false)。sys/params.c の turn.fix_heading で決める。
@@ -1369,7 +1414,7 @@ void run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s)
 {
   fast_turn_values_t values = fast_turn_values(turn);
   add_slip_offsets(turn, speed_mm_s, &values);  /* 滑りの分(MK4。係数が 0 なら何も足さない) */
-  fast_turn(speed_mm_s, values, is_left);
+  fast_turn(speed_mm_s, values, is_left, turn);
 }
 
 /* ターンの速さで走っている → 探索と同じスラロームで左 90° */
