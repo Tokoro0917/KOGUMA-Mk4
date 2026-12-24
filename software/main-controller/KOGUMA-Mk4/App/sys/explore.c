@@ -28,6 +28,8 @@
  * ■ 全面探索（No.5・6。2026-11-21。作者の依頼）
  * ゴールに着いたら、まだ見ていない壁がある区画を全部目的地にして（search_set_target_unknown_cells()）、足立法で
  * いちばん近いところへ進むのを繰り返す（run_full_search()）。行けるところがなくなったら、止まらずにスタートへ戻る。
+ * 3 方向が壁の区画（行き止まり）は塞いで見に行かない。塞ぐと、となりも行き止まりになることがあり、連鎖する
+ * （ToraNeko の 2026-12-14 の変更から。2026-12-24。maze/search.c の先頭のコメントの「行き止まりを塞ぐ」）。ゴールとスタートは塞がない。
  * 未知壁探索と違ってダイクストラを使わないので、止まって計算することはない（止まるのは U ターンと横壁合わせのときだけ）。
  * 時間を使いすぎないように、下の「時間で帰る」でやめてスタートへ戻る。
  *
@@ -447,10 +449,11 @@ static explore_result_t scan_unknown_walls(int goal_x, int goal_y, int goal_widt
 /* 全面探索（先頭のコメント）。ゴールの区画の入口の辺に着いたところから呼ぶ。
  * まだ見ていない壁がある区画のうち、いちばん近いところへ進むのを繰り返す。行けるところがなくなったか、
  * 時間の上限をこえたら、EXPLORE_RESULT_DONE を返す（止まらない。このあと、そのままスタートへ戻る）。
- * 動く回数は、ほかの区間と同じく MOVE_LIMIT までにしておく（壁の読み間違いで回り続けないための、念のための上限） */
-static explore_result_t run_full_search(void)
+ * 動く回数は、ほかの区間と同じく MOVE_LIMIT までにしておく（壁の読み間違いで回り続けないための、念のための上限）。
+ * goal_x・goal_y・goal_width・goal_height はゴールの範囲（行き止まりでも塞がない） */
+static explore_result_t run_full_search(int goal_x, int goal_y, int goal_width, int goal_height)
 {
-  search_set_target_unknown_cells();
+  search_set_target_unknown_cells(goal_x, goal_y, goal_width, goal_height);
   for (int move_count = 0; move_count < MOVE_LIMIT; move_count++) {
     if (time_is_up()) {
       return EXPLORE_RESULT_DONE;  /* 時間で帰る（先頭のコメント）。止まらずに、このあとスタートへ向かう */
@@ -612,7 +615,7 @@ explore_result_t explore_run(explore_type_t type, int goal_x, int goal_y, int go
 
   /* 4b. 全面探索 */
   if (type == EXPLORE_FULL && !s_time_up) {
-    result = run_full_search();
+    result = run_full_search(goal_x, goal_y, goal_width, goal_height);
     if (result != EXPLORE_RESULT_DONE) {
       return finish_early(result);
     }
