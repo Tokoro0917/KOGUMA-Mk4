@@ -33,8 +33,8 @@ RUN_SECONDS = 1.0     # run のあと、走っている(state=running)ふりを�
 # turn_test の No. → (ターンの名前, 曲がる角度 [deg])。tools/tune.py と同じ(壁センサで出口を測れるターンだけ)
 TURN_OF_NUMBER = {1: ('big90', 90.0), 2: ('big180', 180.0), 5: ('out45', 45.0), 6: ('out135', 135.0)}
 # にせの機体の滑りの係数(tools/turn_slip.py の式)。tune.py fit がこれを見つければ合っている
-TRUE_CREEP = 0.000015        # 空回り(1000mm/s² で 1.5% 遅く)
-TRUE_SLIP = 0.000004         # 横すべり(1000mm/s² で外へ 0.23°)
+TRUE_CREEP = 0.000002        # 空回り(1000mm/s² で 0.2% 遅く。組 2 の大回り 180° の約 45000mm/s² で 9%)
+TRUE_SLIP = 0.000001         # 横すべり(1000mm/s² で外へ 0.06°。同じく 2.6°)
 NOISE_MM = 0.2               # 測るたびのゆらぎ [mm]
 
 

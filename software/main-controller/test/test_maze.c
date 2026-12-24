@@ -2693,7 +2693,7 @@ void run_fast_diag_straight(float distance_mm, float max_speed_mm_s, float end_s
 }
 
 /* ターンごとの速さ（ctrl/run.c と同じく、config/turn_params.h の *_SPEED_MM_S） */
-/* ターンの値の組（ctrl/run.c と同じ。1：800・600mm/s、2：7 つとも 1000mm/s、3：ゆるいターン 1200・きついターン 1000mm/s） */
+/* ターンの値の組（ctrl/run.c と同じ。組 1〜5 は 1000・2000・2400・2800・3200mm/s） */
 static int s_fast_turn_set = 1;
 void run_fast_set_turn_set(int set)
 {
@@ -2705,98 +2705,105 @@ void run_fast_set_turn_set(int set)
     s_fast_turn_set = 4;
   } else if (set == 5) {
     s_fast_turn_set = 5;
-  } else if (set == 6) {
-    s_fast_turn_set = 6;
   } else {
     s_fast_turn_set = 1;
   }
 }
 
-/* 組 2 のターンの速さ（config/turn_params.h の T1000_…_SPEED_MM_S） */
+/* 組 2 のターンの速さ（config/turn_params.h の T2000_…_SPEED_MM_S） */
 static float turn_speed_set2_mm_s(run_fast_turn_t turn)
 {
   if (turn == RUN_FAST_TURN_BIG90) {
-    return T1000_BIG90_SPEED_MM_S;
+    return T2000_BIG90_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_BIG180) {
-    return T1000_BIG180_SPEED_MM_S;
+    return T2000_BIG180_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_IN45) {
-    return T1000_IN45_SPEED_MM_S;
+    return T2000_IN45_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_IN135) {
-    return T1000_IN135_SPEED_MM_S;
+    return T2000_IN135_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_OUT45) {
-    return T1000_OUT45_SPEED_MM_S;
+    return T2000_OUT45_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_OUT135) {
-    return T1000_OUT135_SPEED_MM_S;
+    return T2000_OUT135_SPEED_MM_S;
   }
-  return T1000_V90_SPEED_MM_S;
+  return T2000_V90_SPEED_MM_S;
 }
 
-/* 組 3 のターンの速さ（ゆるいターンは config/turn_params.h の T1200_…_SPEED_MM_S、きついターンは組 2 と同じ） */
+/* 組 3 のターンの速さ（config/turn_params.h の T2400_…_SPEED_MM_S） */
 static float turn_speed_set3_mm_s(run_fast_turn_t turn)
 {
   if (turn == RUN_FAST_TURN_BIG90) {
-    return T1200_BIG90_SPEED_MM_S;
+    return T2400_BIG90_SPEED_MM_S;
+  }
+  if (turn == RUN_FAST_TURN_BIG180) {
+    return T2400_BIG180_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_IN45) {
-    return T1200_IN45_SPEED_MM_S;
+    return T2400_IN45_SPEED_MM_S;
+  }
+  if (turn == RUN_FAST_TURN_IN135) {
+    return T2400_IN135_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_OUT45) {
-    return T1200_OUT45_SPEED_MM_S;
+    return T2400_OUT45_SPEED_MM_S;
   }
-  return turn_speed_set2_mm_s(turn);
+  if (turn == RUN_FAST_TURN_OUT135) {
+    return T2400_OUT135_SPEED_MM_S;
+  }
+  return T2400_V90_SPEED_MM_S;
 }
 
-/* 組 5 のターンの速さ（config/turn_params.h の T1300_…_SPEED_MM_S） */
+/* 組 4 のターンの速さ（config/turn_params.h の T2800_…_SPEED_MM_S） */
+static float turn_speed_set4_mm_s(run_fast_turn_t turn)
+{
+  if (turn == RUN_FAST_TURN_BIG90) {
+    return T2800_BIG90_SPEED_MM_S;
+  }
+  if (turn == RUN_FAST_TURN_BIG180) {
+    return T2800_BIG180_SPEED_MM_S;
+  }
+  if (turn == RUN_FAST_TURN_IN45) {
+    return T2800_IN45_SPEED_MM_S;
+  }
+  if (turn == RUN_FAST_TURN_IN135) {
+    return T2800_IN135_SPEED_MM_S;
+  }
+  if (turn == RUN_FAST_TURN_OUT45) {
+    return T2800_OUT45_SPEED_MM_S;
+  }
+  if (turn == RUN_FAST_TURN_OUT135) {
+    return T2800_OUT135_SPEED_MM_S;
+  }
+  return T2800_V90_SPEED_MM_S;
+}
+
+/* 組 5 のターンの速さ（config/turn_params.h の T3200_…_SPEED_MM_S） */
 static float turn_speed_set5_mm_s(run_fast_turn_t turn)
 {
   if (turn == RUN_FAST_TURN_BIG90) {
-    return T1300_BIG90_SPEED_MM_S;
+    return T3200_BIG90_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_BIG180) {
-    return T1300_BIG180_SPEED_MM_S;
+    return T3200_BIG180_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_IN45) {
-    return T1300_IN45_SPEED_MM_S;
+    return T3200_IN45_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_IN135) {
-    return T1300_IN135_SPEED_MM_S;
+    return T3200_IN135_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_OUT45) {
-    return T1300_OUT45_SPEED_MM_S;
+    return T3200_OUT45_SPEED_MM_S;
   }
   if (turn == RUN_FAST_TURN_OUT135) {
-    return T1300_OUT135_SPEED_MM_S;
+    return T3200_OUT135_SPEED_MM_S;
   }
-  return T1300_V90_SPEED_MM_S;
-}
-
-/* 組 6 のターンの速さ（config/turn_params.h の T1400_…_SPEED_MM_S） */
-static float turn_speed_set6_mm_s(run_fast_turn_t turn)
-{
-  if (turn == RUN_FAST_TURN_BIG90) {
-    return T1400_BIG90_SPEED_MM_S;
-  }
-  if (turn == RUN_FAST_TURN_BIG180) {
-    return T1400_BIG180_SPEED_MM_S;
-  }
-  if (turn == RUN_FAST_TURN_IN45) {
-    return T1400_IN45_SPEED_MM_S;
-  }
-  if (turn == RUN_FAST_TURN_IN135) {
-    return T1400_IN135_SPEED_MM_S;
-  }
-  if (turn == RUN_FAST_TURN_OUT45) {
-    return T1400_OUT45_SPEED_MM_S;
-  }
-  if (turn == RUN_FAST_TURN_OUT135) {
-    return T1400_OUT135_SPEED_MM_S;
-  }
-  return T1400_V90_SPEED_MM_S;
+  return T3200_V90_SPEED_MM_S;
 }
 
 float run_fast_turn_speed_mm_s(run_fast_turn_t turn)
@@ -2810,14 +2817,8 @@ float run_fast_turn_speed_mm_s(run_fast_turn_t turn)
   if (s_fast_turn_set == 5) {
     return turn_speed_set5_mm_s(turn);
   }
-  if (s_fast_turn_set == 6) {
-    return turn_speed_set6_mm_s(turn);
-  }
   if (s_fast_turn_set == 4) {
-    /* 組 4：ゆるいターンは組 2、きついターンは組 1（ctrl/run.c と同じ） */
-    if (turn == RUN_FAST_TURN_BIG90 || turn == RUN_FAST_TURN_IN45 || turn == RUN_FAST_TURN_OUT45) {
-      return turn_speed_set2_mm_s(turn);
-    }
+    return turn_speed_set4_mm_s(turn);
   }
   if (turn == RUN_FAST_TURN_BIG90) {
     return BIG90_SPEED_MM_S;

@@ -161,14 +161,15 @@ float odometry_get_estimated_speed_mm_s(void)
   return s_fake_speed_mm_s;
 }
 
+static float s_fake_wheel_turn_mm_s = 0.0f;  /* 左右のタイヤの速さの差の半分（+ なら右が速い。ふつうは 0） */
 float odometry_get_left_speed_mm_s(void)
 {
-  return s_fake_speed_mm_s;
+  return s_fake_speed_mm_s - s_fake_wheel_turn_mm_s;
 }
 
 float odometry_get_right_speed_mm_s(void)
 {
-  return s_fake_speed_mm_s;
+  return s_fake_speed_mm_s + s_fake_wheel_turn_mm_s;
 }
 
 /* 仮の吸引ファン：s_fake_fan_v を答える（テストで吸引あり・なしを切り替える） */
@@ -293,9 +294,10 @@ float wall_ctrl_get_front_angle_error(void)
   return 0.0f;
 }
 
+static int s_last_flags = 0;  /* 最後にログへ渡した異常の印 */
 void log_record(log_values_t values)
 {
-  (void)values;
+  s_last_flags = values.flags;
 }
 
 bool failsafe_is_stopped(void)
@@ -655,6 +657,49 @@ static void test_target_heading(void)
   s_fake_angle_deg = 0.0f;
 }
 
+/* 左右のタイヤの差を wheel_turn_mm_s、ジャイロを gyro_dps にして 1 周期まわし、向きの分の電流 [mA] を返す */
+static float turn_current_with_spin(float wheel_turn_mm_s, float gyro_dps)
+{
+  s_fake_wheel_turn_mm_s = wheel_turn_mm_s;
+  s_fake_gyro_dps = gyro_dps;
+  tick(trajectory_get_speed_mm_s());
+  return (s_last_right_v - s_last_left_v) / 2.0f;
+}
+
+/* 9. タイヤの空転の抑え（800mm/s で直進中。ふだんのずれは 50 + 800 × 5% = 90mm/s まで） */
+static void test_spin_guard(void)
+{
+  printf("[9] タイヤの空転の抑え：切ってあれば印だけ、入れると空転を遅くする向きに電流を足す\n");
+  reset();
+  run_up_to(800.0f, 6000.0f);
+
+  /* 切ってある（初め） */
+  control_set_spin_guard(false);
+  float off_mA = turn_current_with_spin(190.0f, 0.0f);
+  check(fabsf(off_mA) < 1.0f, "切ってあれば、空転しても電流は変えない");
+  check(s_last_flags == LOG_FLAG_WHEEL_SPIN, "切ってあっても、ログに空転の印が付く");
+
+  /* 入れる */
+  control_set_spin_guard(true);
+  float left_spin_mA = turn_current_with_spin(190.0f, 0.0f);
+  printf("  ずれ 190mm/s（ふだんのずれ 90 を 100 超えた）：向きの分の電流 %.1fmA\n", left_spin_mA);
+  check(fabsf(left_spin_mA + 100.0f * SPIN_GUARD_GAIN) < 1.0f, "超えた 100mm/s の分だけ、右へ回す向きの電流を足す");
+  float right_spin_mA = turn_current_with_spin(-190.0f, 0.0f);
+  check(fabsf(right_spin_mA - 100.0f * SPIN_GUARD_GAIN) < 1.0f, "逆向きの空転なら、左へ回す向きの電流を足す");
+  float small_mA = turn_current_with_spin(80.0f, 0.0f);
+  check(fabsf(small_mA) < 1.0f, "ふだんのずれ（90mm/s まで）なら何もしない");
+  check(s_last_flags == 0, "ふだんのずれなら、印も付かない");
+
+  /* 機体も同じだけ回っていれば（ジャイロが同じ）、空転ではない。300mm/s ÷ トレッドの半分 = 回る速さ */
+  float same_dps = 300.0f / (TREAD_MM / 2.0f) * 180.0f / 3.14159265f;
+  turn_current_with_spin(300.0f, same_dps);
+  check(s_last_flags == 0, "ジャイロも同じだけ回っていれば、空転と見なさない");
+
+  control_set_spin_guard(false);
+  s_fake_wheel_turn_mm_s = 0.0f;
+  s_fake_gyro_dps = 0.0f;
+}
+
 int main(void)
 {
   test_normal();
@@ -665,6 +710,7 @@ int main(void)
   test_diag_control();
   test_heading_hold();
   test_target_heading();
+  test_spin_guard();
 
   if (s_fail_count == 0) {
     printf("すべて成功\n");

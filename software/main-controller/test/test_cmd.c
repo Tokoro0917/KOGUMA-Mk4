@@ -100,6 +100,8 @@ void boot_enter_bootloader(void) { s_boot_count = s_boot_count + 1; }
 void buzzer_set_mute(bool mute) { s_mute = mute; }
 void current_ctrl_set_limit_mA(float limit_mA) { s_limit_mA = limit_mA; }
 void control_set_use_estimated_speed(bool on) { (void)on; }
+static bool s_spin_guard = false;
+void control_set_spin_guard(bool on) { s_spin_guard = on; }
 static float s_big90_post_mm = 0.0f;
 void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm)
 {
@@ -258,6 +260,9 @@ static void test_set(void)
   check(s_heading_auto_reset, "初めは ctrl.heading_reset 1(両側の壁で基準の向きをリセットする)");
   send("set ctrl.heading_reset 0\n");
   check(!s_heading_auto_reset, "ctrl.heading_reset 0 で、リセットしない(ctrl/run.c に渡る)");
+  check(!s_spin_guard, "初めは ctrl.spin_guard 0(空転の抑えは切)");
+  send("set ctrl.spin_guard 1\n");
+  check(s_spin_guard, "ctrl.spin_guard 1 で、空転の抑えを入れる(ctrl/control.c に渡る)");
   send("set imu.gyro_scale 1.012\n");
   check(fabsf(s_gyro_scale - 1.012f) < 1e-6f, "imu.gyro_scale がジャイロに渡る");
   send("set imu.gyro_scale 1.2\n");

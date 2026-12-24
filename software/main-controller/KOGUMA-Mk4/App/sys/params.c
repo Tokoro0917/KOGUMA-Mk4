@@ -55,7 +55,7 @@ static const param_entry_t s_params[PARAM_COUNT] = {
   {"log.div_ms", 0.0f, 0.0f, 100.0f, "run log interval [ms] (0 = default of each run)"},
   {"link.auto_send", 1.0f, 0.0f, 1.0f, "1 = send log after each run when BLE is connected"},
   {"ctrl.use_accel", 0.0f, 0.0f, 1.0f, "1 = speed feedback uses encoder + accelerometer (complementary filter)"},
-  {"turn.test_set", (float)TURN_TEST_TURN_SET, 1.0f, 6.0f, "turn set for mode 3 (turn test)"},
+  {"turn.test_set", (float)TURN_TEST_TURN_SET, 1.0f, 5.0f, "turn set for mode 3 (turn test)"},
   {"turn.big90.pre_mm", 0.0f, -30.0f, 30.0f, "added to the big90 pre straight [mm]"},
   {"turn.big90.post_mm", 0.0f, -30.0f, 30.0f, "added to the big90 post straight [mm]"},
   {"turn.big180.pre_mm", 0.0f, -30.0f, 30.0f, "added to the big180 pre straight [mm]"},
@@ -75,6 +75,7 @@ static const param_entry_t s_params[PARAM_COUNT] = {
   {"ctrl.heading_reset", 1.0f, 0.0f, 1.0f, "1 = reset the heading reference while running between two walls (explore and fast run)"},
   {"slip.creep", 0.0f, -0.0001f, 0.0001f, "turn creep coefficient (tools/tune.py fit)"},
   {"slip.angle", 0.0f, -0.0001f, 0.0001f, "turn slip angle coefficient [rad/(mm/s2)] (tools/tune.py fit)"},
+  {"ctrl.spin_guard", 0.0f, 0.0f, 1.0f, "1 = reduce the turning current when the wheels spin (encoder and gyro disagree)"},
 };
 
 static float s_values[PARAM_COUNT];   /* 今の値 */
@@ -177,6 +178,7 @@ void params_apply(void)
   buzzer_set_mute(s_values[PARAM_BUZZER_MUTE] > 0.5f);
   current_ctrl_set_limit_mA(s_values[PARAM_CURRENT_LIMIT_MA]);
   control_set_use_estimated_speed(s_values[PARAM_CTRL_USE_ACCEL] > 0.5f);
+  control_set_spin_guard(s_values[PARAM_CTRL_SPIN_GUARD] > 0.5f);
   /* ターンごとの前距離・後距離に足す分(ctrl/run.c。並びは run_fast_turn_t と同じ) */
   run_fast_set_turn_extra(RUN_FAST_TURN_BIG90, s_values[PARAM_TURN_BIG90_PRE_MM], s_values[PARAM_TURN_BIG90_POST_MM]);
   run_fast_set_turn_extra(RUN_FAST_TURN_BIG180, s_values[PARAM_TURN_BIG180_PRE_MM], s_values[PARAM_TURN_BIG180_POST_MM]);

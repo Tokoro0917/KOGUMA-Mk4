@@ -18,7 +18,7 @@ typedef enum {
   PARAM_LOG_DIV_MS,           /* 走行ログの間隔 [ms](0 なら、走り方ごとに決めた間隔) */
   PARAM_LINK_AUTO_SEND,       /* BLE でつながっていれば、走り終わりにログを送る(1)・送らない(0) */
   PARAM_CTRL_USE_ACCEL,       /* 速さのフィードバックに IMU の加速度と合わせた速さを使う(1)・エンコーダだけ(0) */
-  PARAM_TURN_TEST_SET,        /* モード3(ターンの調整)で走らせるターンの組(1〜6。config/turn_params.h の TURN_TEST_TURN_SET の代わり) */
+  PARAM_TURN_TEST_SET,        /* モード3(ターンの調整)で走らせるターンの組(1〜5。config/turn_params.h の TURN_TEST_TURN_SET の代わり) */
   PARAM_TURN_BIG90_PRE_MM,  /* 大回り 90° の前距離に足す分 [mm] */
   PARAM_TURN_BIG90_POST_MM, /* 大回り 90° の後距離に足す分 [mm] */
   PARAM_TURN_BIG180_PRE_MM,  /* 大回り 180° の前距離に足す分 [mm] */
@@ -38,6 +38,7 @@ typedef enum {
   PARAM_CTRL_HEADING_RESET,  /* 探索と最短走行で、両側の壁が続いたら基準の向きをリセットする(1)・しない(0)。ctrl/control.c */
   PARAM_SLIP_CREEP,       /* ターンの空回りの係数(ctrl/turn_slip.c。tools/tune.py fit が決める。0 なら直さない) */
   PARAM_SLIP_ANGLE,       /* ターンの横すべりの係数 [rad/(mm/s²)](同じ) */
+  PARAM_CTRL_SPIN_GUARD,  /* タイヤの空転の抑えを入れる(1)・入れない(0)。ctrl/control.c */
   PARAM_COUNT                 /* 値の数(いちばん最後に置く) */
 } param_id_t;
 
