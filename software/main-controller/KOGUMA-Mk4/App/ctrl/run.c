@@ -648,7 +648,7 @@ static align_state_t get_align_state(void)
 }
 
 /* 前壁合わせを 1 回終えたときに、回数・合わなかった回数・かかった時間・終わったときのずれを覚える（モード7 No.1 の結果に出す）。
- * end_state は終わったときの状態（ALIGN_STATE_MOVING なら、ALIGN_TIME_MAX_MS の時間切れか、フェイルセーフで止まった） */
+ * end_state は終わったときの状態（ALIGN_STATE_MOVING なら、ALIGN_TIME_MAX_MS の時間切れか、回りすぎか、フェイルセーフで止まった） */
 static void record_align_result(align_state_t end_state, uint32_t start_ms)
 {
   s_align_count = s_align_count + 1;
@@ -681,7 +681,8 @@ static void record_align_result(align_state_t end_state, uint32_t start_ms)
  *      動かないまま ALIGN_LIMIT_GIVE_UP_MS 続いたら、これ以上は直せないので、あきらめて終わる
  *      （その状態になり始めたときの位置と向きを覚えておき、そこから動いたら、そこから数え直す）
  *      （ただし、始めてから ALIGN_MIN_TIME_MS たつまでは終わらない）
- *   3. ALIGN_TIME_MAX_MS たっても終わらなければ、あきらめて終わる（合わなかった回数を数える）
+ *   3. ALIGN_TIME_MAX_MS たっても終わらないか、始めた向きから ALIGN_TURN_LIMIT_DEG より回ったら、
+ *      あきらめて終わる（合わなかった回数を数える）
  * 合ったら true を返す */
 bool run_front_align(void)
 {
@@ -690,11 +691,12 @@ bool run_front_align(void)
   }
   control_set_front_align(true);
   uint32_t start_ms = timebase_get_ms();
+  float start_deg = imu_get_angle_deg();         /* 始めたときの向き [deg] */
   align_state_t last_state = ALIGN_STATE_MOVING;  /* 1 つ前に見たときの状態 */
   uint32_t state_since_ms = start_ms;            /* 今の状態が続き始めた時刻 */
   float state_since_mm = 0.0f;                   /* そのときの走った距離 [mm] */
   float state_since_deg = 0.0f;                  /* そのときの向き [deg] */
-  align_state_t end_state = ALIGN_STATE_MOVING;  /* 終わったときの状態（MOVING のままなら時間切れ） */
+  align_state_t end_state = ALIGN_STATE_MOVING;  /* 終わったときの状態（MOVING のままなら時間切れか回りすぎ） */
   while (true) {
     if (failsafe_is_stopped()) {
       break;
@@ -703,6 +705,9 @@ bool run_front_align(void)
     uint32_t elapsed_ms = now_ms - start_ms;
     if (elapsed_ms >= ALIGN_TIME_MAX_MS) {
       break;  /* 上限まで続けても合わなかった */
+    }
+    if (fabsf(imu_get_angle_deg() - start_deg) > ALIGN_TURN_LIMIT_DEG) {
+      break;  /* 回りすぎた。前に壁がないのに合わせようとしている */
     }
     align_state_t state = get_align_state();
     if (state != ALIGN_STATE_MOVING) {
@@ -734,6 +739,19 @@ bool run_front_align(void)
   return false;
 }
 
+/* 前壁合わせに使える、近い前の壁があるか。壁あり・なしのしきい値だけだと、開いている向きの遠くの壁を「ある」と読むことがあるので、
+ * 目標より ALIGN_WALL_FAR_MM より遠い壁は使わない（ずれは、近すぎるときが +） */
+static bool has_near_front_wall(void)
+{
+  if (!wall_ctrl_has_wall_front()) {
+    return false;
+  }
+  if (wall_ctrl_get_front_distance_error() < -ALIGN_WALL_FAR_MM) {
+    return false;
+  }
+  return true;
+}
+
 /* 前に壁があれば前壁合わせをして、直した向きを、まっすぐの向きにし直す（止まっているときに呼ぶ） */
 static void align_if_front_wall(void)
 {
@@ -741,7 +759,7 @@ static void align_if_front_wall(void)
   if (failsafe_is_stopped()) {
     return;
   }
-  if (wall_ctrl_has_wall_front()) {
+  if (has_near_front_wall()) {
     run_front_align();
     if (failsafe_is_stopped()) {
       return;

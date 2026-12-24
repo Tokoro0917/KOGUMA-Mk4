@@ -83,6 +83,7 @@ test: test_maze test_mode test_output test_flash test_trajectory test_wall_dist 
 	./sim_control --slip --spin-guard
 	./sim_maze
 	./sim_maze --sensor-noise 0.1 --front-drift 1.02 0.98
+	./sim_maze --sensor-noise 0.3 --sensor-scale 1.25
 	./sim_maze --align
 	./sim_maze --align --sensor-scale 0.9
 	./sim_maze --align --sensor-scale 1.1
