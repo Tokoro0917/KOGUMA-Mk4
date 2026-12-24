@@ -116,7 +116,7 @@ def test_places(tables):
               'center の記録があれば、まん中の値は測ったほうだけを出す')
         check('#define LEFT_WALL_CONTROL_MIN  700\n' in output and '#define RIGHT_WALL_CONTROL_MIN 560\n' in output,
               '補正に使う下限は、まん中の値の 7 割')
-        check('#define FRONT_LEFT_REFERENCE  3000\n' in output and '#define FRONT_RIGHT_REFERENCE 3100\n' in output,
+        check('#define WALL_HOME_CENTER_FRONT_LEFT  3000\n' in output and '#define WALL_HOME_CENTER_FRONT_RIGHT 3100\n' in output,
               'front の記録から、前壁合わせの目標を出す')
         check(f'#define LEFT_POINT_COUNT {len(tables["L"][0])}\n' in output, '表の点の数は変わらない(表には混ぜない)')
 

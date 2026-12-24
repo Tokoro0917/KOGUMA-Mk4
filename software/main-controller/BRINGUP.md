@@ -146,7 +146,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 | 4 | ジャイロ | 向き・倍率 | 7 章の 2・3 | 左へ 10 回転で 3600 ± 4°、右へも −3600 ± 4° |
 | 5 | エンコーダ | タイヤの直径 | 10 章の 2 | 走り直して、ものさしと `encoder` の差が 1mm まで |
 | 6 | 壁センサ | 距離の表、家の値 | 10 章の 4 | `wall_table.py --check` が「全部 OK」、家の迷路で倍率 0.95〜1.05 |
-| 7 | 壁センサ | まん中の目標 | 10 章の 4(モード7 No.3) | `raw` と `home` の差が 5% まで。走ってまん中に戻る |
+| 7 | 壁センサ | まん中の目標、前壁合わせの目標 | 10 章の 4(モード7 No.3・4) | `raw` と `home` の差が 5% まで。走ってまん中に戻る |
 
 向き(1・2)がまちがっていたら、`#define` の 1 と −1 を入れ替えて、4 章で書き直します。倍率(3)は `set` で入れます。
 
@@ -225,7 +225,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    今の値は、どれも ToraNeko のもの(仮)。測って、入れて、合っているかを確かめるまでを 1 組でやる。
 
    **測る**
-   1. **補正を元に戻す**: `python tools/mouse.py --port COM5 send "run 7 4" --until "#END WALLREF" --seconds 10`(モード7 No.4。倍率を 1 にする)。よい: `CENTER` の `scale` が 4 つとも 1.0000
+   1. **補正を元に戻す**: `python tools/mouse.py --port COM5 send "run 7 5" --until "#END FRONTREF" --seconds 10`(モード7 No.5。倍率を 1、目標を家の値にする)。よい: `CENTER` の `scale` が 4 つとも 1.0000
    2. **距離を変えて測る**: 機体を右の壁まで 104mm に置き、`python tools/mouse.py --port COM5 sensor "R 104mm"` → 機体に触らずに、前センサへ手をかざして離す。`[保存しました] logs/…_sensor_R-104mm.txt` と出れば成功
       - 横(`R`・`L`)の距離は、**機体の中心線から壁まで**。区画のまん中が 84mm なので、まん中から左へ 20mm ずらすと `R 104mm`。左右に壁、前はあける。56・68・80・92・104・116・128mm の 7 点
       - 前(`F`。左前と右前をいっしょに測る)の距離は、**タイヤの軸から壁まで**。フレームの前の端は軸の 50mm 前なので、すき間 + 50mm(すき間 54mm なら `F 104mm`)。68・80・92・104・134・146・158・170・182・194・206・218mm の 12 点。遠いほう(134mm から)は左右にも壁を置く
@@ -240,7 +240,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    1. `python tools/wall_table.py` → 入れる値が全部出る。「注意」が出たら、その点を測り直す。センサを付け直す前の古いファイルがあれば、新しいものだけを渡す(例: `logs/20270105-*_sensor_*.txt`)
    2. `git logs` で送って、Claude に「壁センサの値を入れて」と頼む。Claude が次を直し、シミュレーションで壁のしきい値(`ctrl/wall_ctrl.h` の `*_WALL_THRESHOLD`)も決め直す
       - `ctrl/wall_dist.c` の表、`config/ctrl_gains.h` の `WALL_KP`・`WALL_KD`・`HEADING_RESET_WALL_ERROR_MAX`・`HEADING_RESET_WALL_RATE_MAX`(1mm ずれたときに曲げる強さを、シミュレーションで走れている今の強さにそろえる)
-      - `ctrl/wall_ctrl.h` の `WALL_HOME_EDGE_*`・`WALL_HOME_CENTER_*`、`ctrl/wall_ctrl.c` の `FRONT_LEFT_REFERENCE`・`FRONT_RIGHT_REFERENCE`・`LEFT_WALL_CONTROL_MIN`・`RIGHT_WALL_CONTROL_MIN`
+      - `ctrl/wall_ctrl.h` の `WALL_HOME_EDGE_*`・`WALL_HOME_CENTER_*`(前壁合わせの `WALL_HOME_CENTER_FRONT_*` も)、`ctrl/wall_ctrl.c` の `LEFT_WALL_CONTROL_MIN`・`RIGHT_WALL_CONTROL_MIN`
    3. ビルドして、4 章のやり方で書き込む
 
    **確かめる**
@@ -248,14 +248,16 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
       - 例: `python tools/mouse.py --port COM5 sensor "check R 84mm"`
       - `python tools/wall_table.py --check` → 差の表が出る。よい: 「全部 OK」(目安は、横 2mm・前 5mm まで)
       - NG なら、置き方を見直してもう一度。それでも NG なら、その近くの距離の点を測り直す
-   2. **倍率の基準が合っているか**: `edge` と同じ所に置いて `python tools/mouse.py --port COM5 send "run 7 2" --until "#END WALLREF" --seconds 10`(モード7 No.2。2 秒待って測るので、触らない)
+   2. **倍率の基準が合っているか**: `edge` と同じ所に置いて `python tools/mouse.py --port COM5 send "run 7 2" --until "#END FRONTREF" --seconds 10`(モード7 No.2。2 秒待って測るので、触らない)
       - よい: 家の迷路なら、`CENTER` の `scale` が 4 つとも 0.95〜1.05。外れたら、`edge` の置き方か、入れた値を見直す
       - 見たら、測る の 1 と同じ命令で元に戻す(家では倍率 1 で使う。大会の会場では、No.2 で測った倍率をそのまま使う)
-   3. **まん中の目標を入れる**: `center` と同じ所に置いて `python tools/mouse.py --port COM5 send "run 7 3" --until "#END WALLREF" --seconds 10`(モード7 No.3)
+   3. **まん中の目標を入れる**: `center` と同じ所に置いて `python tools/mouse.py --port COM5 send "run 7 3" --until "#END FRONTREF" --seconds 10`(モード7 No.3)
       - よい: `WALLREF set=1` で、`raw` と `home` の差が 5% まで
       - ここが合っていないと、まん中からずれた所を走る(シミュレーションでは柱に当たる数が増えた。README の表)
-   4. **壁のあり・なし**: モード5 No.1 で、壁を 1 枚ずつ置いたり外したりする。よい: 置いた壁の LED だけが点く(左は LED1・2、前は LED3〜5、右は LED6・7)。`edge` の所(壁を見る所)で見る
-   5. **走って効いているか**: 次の 5 の「壁に沿って直進」と「壁合わせ」
+   4. **前壁合わせの目標を入れる**: `front` と同じ所に置いて `python tools/mouse.py --port COM5 send "run 7 4" --until "#END FRONTREF" --seconds 10`(モード7 No.4)
+      - よい: `FRONTREF set=1` で、`raw` と `home` の差が 5% まで
+   5. **壁のあり・なし**: モード5 No.1 で、壁を 1 枚ずつ置いたり外したりする。よい: 置いた壁の LED だけが点く(左は LED1・2、前は LED3〜5、右は LED6・7)。`edge` の所(壁を見る所)で見る
+   6. **走って効いているか**: 次の 5 の「壁に沿って直進」と「壁合わせ」
 5. **探索**: いきなり迷路を走らせず、動きを 1 つずつ見てから、小さい迷路で走らせる
    1. **壁に沿って直進**: モード6 No.2(左右に壁がある 4 区画の通路。少し左か右に寄せて置く)。よい: まん中に戻って、ゆれずに走る
    2. **壁合わせ**: モード2 No.4(前に壁がある区画のまん中に、少し斜めに置く)。前センサが壁を手と読んで LED が全部点くので、**スイッチを押して離す**と 1 秒後に始まる(点かなければ、1 秒以上押してから離す)。よい: まっすぐ、まん中に直る
@@ -263,7 +265,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
    4. **U ターン**: モード2 No.2(前の区画を行き止まりにする)。よい: 元の区画のまん中に、反対を向いて戻る
    5. どれかがずれたら、先へ進まず、`python tools/mouse.py --port COM5 log` で取ったログを Claude に見せる
    6. **小さい迷路を作り、ゴールを入れる**。ゴールは 2 × 2 区画で、初めは迷路の中央 (7,7) なので、そのままでは「道がない」になる。4 × 4 の迷路なら、奥の右の 4 区画 = 左下が (2,2)
-      - モード7 で、No.0 から右タイヤを 2 段戻す(No.14)→ スイッチで決定 → 手をかざして離す
+      - モード7 で、No.0 から右タイヤを 2 段戻す(No.14)→ スイッチで決定(手はかざさない)
       - 全部の LED が 1 回点滅したら x、2 回点滅したら y。右タイヤで数を変え、スイッチで決める。数は LED3〜7 に 2 進数で出る(左から 16・8・4・2・1。**2 は LED6 だけ**)
       - よい: 「うまくいった」の合図(3000Hz の短い音)。「できなかった」(500Hz の長い音、外側の 4 個が速く点滅)のあと、また 1 回点滅したら、使えない位置なので x から入れ直す
       - 16 × 16 の迷路で走る前に、(7,7) に戻す(**7 は LED5・6・7**)

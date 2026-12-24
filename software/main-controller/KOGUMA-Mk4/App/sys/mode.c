@@ -6,7 +6,8 @@
  * ■ 流れ（mode_run_once() の 1 回ぶん）
  *   1. 左タイヤでモード、右タイヤで No. を選ぶ。スイッチで決定する
  *   2. スタート待ち（前センサに手をかざして離すと、1 秒後に始まる。スイッチで 1 に戻る）。
- *      センサ値の表示（モード5 No.1）と壁までの距離の表示（No.3）は、前センサの値を見たいので、スタート待ちをせずにすぐ始める
+ *      センサ値の表示（モード5 No.1）と壁までの距離の表示（No.3）は、前センサの値を見たいので、スタート待ちをせずにすぐ始める。
+ *      モード7（出力と設定）も、どの No. もスタート待ちをしない（動かないので。ToraNeko の 2026-12-15 の変更から。2026-12-24）
  *   3. 選んだモードを走らせる。終わったら、同じモード・No. のまま 1 に戻る
  *      （最後まで走れたら「うまくいった」、フェイルセーフならスイッチで解除するまで待ち、道がなくなったら「できなかった」を出す）
  *   1 に戻るときは、どの道からでも（スタート待ちで取り消したとき、センサ値の表示を終えたとき、走り終わったとき、
@@ -53,7 +54,8 @@
  *   モード7 No.2     倍率合わせ（区画の境目で測って、感度の倍率を Flash に保存する。置いた位置がずれないように、
  *                    スタート待ちをせず、決定してから 2 秒後に測る）
  *   モード7 No.3     壁制御の目標（区画の中心で測って、横の壁に沿う補正の目標を Flash に保存する。No.2 と同じく 2 秒後に測る）
- *   モード7 No.4     倍率と壁制御の目標を元に戻す（倍率 1、目標は家の値にして保存する。決定するとすぐ）
+ *   モード7 No.4     前壁合わせの目標（3 方に壁がある区画の中心で測って、前壁合わせの目標を Flash に保存する。同じく 2 秒後に測る。2026-12-24）
+ *   モード7 No.5     倍率と 2 つの目標を元に戻す（倍率 1、目標は家の値にして保存する。2026-12-24 に No.4 から移した。番号は ToraNeko と同じ）
  *   モード7 No.14    ゴールの位置を入れる
  *   モード7 No.15    迷路呼び出し（Flash に保存した迷路を RAM に戻す）
  *   （ゴールの位置と迷路呼び出しは、2026-11-11 に作者の案で No.14・15 へ移し、あいたところを詰めた）
@@ -100,7 +102,7 @@ void mode_init(void)
   ui_init();
   maze_map_init();
   goal_init();
-  venue_init();  /* Flash に保存した会場ごとの感度の倍率と、壁制御の目標を読む */
+  venue_init();  /* Flash に保存した会場ごとの感度の倍率と、2 つの目標を読む */
   s_mode = 0;
   s_number = 0;
 }
@@ -163,8 +165,8 @@ bool mode_has_action(int mode, int number)
     return false;
   }
   if (mode == 7) {
-    if (number >= 1 && number <= 4) {
-      return true;  /* ログ出力、倍率合わせ、壁制御の目標、元に戻す */
+    if (number >= 1 && number <= 5) {
+      return true;  /* ログ出力、倍率合わせ、壁制御の目標、前壁合わせの目標、元に戻す */
     }
     if (number == 14 || number == 15) {
       return true;  /* ゴールの位置、迷路呼び出し */
@@ -315,8 +317,14 @@ static int input_goal_value(int value, int value_max)
  * 使えない位置（スタートの区画を含む）なら、保存せずに x の入力に戻る */
 static void input_goal(void)
 {
+  bool first_time = true;
   while (true) {
-    ui_blink_all(1);  /* x の入力 */
+    /* x の入力の合図（1 回の点滅）。最初は、決定の合図（select_mode() の 1 回の点滅）が、そのまま x の入力の合図になるので
+     * 点滅させない（スタート待ちをしないので、続けて点滅させると 2 回に見え、y の入力の合図と同じになるため） */
+    if (!first_time) {
+      ui_blink_all(1);  /* 使えない位置を入れて、x の入力に戻ったとき */
+    }
+    first_time = false;
     int goal_x = input_goal_value(goal_get_x(), GOAL_X_MAX);
     ui_blink_all(2);  /* y の入力 */
     int goal_y = input_goal_value(goal_get_y(), GOAL_Y_MAX);
@@ -344,16 +352,25 @@ static void load_maze(void)
   }
 }
 
-/* 出力と設定（No.1 ログ出力、No.14 ゴールの位置、No.15 迷路呼び出し。No.2〜4 はスタート待ちをしないので mode_run_once() で呼ぶ） */
+/* 出力と設定（モード7。No.1 ログ出力、No.2 倍率合わせ、No.3 壁制御の目標、No.4 前壁合わせの目標、No.5 元に戻す、
+ * No.14 ゴールの位置、No.15 迷路呼び出し）。どれもスタート待ちをせずに、mode_run_once() から呼ぶ */
 static void run_setting(int number)
 {
   if (number == 1) {
     adjust_print_last_result();  /* 最後に走らせた調整の動きの結果（走ったときはケーブルを挿していないので、ここで出す） */
     sensor_record_print();       /* 最後に測ったセンサ値の記録（モード5 No.2） */
     turn_test_print_last_result();  /* 最後に走らせたターンの出口のずれ（モード3 No.1〜7。sys/turn_test.c） */
-    venue_print();               /* 今の会場ごとの感度の倍率と、壁制御の目標（モード7 No.2・3） */
+    venue_print();               /* 今の会場ごとの感度の倍率と、2 つの目標（モード7 No.2〜4） */
     output_all(goal_get_x(), goal_get_y());
     ui_signal_ok();  /* 出し終わった */
+  } else if (number == 2) {
+    venue_measure_scale_run();  /* 置いた位置がずれないように、手をかざさない（決定して 2 秒後に測る） */
+  } else if (number == 3) {
+    venue_measure_reference_run();  /* 同じ */
+  } else if (number == 4) {
+    venue_measure_front_reference_run();  /* 同じ */
+  } else if (number == 5) {
+    venue_reset_run();
   } else if (number == 14) {
     input_goal();
   } else if (number == 15) {
@@ -404,8 +421,6 @@ static void run_selected(void)
     encoder_check_run();
   } else if (s_mode == 6 && s_number == 6) {
     adjust_straight_long();
-  } else if (s_mode == 7) {
-    run_setting(s_number);
   }
 }
 
@@ -457,12 +472,8 @@ void mode_run_once(void)
     sensor_view_run();  /* スタート待ちをしない */
   } else if (s_mode == 5 && s_number == 3) {
     sensor_view_distance_run();  /* スタート待ちをしない（前センサの値を見たいので） */
-  } else if (s_mode == 7 && s_number == 2) {
-    venue_measure_scale_run();  /* スタート待ちをしない（手をかざすと、置いた位置がずれやすい） */
-  } else if (s_mode == 7 && s_number == 3) {
-    venue_measure_reference_run();  /* 同じ */
-  } else if (s_mode == 7 && s_number == 4) {
-    venue_reset_run();  /* スタート待ちをしない（動かないので） */
+  } else if (s_mode == 7) {
+    run_setting(s_number);  /* 出力と設定は、どの No. もスタート待ちをしない（動かないので） */
   } else if (ui_wait_start(s_mode, s_number)) {
     cmd_set_running(true);
     run_selected();

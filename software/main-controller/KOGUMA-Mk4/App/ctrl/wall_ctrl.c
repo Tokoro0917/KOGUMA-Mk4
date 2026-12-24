@@ -71,9 +71,11 @@
 /* 区画のまん中にいるときの、前のセンサの値。前壁合わせの目標。
  * 2026-11-02 に、センサを付け直してから、3 枚とも壁ありの区画のまん中で、センサ値の記録（モード5 No.2）で 1 秒の平均を測った値
  * （左前 3333.7、右前 3391.8。付け直す前は 3244・3240）。
- * 2026-11-21 の大会の会場で、作者が 3289・3304 に直した */
-#define FRONT_LEFT_REFERENCE  3289
-#define FRONT_RIGHT_REFERENCE 3304
+ * 2026-11-21 の大会の会場で、作者が 3289・3304 に直した（ここまで ToraNeko の値）。
+ * 会場では、区画の中心に置いて測った値を目標にできる（モード7 No.4。下の front_reference_left()）。
+ * ここの値は、会場で測っていないときに使う、家の迷路の値 */
+#define FRONT_LEFT_REFERENCE  WALL_HOME_CENTER_FRONT_LEFT   /* 3289（ctrl/wall_ctrl.h） */
+#define FRONT_RIGHT_REFERENCE WALL_HOME_CENTER_FRONT_RIGHT  /* 3304 */
 
 /* 横の壁からのずれの上限（センサの値の差。約 2mm 分）。急に大きく曲げないようにする */
 #define SIDE_ERROR_LIMIT 600.0f
@@ -165,6 +167,69 @@ static float wall_reference_right(void)
     return s_reference_right_raw / s_scale_right;
   }
   return RIGHT_WALL_REFERENCE;
+}
+
+/* 前壁合わせの目標（wall_ctrl.h の front_reference_t）。会場で測った値（そのままの値）。
+ * メインの処理（モード7 No.4、電源を入れたとき）で書き、制御周期の割り込みでも読むので volatile にする */
+static volatile bool s_front_reference_is_set = false;
+static volatile float s_front_reference_left_raw = 0.0f;
+static volatile float s_front_reference_right_raw = 0.0f;
+
+/* 前壁合わせの目標を、会場で測った値にする（is_set が false なら、家の値に戻す） */
+void wall_ctrl_set_front_reference(front_reference_t reference)
+{
+  s_front_reference_is_set = reference.is_set;
+  s_front_reference_left_raw = reference.front_left;
+  s_front_reference_right_raw = reference.front_right;
+}
+
+/* 今の前壁合わせの目標（会場で測った値） */
+front_reference_t wall_ctrl_get_front_reference(void)
+{
+  front_reference_t reference;
+  reference.is_set = s_front_reference_is_set;
+  reference.front_left = s_front_reference_left_raw;
+  reference.front_right = s_front_reference_right_raw;
+  return reference;
+}
+
+/* 前壁合わせで使う、目標の値（左前・右前）。
+ * 会場で測った目標があるときは、目標も今の値も、倍率で割らない「そのままの値」で比べる（下の align_front_left_value()）。
+ * 同じ会場・同じ機体で測った値どうしなので、倍率で直す必要がない。倍率（モード7 No.2）は前の壁から遠いところで決めるので、
+ * 近いところの値では合わないことがある（ToraNeko の 2026-12-16 の直しから。倍率で割った目標が距離の表の端を超えて、
+ * 右前のずれがわからなくなっていた）。
+ * 会場で測った目標がないときは、倍率で割った値と、家の値で比べる */
+static float front_reference_left(void)
+{
+  if (s_front_reference_is_set) {
+    return s_front_reference_left_raw;
+  }
+  return FRONT_LEFT_REFERENCE;
+}
+
+static float front_reference_right(void)
+{
+  if (s_front_reference_is_set) {
+    return s_front_reference_right_raw;
+  }
+  return FRONT_RIGHT_REFERENCE;
+}
+
+/* 前壁合わせで使う、今の値（左前・右前） */
+static int32_t align_front_left_value(void)
+{
+  if (s_front_reference_is_set) {
+    return wall_ctrl_get_front_left_raw();
+  }
+  return wall_ctrl_get_front_left();
+}
+
+static int32_t align_front_right_value(void)
+{
+  if (s_front_reference_is_set) {
+    return wall_ctrl_get_front_right_raw();
+  }
+  return wall_ctrl_get_front_right();
 }
 
 /* そのままの値 raw_value を、倍率 scale で割って、表を作った迷路での値に直す（小数は切り捨てて整数にする） */
@@ -483,8 +548,8 @@ int wall_ctrl_get_diag_used(void)
 /* 前の壁との距離のずれ（+ なら近すぎる）。左前と右前の、目標との差の平均 */
 float wall_ctrl_get_front_distance_error(void)
 {
-  float left_error = wall_ctrl_get_front_left() - FRONT_LEFT_REFERENCE;
-  float right_error = wall_ctrl_get_front_right() - FRONT_RIGHT_REFERENCE;
+  float left_error = align_front_left_value() - front_reference_left();
+  float right_error = align_front_right_value() - front_reference_right();
   return (left_error + right_error) / 2.0f;
 }
 
@@ -492,8 +557,8 @@ float wall_ctrl_get_front_distance_error(void)
  * 機体が右を向くと、左前のセンサが壁に近づき、右前のセンサが遠ざかるので、左前の差 − 右前の差 が + になる */
 float wall_ctrl_get_front_angle_error(void)
 {
-  float left_error = wall_ctrl_get_front_left() - FRONT_LEFT_REFERENCE;
-  float right_error = wall_ctrl_get_front_right() - FRONT_RIGHT_REFERENCE;
+  float left_error = align_front_left_value() - front_reference_left();
+  float right_error = align_front_right_value() - front_reference_right();
   return left_error - right_error;
 }
 

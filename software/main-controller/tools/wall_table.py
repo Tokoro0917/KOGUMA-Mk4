@@ -34,8 +34,8 @@ ToraNeko.Mk3 の software/main-controller/tools/wall_table.py から(2026-11-29)
   3. 区画のまん中(84mm)の値(左と右)。家の迷路の壁制御の目標(App/ctrl/wall_ctrl.h の WALL_HOME_CENTER_LEFT・RIGHT)の候補。
      center で測った記録があれば、表から計算せずに、その値を出す。
      会場では、モード7 No.3 で測った値を使う(BRINGUP.md の 10 章)。
-  4. edge・center・front で測った記録があれば、家の値(wall_ctrl.h の WALL_HOME_EDGE_*、wall_ctrl.c の
-     FRONT_*_REFERENCE・*_WALL_CONTROL_MIN)。2026-12-24 に足した。
+  4. edge・center・front で測った記録があれば、家の値(wall_ctrl.h の WALL_HOME_EDGE_*・
+     WALL_HOME_CENTER_FRONT_*、wall_ctrl.c の *_WALL_CONTROL_MIN)。2026-12-24 に足した。
 
 ■ 確かめ方(--check。2026-12-24)
   新しい表を機体に入れたあと、表を作るのに使っていない距離に置いて、メモを「check R 84mm」のように書いて測る。
@@ -176,9 +176,9 @@ def print_place_results(places):
         print()
     front = places["front"]
     if "FL" in front and "FR" in front:
-        print("/* ---- 前壁合わせの目標(App/ctrl/wall_ctrl.c)---- */")
-        print(f"#define FRONT_LEFT_REFERENCE  {round(front['FL'])}")
-        print(f"#define FRONT_RIGHT_REFERENCE {round(front['FR'])}")
+        print("/* ---- 前壁合わせの目標(App/ctrl/wall_ctrl.h)---- */")
+        print(f"#define WALL_HOME_CENTER_FRONT_LEFT  {round(front['FL'])}")
+        print(f"#define WALL_HOME_CENTER_FRONT_RIGHT {round(front['FR'])}")
         print()
 
 
