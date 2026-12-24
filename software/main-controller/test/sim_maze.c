@@ -71,6 +71,7 @@
 #include "ctrl/current_ctrl.h"
 #include "ctrl/odometry.h"
 #include "ctrl/run.h"
+#include "ctrl/trajectory.h"
 #include "ctrl/wall_ctrl.h"
 #include "ctrl/wall_dist.h"
 #include "drv/encoder.h"
@@ -792,6 +793,8 @@ void log_stop(void) {}
 /* 大回り・斜めのターン 1 つのあいだに、「斜めの直進」(斜めの補正を入れるところ)として走った制御の回数。
  * 斜めのターンの前距離・後距離で斜めの補正が入っているかを、__wrap_run_fast_turn() で確かめる(2026-12-25) */
 static int s_turn_diag_ticks = 0;
+#define TURN_END_SPEED_GOOD_MM_S 5.0f         /* ターンの終わりの速さが、頼んだ速さからこれより離れていたら失敗 [mm/s] */
+static int s_turn_end_speed_error_count = 0;  /* 終わりの速さが、頼んだ速さと違ったターンの数 */
 static int s_turn_diag_error_count = 0;  /* 入るはずなのに入らなかった・入らないはずなのに入ったターンの数 */
 
 void log_record(log_values_t values)
@@ -910,6 +913,10 @@ void __wrap_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s, 
   }
   s_turn_diag_ticks = 0;
   __real_run_fast_turn(turn, is_left, speed_mm_s, end_speed_mm_s, post_accel_mm_s2);
+  /* 後距離の終わりで、頼んだ速さになっているか(ターンが続くとき、後距離で次のターンの速さまで変える。2026-12-25) */
+  if (!s_failsafe && !s_crashed && fabsf(trajectory_get_speed_mm_s() - end_speed_mm_s) > TURN_END_SPEED_GOOD_MM_S) {
+    s_turn_end_speed_error_count = s_turn_end_speed_error_count + 1;
+  }
   bool was_corrected = s_turn_diag_ticks > 0;
   if (!s_failsafe && !s_crashed && was_corrected != turn_has_diagonal_part(turn)) {
     s_turn_diag_error_count = s_turn_diag_error_count + 1;
@@ -1069,6 +1076,7 @@ static void place_at_start(void)
   s_min_clearance_mm = 1000.0f;
   s_min_post_gap_mm = 1000.0f;
   s_turn_diag_error_count = 0;
+  s_turn_end_speed_error_count = 0;
   s_fan_v = 0.0f;
   current_ctrl_stop();
   current_ctrl_unlock();
@@ -1305,6 +1313,10 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
       printf("    ぶつかった所 (%.0f, %.0f) mm = 区画 (%d, %d)\n", s_crash_x_mm, s_crash_y_mm,
              (int)(s_crash_x_mm / CELL_MM), (int)(s_crash_y_mm / CELL_MM));
     }
+    if (s_turn_end_speed_error_count > 0) {
+      printf("    失敗: 終わりの速さが頼んだ速さと違ったターン %d 回\n", s_turn_end_speed_error_count);
+      good = false;
+    }
     if (s_turn_diag_error_count > 0) {
       printf("    失敗: 斜めの補正の入り方がおかしいターン %d 回(斜めのターンの前距離・後距離で入り、大回りでは入らないはず)\n",
              s_turn_diag_error_count);
@@ -1474,7 +1486,8 @@ int main(int argc, char *argv[])
   if (maze_count == 0) {
     maze_paths[0] = "mazes/maze16_center2x2.txt";
     maze_paths[1] = "mazes/maze16_offset3x3.txt";
-    maze_count = 2;
+    maze_paths[2] = "mazes/maze16_turn_start.txt";  /* スタートですぐ曲がり、後距離で速くなる経路(2026-12-25) */
+    maze_count = 3;
   }
   build_value_tables();
   if (s_match_reference) {

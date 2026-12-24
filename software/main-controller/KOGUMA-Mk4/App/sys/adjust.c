@@ -56,7 +56,7 @@
  *
  * ■ モード2 No.2 U ターン（adjust_uturn）
  * 区画のまん中に置き、前の区画が行き止まり（その区画の前に壁がある）になるようにして始める。
- * 前の区画へ進んでまん中で止まり、前壁合わせ（0.5 秒）→ 左に 90° → 前壁合わせ → 左に 90° で反対を向き、
+ * 前の区画へ進んでまん中で止まり、前壁合わせ（合うまで。上限 1.5 秒）→ 左に 90° → 前壁合わせ → 左に 90° で反対を向き、
  * 元の区画のまん中まで戻って止まる。
  * 探索の U ターンと同じ動き（ctrl/run.c の関数を使う）。元の区画のまん中で、反対を向いて止まれば合っている
  *
@@ -496,7 +496,7 @@ void adjust_uturn(void)
 /* モード2 No.4 壁合わせだけ：区画のまん中で、前の壁で位置と向きを直して止まる */
 void adjust_front_align(void)
 {
-  s_result.kind = RESULT_NONE;  /* 直進・旋回などの結果はない（前に走らせた動きの結果を、いっしょに出さないように） */
+  s_result.kind = RESULT_NONE;  /* 直進・旋回などの結果はない */
   imu_remeasure_offset();
   log_start(ALIGN_LOG_INTERVAL_MS);
   control_set_wall_control(false);
@@ -505,7 +505,13 @@ void adjust_front_align(void)
   run_front_align();
   control_stop();
   log_stop();
-  adjust_print_last_result();  /* ケーブル・無線でつないだまま走らせたときのために、すぐにも出す */
+  /* ケーブル・無線でつないだまま走らせたときのために、すぐにも出す。adjust_print_last_result() は、前の探索の記録も
+   * 出してしまうので、ここでは壁合わせと、フェイルセーフで止まったわけだけを出す */
+  printf("\r\n#BEGIN RESULT\r\n");
+  output_block_start();
+  print_align_record();
+  print_failsafe_reason();
+  output_block_end("RESULT");
   signal_end();
 }
 
