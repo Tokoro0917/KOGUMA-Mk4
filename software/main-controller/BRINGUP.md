@@ -237,7 +237,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
       - `python tools/mouse.py --port COM5 sensor "front"`: 区画のまん中。前・左・右に壁(前のすき間は 34mm)
 
    **入れる**
-   1. `python tools/wall_table.py` → 入れる値が全部出る。「注意」が出たら、その点を測り直す。センサを付け直す前の古いファイルがあれば、新しいものだけを渡す(例: `logs/20270105-*_sensor_*.txt`)
+   1. `python tools/wall_table.py` → 入れる値が全部出る。「注意」が出たら、その点を測り直す。ただし「前壁合わせ … 2mm より大きい」の注意は、測り方のせいではなく、近い所でセンサの値があまり変わらないという意味(測り直さず、出たものを Claude に見せる。仮の表では左前 3.3mm・右前 3.7mm)。センサを付け直す前の古いファイルがあれば、新しいものだけを渡す(例: `logs/20270105-*_sensor_*.txt`)
    2. `git logs` で送って、Claude に「壁センサの値を入れて」と頼む。Claude が次を直し、シミュレーションで壁のしきい値(`ctrl/wall_ctrl.h` の `*_WALL_THRESHOLD`)も決め直す
       - `ctrl/wall_dist.c` の表、`config/ctrl_gains.h` の `WALL_KP`・`WALL_KD`・`HEADING_RESET_WALL_ERROR_MAX`・`HEADING_RESET_WALL_RATE_MAX`(1mm ずれたときに曲げる強さを、シミュレーションで走れている今の強さにそろえる)
       - `ctrl/wall_ctrl.h` の `WALL_HOME_EDGE_*`・`WALL_HOME_CENTER_*`(前壁合わせの `WALL_HOME_CENTER_FRONT_*` も)、`ctrl/wall_ctrl.c` の `LEFT_WALL_CONTROL_MIN`・`RIGHT_WALL_CONTROL_MIN`

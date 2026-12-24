@@ -11,6 +11,7 @@ test_wall_table.py — tools/wall_table.py のテスト(test/ の make で走る
 7. tools/mouse.py が、#END の欠けたかたまりを、次の # の行で「途中で切れた」として閉じるか(2026-11-29)
 8. edge・center・front で測った記録から、家の値を出すか。表には混ぜないか(2026-12-24)
 9. --check が、合っている表を OK、ずれた表を NG にし、同じメモなら新しいほうを見るか(2026-12-24)
+10. 前壁合わせの合わせやすさ: 値が 1% 変わったときのずれを出し、大きければ「注意」を出すか(2026-12-25)
 """
 import io
 import os
@@ -140,6 +141,19 @@ def test_check():
         check(code == 1, '確かめ用の記録が 1 つもなければ、成功にしない')
 
 
+def test_front_align():
+    """前壁合わせの合わせやすさ。まん中の値が 1000 で、1mm あたり 10 変わるなら、1%(10)は 1.0mm。1mm あたり 2 なら 5.0mm"""
+    steep = {'FL': ([72.0, 96.0], [1120, 880])}
+    flat = {'FR': ([72.0, 96.0], [1024, 976])}
+    with tempfile.TemporaryDirectory() as folder:
+        output = run_tool(write_records(folder, steep, 1.0))
+        check('前壁合わせ FL: まん中で値が 1% 変わると、1.0mm' in output and '注意' not in output, '値がよく変わるセンサなら、注意を出さない')
+    with tempfile.TemporaryDirectory() as folder:
+        output = run_tool(write_records(folder, flat, 1.0))
+        check('前壁合わせ FR: まん中で値が 1% 変わると、5.0mm' in output and '注意: 2mm より大きい' in output,
+              '値があまり変わらないセンサなら、注意を出す')
+
+
 def main():
     tables = read_current_tables()
     with tempfile.TemporaryDirectory() as folder:
@@ -215,6 +229,7 @@ def main():
 
     test_places(tables)
     test_check()
+    test_front_align()
 
     if s_failed > 0:
         print(f"{s_failed} 個 失敗")

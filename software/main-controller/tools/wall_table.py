@@ -36,6 +36,9 @@ ToraNeko.Mk3 の software/main-controller/tools/wall_table.py から(2026-11-29)
      会場では、モード7 No.3 で測った値を使う(BRINGUP.md の 10 章)。
   4. edge・center・front で測った記録があれば、家の値(wall_ctrl.h の WALL_HOME_EDGE_*・
      WALL_HOME_CENTER_FRONT_*、wall_ctrl.c の *_WALL_CONTROL_MIN)。2026-12-24 に足した。
+  5. 前壁合わせの合わせやすさ(2026-12-25)。区画のまん中(84mm)で、左前・右前の値が 1% 変わると、何 mm のずれに見えるか。
+     近い所で値がほとんど変わらない(表が平らな)センサだと、値が少し変わっただけで、大きくずれて止まる。
+     FRONT_ALIGN_LIMIT_MM より大きければ「注意」を出す。
 
 ■ 確かめ方(--check。2026-12-24)
   新しい表を機体に入れたあと、表を作るのに使っていない距離に置いて、メモを「check R 84mm」のように書いて測る。
@@ -59,6 +62,10 @@ PLACE_MEMOS = ["edge", "center", "front"]
 # --check で合っているとする差 [mm](目安)
 CHECK_LIMIT_SIDE_MM = 2.0
 CHECK_LIMIT_FRONT_MM = 5.0
+
+# 前壁合わせで、値が 1% 変わったときのずれが、これより大きければ「注意」を出す [mm](目安。
+# MK4 の仮の表は ToraNeko の表の距離を 2 倍にしたもので、左前 3.3mm・右前 3.7mm。ToraNeko は半分の 1.6mm・1.9mm)
+FRONT_ALIGN_LIMIT_MM = 2.0
 
 # 横の壁の補正にその壁を使う下限は、まん中の値の何割か(App/ctrl/wall_ctrl.c の LEFT_WALL_CONTROL_MIN の決め方)
 CONTROL_MIN_RATIO = 0.7
@@ -333,6 +340,26 @@ def expand_paths(arguments):
     return paths
 
 
+def print_front_results(tables):
+    """左前と右前の表から、区画のまん中で値が 1% 変わったときに、何 mm のずれに見えるかを出す(先頭の「■ 出るもの」の 5)"""
+    for name in ["FL", "FR"]:
+        if name not in tables:
+            continue
+        distances, values = tables[name]
+        slope = slope_per_mm(distances, values)
+        if slope is None:
+            continue
+        if slope <= 0.0:
+            print(f"/* 注意: 前壁合わせ {name}: まん中の前後で、近づいても値が大きくならない(表を見直す) */")
+            continue
+        one_percent = value_at(distances, values, CENTER_MM) * 0.01
+        shift_mm = one_percent / slope
+        print(f"/* 前壁合わせ {name}: まん中で値が 1% 変わると、{shift_mm:.1f}mm のずれに見える */")
+        if shift_mm > FRONT_ALIGN_LIMIT_MM:
+            print(f"/* 注意: {FRONT_ALIGN_LIMIT_MM:g}mm より大きい。値が少し変わっただけで、前壁合わせが大きくずれる */")
+    print()
+
+
 def main():
     arguments = sys.argv[1:]
     if "--help" in arguments or "-h" in arguments:
@@ -359,6 +386,7 @@ def main():
         print_table(name, distances, values)
     center_is_measured = "L" in places["center"] and "R" in places["center"]
     print_side_results(tables, center_is_measured)
+    print_front_results(tables)
     print_place_results(places)
     return 0
 
