@@ -23,8 +23,11 @@
  *      1 行目にメモを入れて logs/ に保存する。距離を変えて、くり返す
  *   2. 横（左・右）は、区画のまん中（84mm）をはさむ 78mm と 90mm より外にも点を取る（まん中の前後の傾きで、横の壁の補正の
  *      強さを決めるため）。仮の表と同じ 56・68・80・92・104・116・128mm くらい
+ *      家の迷路の決まった所でも測る（メモは edge・center・front）
  *   3. python3 tools/wall_table.py に logs/ の sensor のファイルを全部渡すと（BRINGUP.md の命令）、下の表に貼る行と、新しい表に合わせた横の壁の補正の強さ
- *      （config/ctrl_gains.h の WALL_KP など）、区画のまん中の値（ctrl/wall_ctrl.h の WALL_HOME_CENTER_LEFT・RIGHT）が出る
+ *      （config/ctrl_gains.h の WALL_KP など）、家の値（ctrl/wall_ctrl.h の WALL_HOME_EDGE_*・
+ *      WALL_HOME_CENTER_*、ctrl/wall_ctrl.c の FRONT_*_REFERENCE・*_WALL_CONTROL_MIN）が出る
+ *   4. 新しい表を書き込んだら、表に使っていない距離で "check R 84mm" のように測り、python3 tools/wall_table.py --check で確かめる
  *   ビューアで測るときは、ToraNeko と同じく「メモ」の欄に「R 104mm」と書いてから、モード5 No.2 で測る(2026-11-29 にビューアに足した)
  *
  * ■ 表の書き方

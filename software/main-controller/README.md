@@ -12,7 +12,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 - ビューア(ログを見る・コマンドを送る・書き込む。Chrome・Edge で開く): [../viewer/](../viewer/README.md)
 - コマンドで動かす道具: [tools/mouse.py](tools/mouse.py)(状態・コマンド・走らせてログを取る・書き込み・ログのまとめ。Claude が作者の PC の上で動かせるように作った)。試すときは、にせの機体 [tools/fake_mouse.py](tools/fake_mouse.py) を相手にする([test/check_bringup_commands.py](test/check_bringup_commands.py) が、BRINGUP.md の PC の命令を、にせの機体で全部打ってみる。CI でも走る)
 - 実機の出力を残すフォルダ: [logs/](logs/README.md)(ビューア・`mouse.py` が保存する。`git logs` で GitHub に送る: [tools/push_logs.sh](tools/push_logs.sh))
-- 壁までの距離の表を作る道具: [tools/wall_table.py](tools/wall_table.py)(`mouse.py sensor` で保存したセンサ値の記録から、表と、横の壁の補正の強さを出す。BRINGUP.md の 10 章)
+- 壁までの距離の表を作る道具: [tools/wall_table.py](tools/wall_table.py)(`mouse.py sensor` で保存したセンサ値の記録から、表・横の壁の補正の強さ・家の迷路の値を出す。`--check` で、入れた表が合っているかを確かめる。BRINGUP.md の 10 章)
 - ターンの前距離・後距離を合わせる道具: [tools/tune.py](tools/tune.py)(`run turn_test` で走らせ、届いた `TURN_EXIT` から次の値を計算してくり返す。`fit` なら大回り 90°・180° の 2 本から滑りの係数を決めて機体に残す。機体はどの組・どの速さのターンでも前距離・後距離を自分で直す(`App/ctrl/turn_slip.c`)。PC の計算は [tools/turn_slip.py](tools/turn_slip.py)。2026-11-30)
 - コードの書き方: リポジトリの一番上の [CLAUDE.md](../../CLAUDE.md)(ToraNeko と同じ)
 
@@ -22,7 +22,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 
 `KOGUMA-Mk4/App/sys/mode.c` に入っているモードと No.(2026-11-28)。**ToraNeko.Mk3 のモード一覧と同じ並び**で、寸法・速さをクラシック(16 × 16、180mm)に直し、MK4 で足したもの(太字)を入れた。
 **モードを足したり変えたりしたら、同じコミットでこの表と [MODES.md](MODES.md) も直す。** **どれもまだ実機で走らせていない**(値は計算・仮の値。実機で合わせる)。
-表にない番号は、スイッチを押しても決定しない(No.0 も同じ)。始め方は ToraNeko と同じ(スイッチで決定 → 前センサに手をかざして離す、またはスイッチを 1 秒以上押し続けて離すと 1 秒後に始まる)。
+表にない番号は、スイッチを押しても決定しない(No.0 も同じ)。始め方は ToraNeko と同じ(スイッチで決定 → 前センサに手をかざして離す、またはスイッチを 1 秒以上押し続けて離すと 1 秒後に始まる)。前の壁が近くて、壁を手と読んで LED が全部点いたままになったら、スイッチを押して離すと始まる(2026-12-24)。
 **PC・BLE の `run <モード> <No.>` でも同じモードを選べる**(手をかざして離すと始まる。`docs/ble.md` の 4.2)。
 
 | モード | No. | 中身 | 置き方・始め方 | 結果の出し方 |
@@ -57,7 +57,7 @@ KOGUMA MK4 メイン基板(STM32H562RGV6。2026-11-26 に STM32H725RGV6 から�
 | | **5** | **エンコーダの磁界を見る(AS5147U の AGC・MAG・ERRFL を 0.5 秒ごとに 10 秒。2026-12-12 に MT6835 の校正から替えた)** | 机の上。タイヤは手で回してよい | シリアルに `ENCODER_CHECK …`。AGC が 255 なら磁界が弱い |
 | | 6 | 長い直進(16 区画 2734mm を 200mm/s。タイヤの直径を合わせる) | 16 区画まっすぐの通路 | モード7 No.1 |
 | **7 出力と設定** | 1 | ログ出力 | ケーブル・BLE でビューア | — |
-| | 2 | 倍率合わせ | ToraNeko と同じ | Flash に保存 |
+| | 2 | 倍率合わせ | ToraNeko と同じ。**先に MK4 の家の値(`WALL_HOME_EDGE_*`)を測って入れておく**(BRINGUP.md の 10 章の 4) | Flash に保存 |
 | | 3 | 壁制御の目標 | 同上 | 同上 |
 | | 4 | 倍率と目標を元に戻す | 決定するとすぐ | — |
 | | 14 | ゴールの位置を入れる(今は (7,7)) | No.0 から右タイヤを 2 段戻す | Flash に保存 |

@@ -949,6 +949,26 @@ static void test_long_press_start(void)
   check_leds_at(2700, "1111111", "押し続けて 1 秒たったら、離すまで全部点ける");
 }
 
+/* 前の壁を手と読み続けているとき、スイッチを押して離せば始まる（ToraNeko の 9e06ced から。2026-12-24）。
+ * 直す前は、手が離れるのを待ち続けて、機体を持ち上げるまで進まなかった */
+static void test_start_with_front_wall(void)
+{
+  printf("[5] 前の壁を手と読んでも、スイッチを押して離せば始まる\n");
+  reset_world();
+  mode_init();
+
+  hand_at(0, 20000);           /* 前に壁がある：20 秒のあいだ、ずっと手と読む */
+  rotate_right_at(100, 2);     /* No.2（片道） */
+  press_switch_at(500);        /* 決定。すぐに手と読んで、全部点く */
+  press_switch_at(3000);       /* 3000ms に押して、3100ms に離す */
+  mode_run_once();
+
+  check_leds_at(2500, "1111111", "壁を手と読んだら、全部点けて待つ");
+  check(s_explore_count == 1 && s_explore_type == EXPLORE_ONE_WAY, "スイッチを押して離すと、選んだモードで走る");
+  check(s_explore_time_ms >= 3100 + 1000, "スイッチを離してから 1 秒たってから走り出す");
+  check(s_explore_time_ms < 6000, "壁が見えなくなるのを待たない");
+}
+
 /* No.0 では決定しない。そのあと No.3 にすると、未知壁探索で走る */
 static void test_number_zero(void)
 {
@@ -1541,6 +1561,7 @@ int main(void)
   test_wrap();
   test_reselect();
   test_long_press_start();
+  test_start_with_front_wall();
   test_hand_debounce();
   test_failsafe();
   test_no_route();

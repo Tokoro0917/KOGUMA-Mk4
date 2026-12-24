@@ -74,7 +74,8 @@ typedef struct {
  *   左前・右前：前の壁まで 87mm のときの、距離の表（ctrl/wall_dist.c。左右の壁ありで測った）の値（ToraNeko）
  *   左・右：これまでの横の壁の目標（2026-11-02 に止めて測った左 1426・1495 の平均と、2026-11-03 に探索の走行ログで、
  *          まん中を走っているときの右 805〜830 から決めた値）
- * 家で、モード7 No.4 で元に戻してから、この置き方でモード5 No.2 を測ったら、その平均をここに入れる */
+ * 家で、モード7 No.4 で元に戻してから、この置き方でメモ「edge」を付けてモード5 No.2 を測ると、tools/wall_table.py がこの 4 行を出す
+ * （BRINGUP.md の 10 章の 4） */
 #define WALL_HOME_EDGE_FRONT_LEFT  905
 #define WALL_HOME_EDGE_LEFT        1460
 #define WALL_HOME_EDGE_RIGHT       815

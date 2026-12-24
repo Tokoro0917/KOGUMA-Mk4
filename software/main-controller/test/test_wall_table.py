@@ -9,6 +9,8 @@ test_wall_table.py — tools/wall_table.py のテスト(test/ の make で走る
 5. tools/mouse.py の sensor が保存したファイル(1 行目にメモ)を、そのまま読めるか
 6. tools/mouse.py の listen --save が、#BEGIN 〜 #END の形でない行も全部残すか
 7. tools/mouse.py が、#END の欠けたかたまりを、次の # の行で「途中で切れた」として閉じるか(2026-11-29)
+8. edge・center・front で測った記録から、家の値を出すか。表には混ぜないか(2026-12-24)
+9. --check が、合っている表を OK、ずれた表を NG にし、同じメモなら新しいほうを見るか(2026-12-24)
 """
 import io
 import os
@@ -76,6 +78,66 @@ def run_tool(paths):
         wall_table.main()
     sys.argv = old_argv
     return out.getvalue()
+
+
+def write_sensor_file(folder, name, memo, rows):
+    """センサ値の記録のファイルを 1 つ作る。rows は {センサの名前: (平均, 機体が出した距離)}。ファイルの名前を返す"""
+    path = os.path.join(folder, name)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(f'# memo: {memo}\n#BEGIN SENSOR n=1000\nsensor,average,min,max,mm\n')
+        for sensor in rows:
+            f.write(f'{sensor},{rows[sensor][0]:.1f},0,0,{rows[sensor][1]:.1f}\n')
+        f.write('#END SENSOR crc=00000000 len=0\n')
+    return path
+
+
+def run_check(folder):
+    """wall_table.py --check を走らせ、(終わりのコード, 出たもの) を返す"""
+    out = io.StringIO()
+    old_argv = sys.argv
+    sys.argv = ['wall_table.py', '--check', os.path.join(folder, '*.txt')]
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = wall_table.main()
+    sys.argv = old_argv
+    return code, out.getvalue()
+
+
+def test_places(tables):
+    """家の迷路の決まった所で測った記録"""
+    with tempfile.TemporaryDirectory() as folder:
+        write_records(folder, tables, 1.0)
+        write_sensor_file(folder, 'z1.txt', 'edge', {'FL': (700, 0), 'L': (1300, 0), 'R': (900, 0), 'FR': (720, 0)})
+        write_sensor_file(folder, 'z2.txt', 'center', {'FL': (90, 0), 'L': (1000, 0), 'R': (800, 0), 'FR': (80, 0)})
+        write_sensor_file(folder, 'z3.txt', 'front', {'FL': (3000, 0), 'L': (1100, 0), 'R': (850, 0), 'FR': (3100, 0)})
+        output = run_tool([os.path.join(folder, '*.txt')])
+        check('#define WALL_HOME_EDGE_FRONT_LEFT  700\n' in output and '#define WALL_HOME_EDGE_FRONT_RIGHT 720\n' in output,
+              'edge の記録から、区画の境目の値を出す')
+        check(output.count('#define WALL_HOME_CENTER_LEFT') == 1 and '#define WALL_HOME_CENTER_LEFT  1000\n' in output,
+              'center の記録があれば、まん中の値は測ったほうだけを出す')
+        check('#define LEFT_WALL_CONTROL_MIN  700\n' in output and '#define RIGHT_WALL_CONTROL_MIN 560\n' in output,
+              '補正に使う下限は、まん中の値の 7 割')
+        check('#define FRONT_LEFT_REFERENCE  3000\n' in output and '#define FRONT_RIGHT_REFERENCE 3100\n' in output,
+              'front の記録から、前壁合わせの目標を出す')
+        check(f'#define LEFT_POINT_COUNT {len(tables["L"][0])}\n' in output, '表の点の数は変わらない(表には混ぜない)')
+
+
+def test_check():
+    """--check の判定"""
+    with tempfile.TemporaryDirectory() as folder:
+        write_sensor_file(folder, '1.txt', 'check R 84mm', {'R': (800, 85.5)})
+        write_sensor_file(folder, '2.txt', 'check F 174mm', {'FL': (900, 178.0), 'FR': (900, 170.0)})
+        code, output = run_check(folder)
+        check(code == 0 and '全部 OK' in output and output.count(' OK') == 4, '横 1.5mm・前 4mm のずれは OK')
+        write_sensor_file(folder, '3.txt', 'check L 98mm', {'L': (900, 101.0)})
+        code, output = run_check(folder)
+        check(code == 1 and '1 個 NG' in output and '+3.0mm' in output, '横が 3mm ずれていたら NG で、終わりのコードは 1')
+        write_sensor_file(folder, '4.txt', 'check L 98mm', {'L': (900, 97.0)})
+        code, output = run_check(folder)
+        check(code == 0, '測り直したら、新しいほうだけを見る')
+    with tempfile.TemporaryDirectory() as folder:
+        write_sensor_file(folder, '1.txt', 'R 84mm', {'R': (800, 84.0)})
+        code, output = run_check(folder)
+        check(code == 1, '確かめ用の記録が 1 つもなければ、成功にしない')
 
 
 def main():
@@ -150,6 +212,9 @@ def main():
         check(saver.lines is None, '#END が欠けても、次の # の行でかたまりを閉じる(あとの返事を飲み込まない)')
         check(len(names) == 1 and names[0].endswith('_log_run_cut.txt') and len(saver.bad) == 1,
               '途中で切れたかたまりは、名前に _cut を付けて残し、よくなかったものに入れる')
+
+    test_places(tables)
+    test_check()
 
     if s_failed > 0:
         print(f"{s_failed} 個 失敗")

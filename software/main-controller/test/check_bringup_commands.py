@@ -59,7 +59,7 @@ def rewrite(command, logs_dir, bin_path):
     command = command.replace('--port COM5', '--port ' + FAKE_PORT)
     command = re.sub(r'listen --seconds \d+', 'listen --seconds 1', command)
     command = command.replace('KOGUMA-Mk4/build/Release/KOGUMA-Mk4.bin', bin_path)
-    if command.strip() == 'python tools/wall_table.py':
+    if command.strip() in ('python tools/wall_table.py', 'python tools/wall_table.py --check'):
         command = command + ' ' + os.path.join(logs_dir, '*_sensor_*.txt')
     return command.replace('python ', sys.executable + ' -B ', 1)
 

@@ -9,6 +9,7 @@ ToraNeko.Mk3 の software/main-controller/tools/wall_table.py から(2026-11-29)
     python tools/wall_table.py                       ← logs/ の *_sensor_*.txt を全部読む
     python tools/wall_table.py logs/*_sensor_*.txt   ← ファイルを選ぶとき(* は、この道具の中でも広げるので、
                                                        Windows の PowerShell・コマンドプロンプトでもそのまま使える)
+    python tools/wall_table.py --check               ← 表を機体に入れたあと、合っているかを判定する(下の「■ 確かめ方」)
 
 ■ メモの書き方(python tools/mouse.py sensor "R 104mm" の "R 104mm"、またはビューアの「メモ」の欄に書く。
   ファイルの 1 行目の「# memo: …」になり、名前の最後にも付く(…_sensor_R-104mm.txt)。ビューアのメモは 2026-11-29 に ToraNeko から足した)
@@ -16,7 +17,10 @@ ToraNeko.Mk3 の software/main-controller/tools/wall_table.py から(2026-11-29)
     L 80mm   … 左のセンサを、左の壁まで 80mm で測った
     F 104mm  … 前のセンサ(左前と右前の両方)を、前の壁まで 104mm で測った
     FL 104mm・FR 104mm … 左前だけ・右前だけ
-  メモがこの形でないファイル(区画のまん中で測ったものなど)は使わない。
+    edge   … 家の迷路の区画の境目(前・左・右に壁。前の壁まで 174mm)で測った
+    center … 家の迷路の区画のまん中(左・右に壁、前はあける)で測った
+    front  … 家の迷路の区画のまん中(前・左・右に壁)で測った
+  メモがこの形でないファイルは使わない。
   同じセンサ・同じ距離のファイルが何個かあれば、平均する。
 
 ■ 出るもの
@@ -28,7 +32,15 @@ ToraNeko.Mk3 の software/main-controller/tools/wall_table.py から(2026-11-29)
      1mm ずれたときに曲げる強さも変わってしまう。そこで、1mm あたりの強さが、シミュレーション(test/sim_maze.c)で
      走れている今の強さと同じになる値を出す(config/ctrl_gains.h の WALL_KP のコメント)。
   3. 区画のまん中(84mm)の値(左と右)。家の迷路の壁制御の目標(App/ctrl/wall_ctrl.h の WALL_HOME_CENTER_LEFT・RIGHT)の候補。
+     center で測った記録があれば、表から計算せずに、その値を出す。
      会場では、モード7 No.3 で測った値を使う(BRINGUP.md の 10 章)。
+  4. edge・center・front で測った記録があれば、家の値(wall_ctrl.h の WALL_HOME_EDGE_*、wall_ctrl.c の
+     FRONT_*_REFERENCE・*_WALL_CONTROL_MIN)。2026-12-24 に足した。
+
+■ 確かめ方(--check。2026-12-24)
+  新しい表を機体に入れたあと、表を作るのに使っていない距離に置いて、メモを「check R 84mm」のように書いて測る。
+  機体が出した距離(mm の列)と、置いた距離の差を出し、大きければ NG にする。1 つでも NG なら、終わりのコードを 1 にする。
+  同じメモのファイルが何個かあれば、いちばん新しいもの(名前の順で最後)だけを見る。
 """
 import glob
 import os
@@ -37,6 +49,19 @@ import sys
 
 # メモの形:センサの名前、空白(なくてもよい)、距離、mm
 MEMO_PATTERN = re.compile(r"^(FL|FR|F|L|R)\s*([0-9]+(?:\.[0-9]+)?)\s*mm$", re.IGNORECASE)
+
+# 確かめ用のメモの形:check、センサの名前、距離(例: check R 84mm)
+CHECK_PATTERN = re.compile(r"^check\s+(FL|FR|F|L|R)\s*([0-9]+(?:\.[0-9]+)?)\s*mm$", re.IGNORECASE)
+
+# 家の迷路で、決まった所に置いて測るときのメモ
+PLACE_MEMOS = ["edge", "center", "front"]
+
+# --check で合っているとする差 [mm](目安)
+CHECK_LIMIT_SIDE_MM = 2.0
+CHECK_LIMIT_FRONT_MM = 5.0
+
+# 横の壁の補正にその壁を使う下限は、まん中の値の何割か(App/ctrl/wall_ctrl.c の LEFT_WALL_CONTROL_MIN の決め方)
+CONTROL_MIN_RATIO = 0.7
 
 # wall_dist.c の表の名前(センサの名前 → 表の名前の頭)
 TABLE_NAMES = {"FL": "FRONT_LEFT", "L": "LEFT", "R": "RIGHT", "FR": "FRONT_RIGHT"}
@@ -61,10 +86,11 @@ REFERENCE_GAINS = [
 
 
 def read_sensor_blocks(path):
-    """ファイルの中の SENSOR を、(メモ, {センサの名前: 平均}) の並びにして返す"""
+    """ファイルの中の SENSOR を、(メモ, {センサの名前: 平均}, {センサの名前: 機体が出した距離}) の並びにして返す"""
     blocks = []
     memo = ""
     averages = None
+    distances_mm = None
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw_line in f:
             line = raw_line.strip()
@@ -72,15 +98,18 @@ def read_sensor_blocks(path):
                 memo = line[len("# memo:"):].strip()
             elif line.startswith("#BEGIN SENSOR"):
                 averages = {}
+                distances_mm = {}
             elif line.startswith("#END SENSOR"):
                 if averages is not None:
-                    blocks.append((memo, averages))
+                    blocks.append((memo, averages, distances_mm))
                 averages = None
                 memo = ""
             elif averages is not None:
                 fields = line.split(",")
                 if len(fields) >= 2 and fields[0] in TABLE_NAMES:
                     averages[fields[0]] = float(fields[1])
+                    if len(fields) >= 5:
+                        distances_mm[fields[0]] = float(fields[4])
     return blocks
 
 
@@ -88,7 +117,9 @@ def collect(paths):
     """全部のファイルから、{センサの名前: {距離: [平均, ...]}} を作る"""
     points = {name: {} for name in TABLE_NAMES}
     for path in paths:
-        for memo, averages in read_sensor_blocks(path):
+        for memo, averages, _ in read_sensor_blocks(path):
+            if memo.lower() in PLACE_MEMOS or CHECK_PATTERN.match(memo):
+                continue  # 表には使わない(collect_places・check_table が使う)
             match = MEMO_PATTERN.match(memo)
             if not match:
                 print(f"// 使わない(メモの形が違う): {path} [{memo}]", file=sys.stderr)
@@ -103,6 +134,91 @@ def collect(paths):
                 if name in averages:
                     points[name].setdefault(distance_mm, []).append(averages[name])
     return points
+
+
+def collect_places(paths):
+    """edge・center・front で測った記録から、{メモ: {センサの名前: 平均}} を作る(何個かあれば平均する)"""
+    samples = {place: {} for place in PLACE_MEMOS}
+    for path in paths:
+        for memo, averages, _ in read_sensor_blocks(path):
+            place = memo.lower()
+            if place not in PLACE_MEMOS:
+                continue
+            for name in averages:
+                samples[place].setdefault(name, []).append(averages[name])
+    places = {}
+    for place in PLACE_MEMOS:
+        places[place] = {}
+        for name in samples[place]:
+            values = samples[place][name]
+            places[place][name] = sum(values) / len(values)
+    return places
+
+
+def print_place_results(places):
+    """edge・center・front で測った値から、家の値(wall_ctrl.h・wall_ctrl.c)の行を出す"""
+    edge = places["edge"]
+    if len(edge) == len(TABLE_NAMES):
+        print("/* ---- 区画の境目の値(App/ctrl/wall_ctrl.h。モード7 No.2 倍率合わせの基準)---- */")
+        print(f"#define WALL_HOME_EDGE_FRONT_LEFT  {round(edge['FL'])}")
+        print(f"#define WALL_HOME_EDGE_LEFT        {round(edge['L'])}")
+        print(f"#define WALL_HOME_EDGE_RIGHT       {round(edge['R'])}")
+        print(f"#define WALL_HOME_EDGE_FRONT_RIGHT {round(edge['FR'])}")
+        print()
+    center = places["center"]
+    if "L" in center and "R" in center:
+        print("/* ---- 区画のまん中の値(center で測ったもの。App/ctrl/wall_ctrl.h)---- */")
+        print(f"#define WALL_HOME_CENTER_LEFT  {round(center['L'])}")
+        print(f"#define WALL_HOME_CENTER_RIGHT {round(center['R'])}")
+        print("/* 横の壁の補正に使う下限(まん中の値の 7 割。App/ctrl/wall_ctrl.c)*/")
+        print(f"#define LEFT_WALL_CONTROL_MIN  {round(center['L'] * CONTROL_MIN_RATIO)}")
+        print(f"#define RIGHT_WALL_CONTROL_MIN {round(center['R'] * CONTROL_MIN_RATIO)}")
+        print()
+    front = places["front"]
+    if "FL" in front and "FR" in front:
+        print("/* ---- 前壁合わせの目標(App/ctrl/wall_ctrl.c)---- */")
+        print(f"#define FRONT_LEFT_REFERENCE  {round(front['FL'])}")
+        print(f"#define FRONT_RIGHT_REFERENCE {round(front['FR'])}")
+        print()
+
+
+def check_table(paths):
+    """「check R 84mm」のメモの記録で、機体が出した距離と置いた距離をくらべる(--check)。
+    全部合っていれば 0、NG があるか記録がなければ 1 を返す"""
+    latest = {}   # (センサの名前, 置いた距離) → 機体が出した距離。あとのファイルで上書きするので、いちばん新しいものが残る
+    for path in paths:
+        for memo, _, distances_mm in read_sensor_blocks(path):
+            match = CHECK_PATTERN.match(memo)
+            if not match:
+                continue
+            target = match.group(1).upper()
+            if target == "F":
+                sensors = ["FL", "FR"]
+            else:
+                sensors = [target]
+            for name in sensors:
+                if name in distances_mm:
+                    latest[(name, float(match.group(2)))] = distances_mm[name]
+    if len(latest) == 0:
+        print('確かめ用の記録がない(python tools/mouse.py sensor "check R 84mm" で測って保存する)', file=sys.stderr)
+        return 1
+    ng_count = 0
+    print("センサ  置いた距離  機体の距離    差")
+    for name, placed_mm in sorted(latest):
+        difference_mm = latest[(name, placed_mm)] - placed_mm
+        limit_mm = CHECK_LIMIT_SIDE_MM
+        if name in ("FL", "FR"):
+            limit_mm = CHECK_LIMIT_FRONT_MM
+        result = "OK"
+        if abs(difference_mm) > limit_mm:
+            result = f"NG({limit_mm:g}mm より大きい)"
+            ng_count = ng_count + 1
+        print(f"{name:<6}{placed_mm:>8.1f}mm{latest[(name, placed_mm)]:>10.1f}mm{difference_mm:>+8.1f}mm  {result}")
+    if ng_count > 0:
+        print(f"{ng_count} 個 NG。置き方を見直して測り直す。それでも NG なら、その近くの距離の表の点を測り直す")
+        return 1
+    print("全部 OK")
+    return 0
 
 
 def make_table(distance_points):
@@ -169,8 +285,8 @@ def print_table(name, distances, values):
     print()
 
 
-def print_side_results(tables):
-    """左と右の表から、横の壁の補正の強さと、区画のまん中の値を出す"""
+def print_side_results(tables, center_is_measured):
+    """左と右の表から、横の壁の補正の強さと、区画のまん中の値を出す(center で測ってあれば、まん中の値は出さない)"""
     if "L" not in tables or "R" not in tables:
         print("/* 横の壁の補正の強さ: 左と右の両方の表がいる */")
         return
@@ -194,6 +310,8 @@ def print_side_results(tables):
     for name, reference in REFERENCE_GAINS:
         print(f"#define {name} {format_c_float(reference * ratio)}  /* 今の値 {reference:g} の {ratio:.3f} 倍 */")
     print()
+    if center_is_measured:
+        return
     left_center = value_at(left_distances, left_values, CENTER_MM)
     right_center = value_at(right_distances, right_values, CENTER_MM)
     print(f"/* ---- 区画のまん中({format_number(CENTER_MM)}mm)の値(App/ctrl/wall_ctrl.h の家の値の候補)---- */")
@@ -216,11 +334,21 @@ def expand_paths(arguments):
 
 
 def main():
-    paths = expand_paths(sys.argv[1:])
+    arguments = sys.argv[1:]
+    if "--help" in arguments or "-h" in arguments:
+        print(__doc__)   # このファイルの先頭の説明を出す
+        return 0
+    check_only = "--check" in arguments
+    if check_only:
+        arguments.remove("--check")
+    paths = expand_paths(arguments)
     if len(paths) == 0:
         print("センサ値の記録のファイルがない(python tools/mouse.py sensor \"R 104mm\" で測って保存する)", file=sys.stderr)
         return 1
+    if check_only:
+        return check_table(paths)
     points = collect(paths)
+    places = collect_places(paths)
     tables = {}
     for name in ["FL", "L", "R", "FR"]:
         if len(points[name]) < 2:
@@ -229,7 +357,9 @@ def main():
         distances, values = make_table(points[name])
         tables[name] = (distances, values)
         print_table(name, distances, values)
-    print_side_results(tables)
+    center_is_measured = "L" in places["center"] and "R" in places["center"]
+    print_side_results(tables, center_is_measured)
+    print_place_results(places)
     return 0
 
 
