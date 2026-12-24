@@ -15,15 +15,22 @@
  *   1. 吸引を上げて（0.5 秒）、0.5 秒待つ（最短走行は吸引して走るので、ターンも吸引して合わせる。
  *      ToraNeko は吸引なしでは 4000mm/s² で前後に滑っていて、ハーフの 500mm/s のターンの横向きの加速度 3000〜5800mm/s² では滑った）
  *   2. ジャイロのゼロ点を測り直す（約 0.5 秒。吸ったまま測る）
- *   3. そのターンの速さ（config/turn_params.h の *_SPEED_MM_S。組 1 は、ゆるいターン 800mm/s、きついターン 600mm/s。
- *      組 2 は 7 つとも 1000mm/s、組 3 はゆるいターン 1200mm/s・きついターン 1000mm/s。どの組かは config/turn_params.h の TURN_TEST_TURN_SET で選ぶ）まで
- *      速くしながら、ターンの始まりまで進む
+ *   3. そのターンの速さ（config/turn_params.h の *_SPEED_MM_S。組 1〜5 は 1000・2000・2400・2800・3200mm/s。
+ *      どの組かは TURN_TEST_TURN_SET、コマンドなら turn.test_set で選ぶ）まで速くしながら、ターンの始まりまで進む
  *        No.1〜4：スタート区画から、次の区画のまん中まで（START_OFFSET_MM + 1 区画 = 34 + 180 = 214mm）
  *        No.5〜7：区画の辺のまん中から、斜めに 1 つぶん（127.3mm）進んで、次の辺のまん中まで
  *   4. 調べるターンを 1 つ走る
  *   5. 止まる：区画のまん中で終わるターンのあとは 1 区画（180mm）、斜めで終わるターンのあとは
  *      斜めの直進 1 つぶん（127.3mm）進みながら止まる
  *   6. 吸引を止める
+ *
+ * ■ 速い組は、助走・止まるところを 1 つ長くする（2026-12-24）
+ * 1 区画・斜め 1 つぶんでは、TURN_TEST_ACCEL_MM_S2 で上げきれない・止まりきれない速さのときは、2 つぶんにする（steps_needed()）：
+ *   - 組 4（2800mm/s）：No.5〜7 の助走と、No.3・4・7 の止まるところ（どちらも斜め）が、2 つぶん
+ *   - 組 5（3200mm/s）：上に加えて、No.1・2・5・6 の止まるところ（縦横）が、2 区画
+ * 助走が 2 つぶんのときは、機体を斜め 1 つぶんうしろ（南西）に置く。止まるところが 2 つぶんのときは、下の「止まる」位置より
+ * 1 つ先で止まる（壁を置く区画も 1 つ先になる）。組 1〜3 は、下の「置き方」のまま
+ *
  * 走行ログは 1ms ごと（1 秒ぶん）。モード7 No.1 で出す。
  *
  * ■ 置き方と、どこで止まれば合っているか
@@ -55,7 +62,7 @@
  *
  * ■ 斜めの直進のテスト（No.8・9。2026-11-04 に足した）
  * 斜めの通り道（階段のような形に壁を並べたもの）で、斜めに DIAG_TEST_STEPS つぶん（6 つ、764mm）走って止まる。
- * 速さは最短走行 No.4 の斜めの直進と同じ 800mm/s。吸引する（1 と同じ）。
+ * 速さは最短走行 No.4 の斜めの直進と同じ 1500mm/s。吸引する（1 と同じ）。
  *   No.8：斜めの補正を入れない。走行ログに前のセンサの値が残るので、まん中を走ったときの値から、しきい値を決める
  *   No.9：斜めの補正を入れる。柱に近づいたら離れるかを見る
  * 置き方は No.5〜7 と同じ（(0, 0) の南の辺のまん中にタイヤの軸を置き、北東を向ける）。通り道は、
@@ -99,13 +106,11 @@
 #include "sys/ui.h"
 
 #define TURN_TEST_LOG_INTERVAL_MS 1        /* 走行ログの間隔 [ms](4096 行で約 4 秒ぶん) */
-#define TURN_TEST_ACCEL_MM_S2     8000.0f  /* 速くする・止まるときの加速度 [mm/s²]（1000mm/s まで 62.5mm、1400mm/s〈組 6〉まで 122.5mm。
-                                              斜め 1 つぶん 127.3mm で上げて止めるため。ToraNeko はハーフの 63.6mm で 1000mm/s〈組 2〉に
-                                              上げるため 2026-11-10 に 6000 から上げた。ToraNeko は吸引 5.0V では 10000mm/s² まで滑らなかった。
-                                              MK4 で滑らないかは実機で確かめる） */
+#define TURN_TEST_ACCEL_MM_S2     25000.0f /* 速くする・止まるときの加速度 [mm/s²]（2026-12-24 に 8000 から上げた。2000mm/s まで 80mm、
+                                              2400mm/s〈組 3〉まで 115mm で、斜め 1 つぶん 127.3mm に収まる） */
 #define TURN_TEST_SUCTION_WAIT_MS 500      /* 吸引を上げてから、走り出す前に待つ時間 [ms]（ファンの回り方を落ち着かせる） */
 #define DIAG_TEST_STEPS           6        /* 斜めの直進のテスト（No.8・9）で進む、斜めの直進の数（6 つで 764mm） */
-#define DIAG_TEST_SPEED_MM_S      SHORTEST4_DIAG_MAX_SPEED_MM_S  /* 同じく、速さ [mm/s]（最短走行 No.4 の斜めと同じ 800） */
+#define DIAG_TEST_SPEED_MM_S      SHORTEST4_DIAG_MAX_SPEED_MM_S  /* 同じく、速さ [mm/s]（最短走行 No.4 の斜めと同じ 1500） */
 #define EXIT_SETTLE_MS            200      /* 止まってから測り始めるまで待つ時間 [ms]（機体のゆれが収まるのを待つ） */
 #define EXIT_MEASURE_COUNT        100      /* 出口のずれを測る回数（EXIT_MEASURE_STEP_MS ごと。0.2 秒） */
 #define EXIT_MEASURE_STEP_MS      2
@@ -141,7 +146,17 @@ static void prepare(bool start_on_diagonal)
   log_start(TURN_TEST_LOG_INTERVAL_MS);  /* ターンを細かく見たいので、ログは 1ms ごとにし直す */
 }
 
-/* No.1〜4：スタート区画から、次の区画のまん中まで進みながら、速さ speed_mm_s にする。
+/* 止まったところから速さ speed_mm_s にする（または、その速さから止まる）のに、長さ step_mm の直進が何個要るか（1 か 2） */
+static int steps_needed(float speed_mm_s, float step_mm)
+{
+  float distance_mm = speed_mm_s * speed_mm_s / (2.0f * TURN_TEST_ACCEL_MM_S2);  /* 速くする・止まるのに要る距離 */
+  if (distance_mm > step_mm) {
+    return 2;
+  }
+  return 1;
+}
+
+/* No.1〜4：スタート区画から、次の区画のまん中まで進みながら、速さ speed_mm_s にする（214mm あるので、組 5 の 3200mm/s でも足りる）。
  * 迷路の外の広いところで走るので、横の壁に沿う補正は入れない（2026-11-04 に、補正を入れる run_fast_straight から変えた。
  * 止まるときに、横のセンサが何かを見て補正が入り、0.5° 回った）。向きは迷路の向き（北）に戻す（先頭のコメントの「向き」。
  * 2026-11-23 までは、補正のない直進として斜めの直進 run_fast_diag_straight を使っていた） */
@@ -150,23 +165,23 @@ static void approach_from_start(float speed_mm_s)
   run_fast_open_straight(START_OFFSET_MM + CELL_MM, speed_mm_s, speed_mm_s, TURN_TEST_ACCEL_MM_S2);
 }
 
-/* No.5〜7：区画の辺のまん中から、斜めに 1 つぶん進みながら、速さ speed_mm_s にする */
+/* No.5〜7：区画の辺のまん中から、斜めに 1 つぶん（速い組は 2 つぶん）進みながら、速さ speed_mm_s にする */
 static void approach_on_diag(float speed_mm_s)
 {
-  run_fast_diag_straight(DIAG_STEP_MM, speed_mm_s, speed_mm_s, TURN_TEST_ACCEL_MM_S2);
+  run_fast_diag_straight(steps_needed(speed_mm_s, DIAG_STEP_MM) * DIAG_STEP_MM, speed_mm_s, speed_mm_s, TURN_TEST_ACCEL_MM_S2);
 }
 
-/* 区画のまん中から、1 区画進みながら止まる（速さ speed_mm_s から）。横の壁に沿う補正は入れない（approach_from_start と同じ）。
+/* 区画のまん中から、1 区画（速い組は 2 区画）進みながら止まる（速さ speed_mm_s から）。横の壁に沿う補正は入れない（approach_from_start と同じ）。
  * 向きは戻さない（run_fast_end_open_area() のあとに呼ぶ。先頭のコメントの「向き」） */
 static void stop_after_cell(float speed_mm_s)
 {
-  run_fast_open_stop(CELL_MM, speed_mm_s, TURN_TEST_ACCEL_MM_S2);
+  run_fast_open_stop(steps_needed(speed_mm_s, CELL_MM) * CELL_MM, speed_mm_s, TURN_TEST_ACCEL_MM_S2);
 }
 
-/* 斜めの上（壁の辺のまん中）から、斜めの直進 1 つぶん進みながら止まる（速さ speed_mm_s から） */
+/* 斜めの上（壁の辺のまん中）から、斜めの直進 1 つぶん（速い組は 2 つぶん）進みながら止まる（速さ speed_mm_s から） */
 static void stop_after_diag(float speed_mm_s)
 {
-  run_fast_diag_stop(DIAG_STEP_MM, speed_mm_s, TURN_TEST_ACCEL_MM_S2);
+  run_fast_diag_stop(steps_needed(speed_mm_s, DIAG_STEP_MM) * DIAG_STEP_MM, speed_mm_s, TURN_TEST_ACCEL_MM_S2);
 }
 
 /* ターン turn を、そのターンの速さで、左に 1 つ走る */
@@ -352,10 +367,11 @@ void turn_test_run(int number)
   }
 
   run_fast_turn_t turn = turn_of_number(number);
-  float speed_mm_s = run_fast_turn_speed_mm_s(turn);
-
   bool start_on_diagonal = number >= 5;  /* No.5〜7 は北東を向けて置く */
   prepare(start_on_diagonal);
+  /* ターンの速さは、prepare() で組を選んだあとに読む（2026-12-24 に直した。前は選ぶ前に読んでいて、
+   * 組 1 以外でも、組 1 の速さで助走していた） */
+  float speed_mm_s = run_fast_turn_speed_mm_s(turn);
 
   /* ターンの始まりまで進む（No.1〜4 は区画のまん中から、No.5〜7 は斜めから入る） */
   if (number <= 4) {

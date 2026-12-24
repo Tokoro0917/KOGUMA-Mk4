@@ -81,92 +81,94 @@
 #define SHORTEST3_MAX_SPEED_MM_S 1500.0f
 #define SHORTEST3_ACCEL_MM_S2    3000.0f
 
-/* ---- 最短走行（モード1）No.4・5：大回り・斜めのターンで、ターンごとの速さ（config/turn_params.h）で曲がる ----
- * 吸引して走る（ToraNeko は吸引 5.0V では 10000mm/s² まで滑らなかった。モード4 の加速度テスト）。
- * ターンは 800mm/s（ゆるいターン）・600mm/s（きついターン）なので、最高速はそれより速くする。
- * MK4（クラシック）では、直進・斜めの速さと加速度は ToraNeko の値のまま（KOGUMA MK3 は最高 6000mm/s・20000mm/s² で走っていたので、
- * クラシックとしては控えめ。実機で確かめてから上げる）。
- * No.4 はまず確かめる用（加速度は滑らない値の半分くらい）、No.5 はもう一段速くしたもの */
+/* ---- 最短走行（モード1）No.4〜12：大回り・斜めのターンで曲がる。吸引して走る ----
+ * 2026-12-24 に、ToraNeko（ハーフ）の速さのままだったのを、クラシックの速さに作り直した（作者: KOGUMA MK3 はターンが最低 2.0m/s だった。
+ * MK3 はターン 2000・2400mm/s、直線 6000mm/s、加速度 20000〜25000mm/s²。docs/spec.md）。
+ * ターンの速さは No. ごとの組で決まる（config/turn_params.h の「■ ターンの組」。どの No. がどの組かは sys/shortest.c の turn_set_of()）。
+ *
+ *   No.  ターンの組      直進・斜めの最高速   加速度    使い方
+ *   4    組 1（1.0m/s）   2000・1500mm/s      10000   新しい機体で初めに 1 回走る、遅い確認用
+ *   5    組 2（2.0m/s）   3000・2200mm/s      20000   壁切れ・滑りの値を決める(推定の本番)
+ *   6    組 2（2.0m/s）   4000・2500mm/s      20000   No.5 の直進を速くしたもの
+ *   7    組 3（2.4m/s）   3500・2600mm/s      20000   No.5 で決めた値が、速くしても合うかを確かめる
+ *   8    組 3（2.4m/s）   4500・2800mm/s      25000   No.7 の直進を速くしたもの
+ *   9    組 4（2.8m/s）   4000・3000mm/s      25000   吸引 500g ほしい
+ *   10   組 4（2.8m/s）   5000・3200mm/s      25000   No.9 の直進を速くしたもの
+ *   11   組 5（3.2m/s）   4500・3400mm/s      30000   吸引 700g ほしい
+ *   12   組 5（3.2m/s）   5000・3400mm/s      30000   No.11 の直進を速くしたもの
+ *
+ * 順番: No.4 で道・向き・壁の読みを確かめる → No.5 で壁切れと滑りの値を決める → No.7 で確かめる → 直進・ターンを速くしていく。
+ * まだ PC のシミュレーションで確かめただけ（実機では走らせていない）。迷路 20 個・ジャイロの倍率のずれ 0・±0.1% で、No.4〜11 は全部
+ * 走りきり、No.12 は 60 本のうち 1 本ぶつかった。倍率が 0.5% ずれると、どの No. でも 20 個のうち 3〜5 個でぶつかる
+ * （先に BRINGUP.md の 7 章で倍率を合わせる）。このシミュレーションではタイヤは滑らない。必要な吸引の力は、滑りの計算（test/sim_control.c の滑るモデル、
+ * μ 1.52）での目安。斜めの直進は柱が近いので縦横より遅くし、そのターンの速さより速くする */
 
-/* No.4 */
-#define SHORTEST4_MAX_SPEED_MM_S      1000.0f  /* 縦横の直進の最高速 [mm/s] */
-#define SHORTEST4_ACCEL_MM_S2         4000.0f  /* 縦横の直進の加速度 [mm/s²] */
-#define SHORTEST4_DIAG_MAX_SPEED_MM_S 800.0f   /* 斜めの直進の最高速 [mm/s]（斜めは柱が近いので、縦横より遅くする） */
-#define SHORTEST4_DIAG_ACCEL_MM_S2    4000.0f  /* 斜めの直進の加速度 [mm/s²] */
-/* No.5 */
-#define SHORTEST5_MAX_SPEED_MM_S      1500.0f
-#define SHORTEST5_ACCEL_MM_S2         6000.0f
-#define SHORTEST5_DIAG_MAX_SPEED_MM_S 1200.0f
-#define SHORTEST5_DIAG_ACCEL_MM_S2    6000.0f
-/* No.4〜12 の吸引の電圧 [V]（2026-11-10。No. ごとに変えられるようにした。No.1〜3 は吸引しない）。
- * 仮。ToraNeko のファンの値のまま。MK4 のファン（NFP-D8620、電池 3S）で吸引の力を測ってから決め直す。
- * 上限は drv/fan.c の FAN_LIMIT_V（7.0V）。ToraNeko の 2026-11-10 の吸引の力のテストで、5V 130g、6V 150g、7V 170g。
- * 6V・7V はファンのモーターの定格（3.7V）の 2 倍近いので、熱くなりやすい。続けて何回も走らせない。
- * 吸引を強くすると摩擦も増える（config/ctrl_gains.h の FF_SUCTION_FRICTION_V は 5V で決めた値）。
- * ターンの前距離・後距離も、走るときと同じ電圧で合わせる（config/turn_params.h の TURN_TEST_SUCTION_V） */
-#define SHORTEST4_SUCTION_V 5.0f
-#define SHORTEST5_SUCTION_V 5.0f
-#define SHORTEST6_SUCTION_V 5.0f
-#define SHORTEST7_SUCTION_V 5.0f
-#define SHORTEST8_SUCTION_V 5.0f
-#define SHORTEST9_SUCTION_V 7.0f  /* 組 5 のターンは横向きの加速度が大きいので、いちばん強く吸う（ファンの定格の 2 倍近いので、続けて走らせない） */
-#define SHORTEST10_SUCTION_V 7.0f  /* No.9 と同じ */
-#define SHORTEST11_SUCTION_V 7.0f  /* No.9 と同じ */
-#define SHORTEST12_SUCTION_V 7.0f  /* No.9 と同じ */
+/* No.4：ターンは組 1（1.0m/s）。新しい機体で初めに 1 回走る、遅い確認用 */
+#define SHORTEST4_MAX_SPEED_MM_S      2000.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST4_ACCEL_MM_S2         10000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST4_DIAG_MAX_SPEED_MM_S 1500.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST4_DIAG_ACCEL_MM_S2    10000.0f  /* 斜めの直進の加速度 [mm/s²] */
 
-/* No.6（2026-11-10）：ターンは組 2（7 つとも 1000mm/s。config/turn_params.h の T1000_…）。直進は No.5 と同じ。
- * 斜めの直進の最高速は、ターンの速さ（1000mm/s）より速くする */
-#define SHORTEST6_MAX_SPEED_MM_S      1500.0f
-#define SHORTEST6_ACCEL_MM_S2         6000.0f
-#define SHORTEST6_DIAG_MAX_SPEED_MM_S 1200.0f
-#define SHORTEST6_DIAG_ACCEL_MM_S2    6000.0f
+/* No.5：ターンは組 2（2.0m/s）。壁切れ・滑りの値を決める(推定の本番) */
+#define SHORTEST5_MAX_SPEED_MM_S      3000.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST5_ACCEL_MM_S2         20000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST5_DIAG_MAX_SPEED_MM_S 2200.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST5_DIAG_ACCEL_MM_S2    20000.0f  /* 斜めの直進の加速度 [mm/s²] */
 
-/* No.7（2026-11-11）：ターンは組 3（ゆるいターン 1200mm/s・きついターン 1000mm/s。config/turn_params.h の T1200_…）。
- * 直進・斜めの直進は No.6 と同じ。斜めの直進の最高速は、斜め出 45° の速さ（1200mm/s）と同じにした */
-#define SHORTEST7_MAX_SPEED_MM_S      1500.0f
-#define SHORTEST7_ACCEL_MM_S2         6000.0f
-#define SHORTEST7_DIAG_MAX_SPEED_MM_S 1200.0f
-#define SHORTEST7_DIAG_ACCEL_MM_S2    6000.0f
+/* No.6：ターンは組 2（2.0m/s）。No.5 の直進を速くしたもの */
+#define SHORTEST6_MAX_SPEED_MM_S      4000.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST6_ACCEL_MM_S2         20000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST6_DIAG_MAX_SPEED_MM_S 2500.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST6_DIAG_ACCEL_MM_S2    20000.0f  /* 斜めの直進の加速度 [mm/s²] */
 
-/* No.8（2026-11-21 の大会で作者の依頼で決めた）：ターンは No.7 と同じ組 3（ゆるいターン 1200mm/s・きついターン 1000mm/s）で、
- * 直進・斜めだけ速くする。加速度 10000mm/s² は、2026-11-03 の加速度テスト（吸引 5V、そのときの吸引の力 55g）で滑らなかったいちばん大きい値。
- * 今の吸引の力（5V で 130g）でのグリップの上限は約 17300mm/s² なので、まだ余裕がある。
- * 1000mm/s から 2000mm/s まで上げて戻すのに約 300mm（クラシックで 1.7 区画くらい）要るので、短い直進では 2000mm/s まで届かない。
- * （はじめはターンを組 1 にしていて、2026-11-21 の 16:28 にその形で 2000mm/s まで出て完走した） */
-#define SHORTEST8_MAX_SPEED_MM_S      2000.0f
-#define SHORTEST8_ACCEL_MM_S2         10000.0f
-#define SHORTEST8_DIAG_MAX_SPEED_MM_S 1500.0f
-#define SHORTEST8_DIAG_ACCEL_MM_S2    8000.0f
+/* No.7：ターンは組 3（2.4m/s）。No.5 で決めた値が、速くしても合うかを確かめる */
+#define SHORTEST7_MAX_SPEED_MM_S      3500.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST7_ACCEL_MM_S2         20000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST7_DIAG_MAX_SPEED_MM_S 2600.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST7_DIAG_ACCEL_MM_S2    20000.0f  /* 斜めの直進の加速度 [mm/s²] */
 
-/* No.9（2026-11-21 の大会で作者の依頼で決めた）：直進・斜めは No.8 と同じ。ターンは組 5（ゆるいターン 1300mm/s・きついターン 1100mm/s。
- * config/turn_params.h の T1300_…）。横向きの加速度が 5.0V の吸引の見込みを超えるので、7.0V で吸う（上の SHORTEST9_SUCTION_V） */
-#define SHORTEST9_MAX_SPEED_MM_S      2000.0f
-#define SHORTEST9_ACCEL_MM_S2         10000.0f
-#define SHORTEST9_DIAG_MAX_SPEED_MM_S 1500.0f
-#define SHORTEST9_DIAG_ACCEL_MM_S2    8000.0f
+/* No.8：ターンは組 3（2.4m/s）。No.7 の直進を速くしたもの */
+#define SHORTEST8_MAX_SPEED_MM_S      4500.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST8_ACCEL_MM_S2         25000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST8_DIAG_MAX_SPEED_MM_S 2800.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST8_DIAG_ACCEL_MM_S2    25000.0f  /* 斜めの直進の加速度 [mm/s²] */
 
-/* No.10（2026-11-21 の大会で作者の依頼で足した）：ターンと吸引（7.0V）は No.9 と同じ組 5。直進・斜めをもっと速くする。
- * 7.0V の吸引でのグリップの上限は約 21700mm/s² なので、加速度 12000mm/s² はその内側。モーターが出せる加速度は、
- * 2500mm/s でも約 32000mm/s² の見込み（ctrl/trajectory.c）。1100mm/s から 2500mm/s まで上げて戻すのに約 420mm（クラシックで 2.3 区画くらい）要る */
-#define SHORTEST10_MAX_SPEED_MM_S      2500.0f
-#define SHORTEST10_ACCEL_MM_S2         12000.0f
-#define SHORTEST10_DIAG_MAX_SPEED_MM_S 1800.0f
-#define SHORTEST10_DIAG_ACCEL_MM_S2    10000.0f
+/* No.9：ターンは組 4（2.8m/s）。吸引 500g ほしい */
+#define SHORTEST9_MAX_SPEED_MM_S      4000.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST9_ACCEL_MM_S2         25000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST9_DIAG_MAX_SPEED_MM_S 3000.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST9_DIAG_ACCEL_MM_S2    25000.0f  /* 斜めの直進の加速度 [mm/s²] */
 
-/* No.11（2026-11-21 の大会で作者の依頼で足した）：直進・斜めは No.10 と同じ。ターンは組 6（ゆるいターン 1400mm/s・きついターン 1200mm/s。
- * config/turn_params.h の T1400_…）。吸引 7.0V。きついターンは 7.0V の吸引でも滑り始める見込みを超える */
-#define SHORTEST11_MAX_SPEED_MM_S      2500.0f
-#define SHORTEST11_ACCEL_MM_S2         12000.0f
-#define SHORTEST11_DIAG_MAX_SPEED_MM_S 1800.0f
-#define SHORTEST11_DIAG_ACCEL_MM_S2    10000.0f
+/* No.10：ターンは組 4（2.8m/s）。No.9 の直進を速くしたもの */
+#define SHORTEST10_MAX_SPEED_MM_S      5000.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST10_ACCEL_MM_S2         25000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST10_DIAG_MAX_SPEED_MM_S 3200.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST10_DIAG_ACCEL_MM_S2    25000.0f  /* 斜めの直進の加速度 [mm/s²] */
 
-/* No.12（2026-11-21 の大会で作者の依頼で足した）：ターンと吸引（7.0V）は No.11 と同じ組 6。直進・斜めをもっと速くする。
- * 加速度 14000mm/s² は、7.0V の吸引でのグリップの上限（約 21700mm/s²）の内側。モーターが出せる加速度は、3000mm/s で約 26000mm/s² の見込み
- * （ただし 2026-11-16 にログから求め直した係数だと、それより 3 割くらい小さい）。1200mm/s から 3000mm/s まで上げて戻すのに約 540mm（クラシックで 3 区画くらい）要る */
-#define SHORTEST12_MAX_SPEED_MM_S      3000.0f
-#define SHORTEST12_ACCEL_MM_S2         14000.0f
-#define SHORTEST12_DIAG_MAX_SPEED_MM_S 2100.0f
-#define SHORTEST12_DIAG_ACCEL_MM_S2    12000.0f
+/* No.11：ターンは組 5（3.2m/s）。吸引 700g ほしい */
+#define SHORTEST11_MAX_SPEED_MM_S      4500.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST11_ACCEL_MM_S2         30000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST11_DIAG_MAX_SPEED_MM_S 3400.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST11_DIAG_ACCEL_MM_S2    30000.0f  /* 斜めの直進の加速度 [mm/s²] */
+
+/* No.12：ターンは組 5（3.2m/s）。No.11 の直進を速くしたもの */
+#define SHORTEST12_MAX_SPEED_MM_S      5000.0f  /* 縦横の直進の最高速 [mm/s] */
+#define SHORTEST12_ACCEL_MM_S2         30000.0f  /* 縦横の直進の加速度 [mm/s²] */
+#define SHORTEST12_DIAG_MAX_SPEED_MM_S 3400.0f  /* 斜めの直進の最高速 [mm/s] */
+#define SHORTEST12_DIAG_ACCEL_MM_S2    30000.0f  /* 斜めの直進の加速度 [mm/s²] */
+
+/* No.4〜12 の吸引の電圧 [V]（No.1〜3 は吸引しない）。どれも同じ電圧にそろえる（2026-12-24）。
+ * 吸う強さで滑り方が変わり、壁切れ・ターンで決めた値が合わなくなるため。変えるときは SUCTION_VOLTAGE_V を変えれば、
+ * 最短走行・壁切れテスト・ターンの調整が全部いっしょに変わる（変えたら、滑りの係数を決め直す） */
+#define SHORTEST4_SUCTION_V SUCTION_VOLTAGE_V
+#define SHORTEST5_SUCTION_V SUCTION_VOLTAGE_V
+#define SHORTEST6_SUCTION_V SUCTION_VOLTAGE_V
+#define SHORTEST7_SUCTION_V SUCTION_VOLTAGE_V
+#define SHORTEST8_SUCTION_V SUCTION_VOLTAGE_V
+#define SHORTEST9_SUCTION_V SUCTION_VOLTAGE_V
+#define SHORTEST10_SUCTION_V SUCTION_VOLTAGE_V
+#define SHORTEST11_SUCTION_V SUCTION_VOLTAGE_V
+#define SHORTEST12_SUCTION_V SUCTION_VOLTAGE_V
 
 /* ゴールにターンで入って終わるときに止まる加速度 [mm/s²] と、止まるまでの距離の上限 [mm]。
  * ゴールの区画のまん中から次の区画の境目までは 90mm なので、80mm 以内で止まる。6000mm/s² で 80mm なら 980mm/s から止まれる
@@ -224,11 +226,10 @@
 
 /* ---- 吸引（drv/fan.c。2026-10-28） ---- */
 
-/* 吸引ファンにかける電圧 [V]（仮。ToraNeko の値のまま。MK4 のファンで決め直す。
- * ToraNeko では 2026-11-02 に 2.0 → 5.0。上限は drv/fan.c の FAN_LIMIT_V（2026-11-10 から 7.0V））。
- * 2026-11-02 に作者が測った：5.0V で吸引の力 55g（機体 26g の約 2.1 倍。はかりの皿の上に浮かせて、表示が 55g 減った）。
- * 押しつける力は 26 + 55 = 81g なので、滑らずに出せる加速度は吸引なしの約 3.1 倍（μ = 0.8 なら約 2.5G） */
-#define SUCTION_VOLTAGE_V 5.0f
+/* 吸引ファンにかける電圧 [V]。最短走行 No.4〜12・壁切れテスト・ターンの調整・加速度テストが使う。
+ * 7.4V はファンのモーターの定格で、drv/fan.c のふだんの上限 FAN_LIMIT_V と同じ。
+ * 2026-12-24 に作者が 8V をかけて 0.6A、吸引 約 700g（見立て。タイヤなし）だったので、7.4V では約 600g の見込み（docs/spec.md） */
+#define SUCTION_VOLTAGE_V 7.4f
 #define SUCTION_RAMP_MS   500   /* 0 から SUCTION_VOLTAGE_V まで上げるのにかける時間 [ms]（急に回して電池の電圧が落ちないように） */
 
 /* 吸引の力のテスト（モード6 No.4。2026-11-10）：1.0V から 1V ずつ 7.0V まで、1 段 5 秒ずつ回す。
@@ -244,19 +245,20 @@
  *   滑り始める加速度 = 吸引なしで滑り始める加速度 ×（機体の重さ + 吸引の力）÷ 機体の重さ
  * （2026-11-03 の加速度テストで、吸引 55g のとき、この式で約 11000mm/s²、測ると 12000mm/s² から滑り始めた）。
  * 最短走行の直進の加速度（No. ごとの SHORTEST*_ACCEL_MM_S2・*_DIAG_ACCEL_MM_S2）は、これに GRIP_MARGIN をかけた値を超えないようにする。
- * 吸引の力は、その No. の吸引の電圧から、下の表（2026-11-10 に測った）で出す（あいだは直線でつなぐ。7V より上は 7V の値）。
- * 今の値だと、吸引なしで約 2900、5V で約 17300、7V で約 21700mm/s²。
- * 仮。ここの値はどれも ToraNeko（26g、ミニッツのタイヤ）で測ったもの。MK4 の機体の重さは config/robot_params.h の ROBOT_MASS_G。
- * タイヤ・吸引の力が違うので、MK4 でモード4（加速度テスト）とモード6 No.4（吸引の力）を測ってから決め直す */
-#define GRIP_NO_SUCTION_SLIP_MM_S2 3600.0f  /* 吸引なしで滑り始める加速度 [mm/s²]（2026-11-03 の加速度テスト。μ 約 0.37） */
+ * 吸引の力は、その No. の吸引の電圧から、下の表で出す（あいだは直線でつなぐ。7V より上は 7V の値）。
+ * 今の値だと、吸引なしで約 11900、7.4V で約 83000mm/s²（どの No. の加速度よりも大きいので、今は抑えられない）。
+ * 吸引なしの値は、KOGUMA MK3 の走りから見積もった μ 1.52 以上（docs/spec.md）の、いちばん小さい値（1.52 × 9800）。
+ * 吸引の力は仮。7.4V で約 600g の見込みのところを、測るまでは控えめに 400g とし、電圧の 2 乗に比例するとした（2026-12-24）。
+ * MK4 でモード4（加速度テスト）とモード6 No.4（吸引の力）を測ってから決め直す */
+#define GRIP_NO_SUCTION_SLIP_MM_S2 14900.0f  /* 吸引なしで滑り始める加速度 [mm/s²] */
 #define GRIP_MARGIN                0.8f     /* 滑り始める加速度の何割まで使うか */
-#define SUCTION_FORCE_1V_G  10.0f   /* 吸引の電圧ごとの吸引の力 [g]（2026-11-10 に測った。上の SUCTION_TEST の説明） */
-#define SUCTION_FORCE_2V_G  50.0f
-#define SUCTION_FORCE_3V_G  80.0f
-#define SUCTION_FORCE_4V_G  110.0f
-#define SUCTION_FORCE_5V_G  130.0f
-#define SUCTION_FORCE_6V_G  150.0f
-#define SUCTION_FORCE_7V_G  170.0f
+#define SUCTION_FORCE_1V_G  7.0f   /* 吸引の電圧ごとの吸引の力 [g]（仮。400 ×（電圧 ÷ 7.4）²。上の説明） */
+#define SUCTION_FORCE_2V_G  29.0f
+#define SUCTION_FORCE_3V_G  66.0f
+#define SUCTION_FORCE_4V_G  117.0f
+#define SUCTION_FORCE_5V_G  183.0f
+#define SUCTION_FORCE_6V_G  263.0f
+#define SUCTION_FORCE_7V_G  358.0f
 
 /* ---- その場旋回 ---- */
 

@@ -483,7 +483,7 @@ static const scenario_t s_scenarios[] = {
   {"最短の直進 2160mm", {
     {SEGMENT_STRAIGHT, 12 * CELL_MM, 3000.0f, 0.0f, 14000.0f},
     {SEGMENT_END, 0, 0, 0, 0}}, -1.0f, 0.0f, 0.0f},
-  {"大回り 90°(800mm/s)", {
+  {"大回り 90°(1000mm/s)", {
     {SEGMENT_STRAIGHT, CELL_MM + BIG90_PRE_MM, BIG90_SPEED_MM_S, BIG90_SPEED_MM_S, 6000.0f},
     {SEGMENT_SLALOM, 90.0f, BIG90_SPEED_MM_S, BIG90_OMEGA_DEG_S, BIG90_ALPHA_DEG_S2},
     {SEGMENT_STRAIGHT, BIG90_POST_MM + CELL_MM, BIG90_SPEED_MM_S, 0.0f, 6000.0f},

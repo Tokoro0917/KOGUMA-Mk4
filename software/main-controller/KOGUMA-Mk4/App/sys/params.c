@@ -55,7 +55,7 @@ static const param_entry_t s_params[PARAM_COUNT] = {
   {"log.div_ms", 0.0f, 0.0f, 100.0f, "run log interval [ms] (0 = default of each run)"},
   {"link.auto_send", 1.0f, 0.0f, 1.0f, "1 = send log after each run when BLE is connected"},
   {"ctrl.use_accel", 0.0f, 0.0f, 1.0f, "1 = speed feedback uses encoder + accelerometer (complementary filter)"},
-  {"turn.test_set", (float)TURN_TEST_TURN_SET, 1.0f, 6.0f, "turn set for mode 3 (turn test)"},
+  {"turn.test_set", (float)TURN_TEST_TURN_SET, 1.0f, 5.0f, "turn set for mode 3 (turn test)"},
   {"turn.big90.pre_mm", 0.0f, -30.0f, 30.0f, "added to the big90 pre straight [mm]"},
   {"turn.big90.post_mm", 0.0f, -30.0f, 30.0f, "added to the big90 post straight [mm]"},
   {"turn.big180.pre_mm", 0.0f, -30.0f, 30.0f, "added to the big180 pre straight [mm]"},

@@ -7,10 +7,10 @@ PC から `run turn_test <No.> turn.<ターン>.pre_mm=… post_mm=…` を送�
 使い方(software/main-controller で。つなぎ方は mouse.py と同じ。省くと無線):
     python tools/tune.py --port COM5 big90               ← 大回り 90° を合わせる(6 回まで)
     python tools/tune.py big180 --rounds 4                ← 無線で、4 回まで
-    python tools/tune.py --port COM5 out45 --set 2        ← 組 2(turn.test_set)で
+    python tools/tune.py --port COM5 out45 --set 3        ← 組 3(turn.test_set。2400mm/s)で
     python tools/tune.py --port COM5 big90 --save         ← 合ったら set と save で機体に残す
     python tools/tune.py --port COM5 fit --save           ← 大回り 90°・180° を 2 回ずつ走らせて滑りの係数を決め、機体に残す
-    python tools/tune.py --port COM5 fit --all-sets       ← 組 1〜6 の全部の計算も表に出す(見るだけ)
+    python tools/tune.py --port COM5 fit --all-sets       ← 組 1〜5 の全部の計算も表に出す(見るだけ)
 合わせられるのは、区画のまん中で止まるターン(big90・big180・out45・out135。止まる区画の左・右・前に壁を置く。
 置き方は App/sys/turn_test.c の「置き方」)。斜めの上で止まるターン(in45・in135・v90)は、壁センサで測れないので合わせられない。
 
@@ -375,7 +375,7 @@ async def fit(args):
 
     sets = [args.set]
     if args.all_sets:
-        sets = [1, 2, 3, 4, 5, 6]
+        sets = [1, 2, 3, 4, 5]
     results_by_set = {}
     for one_set in sets:
         results_by_set[one_set] = predict_set(one_set, creep, slip)
@@ -412,13 +412,13 @@ def main():
     parser.add_argument('--port', help='有線で(COM5、/dev/ttyACM0 など)')
     parser.add_argument('--baud', type=int, default=1000000, help='有線の速さ(初めは 1000000)')
     parser.add_argument('turn', help='合わせるターン: ' + '・'.join(TURNS.keys()) + '。fit なら 2 本からほかを計算する')
-    parser.add_argument('--set', type=int, default=1, help='組(turn.test_set。1〜6、初めは 1)')
+    parser.add_argument('--set', type=int, default=2, help='組(turn.test_set。1〜5、初めは 2 = 2000mm/s)')
     parser.add_argument('--rounds', type=int, default=6, help='走らせる回数の上限')
     parser.add_argument('--gain', type=float, default=1.0, help='計算した直す量にかける割合(ゆれるときは 0.5 などに)')
     parser.add_argument('--seconds', type=float, default=180.0, help='1 回で、置いて走り終わるまで待つ長さ(秒)')
     parser.add_argument('--save', action='store_true', help='ずれが小さくなったら set と save で機体に残す')
     parser.add_argument('--repeat', type=int, default=2, help='fit で、1 本を何回走らせて平均するか')
-    parser.add_argument('--all-sets', action='store_true', help='fit で、組 1〜6 の全部の計算も表に出す(見るだけ)')
+    parser.add_argument('--all-sets', action='store_true', help='fit で、組 1〜5 の全部の計算も表に出す(見るだけ)')
     args = parser.parse_args()
     if args.turn == 'fit':
         asyncio.run(fit(args))

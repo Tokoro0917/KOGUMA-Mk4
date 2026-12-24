@@ -13,15 +13,12 @@
  *   3. 最後の直進で、ゴールの最初の区画のまん中で止まる
  *
  * ■ No.4〜12：大回り・斜めのターンで曲がる（2026-10-28 に作った。2026-11-04 に、ターンごとの速さで曲がるようにした）
- *   No.4・5 はターンの組 1（ゆるいターン 800mm/s、きついターン 600mm/s）、No.6 は組 2（7 つとも 1000mm/s。2026-11-10）、
- *   No.7 は組 3（ゆるいターン 1200mm/s・きついターン 1000mm/s。2026-11-11）、
- *   No.8 は No.7 と同じ組 3 で直進だけ速くしたもの（直進 2000mm/s）、No.9 は No.8 の直進で組 5（ゆるいターン 1300mm/s・
- *   きついターン 1100mm/s）、No.10 は No.9 のターンで直進 2500mm/s、
- *   No.11 は No.10 の直進で組 6（ゆるいターン 1400mm/s・きついターン 1200mm/s）、No.12 は No.11 のターンで直進 3000mm/s（どれも 2026-11-21 の大会で作者の依頼で決めた）で
- *   曲がる（config/turn_params.h の「■ ターンの組」）。走り終わったら組 1 に戻す
+ *   ターンの速さは組で決まる。No.4 は組 1（1000mm/s）、No.5・6 は組 2（2000mm/s）、No.7・8 は組 3（2400mm/s）、
+ *   No.9・10 は組 4（2800mm/s）、No.11・12 は組 5（3200mm/s）（2026-12-24 にクラシックの速さに作り直した。
+ *   config/turn_params.h の「■ ターンの組」、直進の速さは config/run_params.h の表）。走り終わったら組 1 に戻す
  *   1. 吸引を上げて（0.5 秒）、0.5 秒待つ（ターンは吸引して合わせる。モード3。ToraNeko は吸引なしでは 800mm/s のターンで滑った）
  *   2. 経路を作る（maze/path.c の path_make_shortest()。大回り 90°・180°、斜め入り・斜め出 45°・135°、V90°、斜めの直進）
- *   3. ターンは、そのターンの速さ（config/turn_params.h の *_SPEED_MM_S。ゆるいターンは 800mm/s、きついターンは 600mm/s）で
+ *   3. ターンは、そのターンの速さ（config/turn_params.h の *_SPEED_MM_S）で
  *      曲がる。直進・斜めの直進は、最高速まで速くしてから、次のターンの速さまで遅くする。
  *      ただし、次のことがあるときは、それより遅い速さで直進を終わり、次のターンをその速さで曲がる
  *      （同じ形のまま遅く曲がる。ctrl/run.c の fast_turn()）
@@ -38,10 +35,7 @@
  *
  * 経路は、その走り方と速さで本当にかかる時間が短いものを選ぶ（ダイクストラの走行時間のコスト。maze/dijkstra.c）。
  * No.4〜12 は「直線 ＋ ターン 1 つ」ごとの時間で数える（KOGUMA の #100）ので、ターンの種類ごとの時間の違いまで比べる。
- * 時間を数えるときは、どのターンも FAST_TURN_SPEED_MM_S（500mm/s）で曲がるとして数える（本当はターンごとに速さが違うが、
- * 直線の時間が前後のターンの速さで変わり、ダイクストラで数えにくいため。ターンの形はどれも同じなので、選ぶ道はあまり変わらない）。
- * No.6 は、ターンが 7 つとも 1000mm/s なので、T1000_PATH_TURN_SPEED_MM_S（1000mm/s）で数える。
- * No.7 は、いちばん遅いターン（きついターン）の 1000mm/s で数える（T1200_PATH_TURN_SPEED_MM_S）。
+ * 時間を数えるときは、どのターンも、その No. の組の速さ（FAST_TURN_SPEED_MM_S・T2000_PATH_TURN_SPEED_MM_S など）で曲がるとして数える。
  *
  * ■ ゴールで止まるところ（2026-11-10。作者の案。No.1〜12 とも）
  * 経路は、ゴールの最初の区画のまん中で終わる。ゴールは 2×2 なので、そこから同じ向きにもう 1 区画進んでも、まだゴールの中にいる。
@@ -346,21 +340,20 @@ static float diag_accel_mm_s2(int number)
   return set_diag_accel_mm_s2(number);
 }
 
-/* No. ごとの、ターンの値の組（No.6 は組 2〈7 つとも 1000mm/s〉、No.7 は組 3〈ゆるいターン 1200mm/s・きついターン 1000mm/s〉、
- * ほかは組 1。ctrl/run.c の run_fast_set_turn_set()） */
+/* No. ごとの、ターンの値の組（組 1〜5 は 1000・2000・2400・2800・3200mm/s。ctrl/run.c の run_fast_set_turn_set()） */
 static int turn_set_of(int number)
 {
-  if (number == 6) {
+  if (number == 5 || number == 6) {
     return 2;
   }
   if (number == 7 || number == 8) {
     return 3;
   }
   if (number == 9 || number == 10) {
-    return 5;
+    return 4;
   }
   if (number == 11 || number == 12) {
-    return 6;
+    return 5;
   }
   return 1;
 }
@@ -368,17 +361,17 @@ static int turn_set_of(int number)
 /* No. ごとの、経路を選ぶときに、どのターンも曲がるとする速さ [mm/s]（config/turn_params.h） */
 static float path_turn_speed_mm_s(int number)
 {
-  if (number == 6) {
-    return T1000_PATH_TURN_SPEED_MM_S;
+  if (number == 5 || number == 6) {
+    return T2000_PATH_TURN_SPEED_MM_S;
   }
   if (number == 7 || number == 8) {
-    return T1200_PATH_TURN_SPEED_MM_S;
+    return T2400_PATH_TURN_SPEED_MM_S;
   }
   if (number == 9 || number == 10) {
-    return T1300_PATH_TURN_SPEED_MM_S;
+    return T2800_PATH_TURN_SPEED_MM_S;
   }
   if (number == 11 || number == 12) {
-    return T1400_PATH_TURN_SPEED_MM_S;
+    return T3200_PATH_TURN_SPEED_MM_S;
   }
   return FAST_TURN_SPEED_MM_S;
 }
