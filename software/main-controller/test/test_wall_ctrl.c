@@ -32,6 +32,7 @@
 #include "config/run_params.h"
 #include "ctrl/side_edge.h"
 #include "ctrl/wall_ctrl.h"
+#include "ctrl/wall_dist.h"
 #include "drv/wall.h"
 
 static int s_fail_count = 0;
@@ -359,6 +360,12 @@ static void test_front_reference(void)
   s_fake_front_left = 3150;
   s_fake_front_right = 3300;
   check(wall_ctrl_get_front_distance_error() > 1.0f, "前の壁に近づくと、距離のずれは +");
+  /* ずれは mm（目標と今の値を、それぞれ距離の表で直した差） */
+  float moved_mm = (wall_dist_front_left_mm(3100) - wall_dist_front_left_mm(3150)
+                    + wall_dist_front_right_mm(3250) - wall_dist_front_right_mm(3300)) / 2.0f;
+  check(fabsf(wall_ctrl_get_front_distance_error() - moved_mm) < 0.01f, "距離のずれは、距離の表で直した mm");
+  check(fabsf(wall_ctrl_get_align_front_left_mm() - wall_dist_front_left_mm(3150)) < 0.01f,
+        "ログに残す距離は、倍率で割らない値から求める");
   s_fake_front_left = 3150;
   s_fake_front_right = 3200;
   check(wall_ctrl_get_front_angle_error() > 1.0f, "左前のほうが近いと（右を向いていると）、向きのずれは +");

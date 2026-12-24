@@ -61,7 +61,8 @@
  * 探索の U ターンと同じ動き（ctrl/run.c の関数を使う）。元の区画のまん中で、反対を向いて止まれば合っている
  *
  * ■ モード2 No.4 壁合わせだけ（adjust_front_align）
- * 区画のまん中に、前に壁がある向きで置いて始める。前の壁で、位置と向きを 0.5 秒直して止まる。
+ * 区画のまん中に、前に壁がある向きで置いて始める。前の壁で、位置と向きを合うまで（上限 1.5 秒）直して止まる。
+ * 止まったら、かかった時間と残ったずれ（Front align の行）をシリアルに出す。
  * 少し斜めに、または前後にずらして置いて、まっすぐ・まん中に直るかを見る
  *
  * ■ モード2 No.3 その場 180° 旋回（adjust_pivot_180）
@@ -134,7 +135,7 @@
 
 #define SLALOM_LOG_INTERVAL_MS 2       /* 走行ログの間隔 [ms]（約 1.2 秒なので、4096 行に入る） */
 #define UTURN_LOG_INTERVAL_MS  4       /* 走行ログの間隔 [ms]（クラシックでは約 3 秒なので、4096 行（4 秒）に入る。ToraNeko は約 2.5 秒で 3ms） */
-#define ALIGN_LOG_INTERVAL_MS  1       /* 走行ログの間隔 [ms]（0.5 秒） */
+#define ALIGN_LOG_INTERVAL_MS  1       /* 走行ログの間隔 [ms]（4096 行で約 4 秒。前壁合わせの上限 1.5 秒が全部残る） */
 /* 探索の速さ・スラローム・その場旋回・前壁合わせの値は config/run_params.h（探索と同じ値を使う） */
 
 /* 最後に走らせた動きの結果（走り終わったときはケーブルを挿していないので、覚えておいて、あとで出す） */
@@ -254,6 +255,20 @@ static void print_edge_list(void)
   }
 }
 
+/* 前壁合わせの回数と、合わずに終わった回数・いちばん長くかかった時間・終わったときのずれのいちばん大きいもの・
+ * 動いてよい距離の端で止まってあきらめた回数を 1 行出す（ToraNeko の 2026-12-16・18 の変更から）。
+ * 1 行の形：  Front align: 5 times, not aligned 1, longest 230 ms, worst distance 0.6 mm, worst angle 0.8 mm, at limit 1 */
+static void print_align_record(void)
+{
+  if (run_get_align_count() == 0) {
+    return;
+  }
+  uart_wait_free(RESULT_LINE_LENGTH_MAX);
+  printf("Front align: %d times, not aligned %d, longest %lu ms, worst distance %.1f mm, worst angle %.1f mm, at limit %d\r\n",
+         run_get_align_count(), run_get_align_timeout_count(), run_get_align_longest_ms(),
+         run_get_align_worst_distance_mm(), run_get_align_worst_angle_mm(), run_get_align_limit_count());
+}
+
 /* 探索で、区画の入口に着いてから次の動きを頼まれるまでの、いちばん長かった時間と、前壁補正の量・壁切れの位置を出す（探索を走らせていれば） */
 static void print_search_wait(void)
 {
@@ -271,6 +286,7 @@ static void print_search_wait(void)
     printf("Search: side wall too close %d times, nearest %.1f mm (aligned=%d)\r\n",
            wall_ctrl_get_too_close_count(), wall_ctrl_get_too_close_min_mm(), SIDE_ALIGN_ENABLE);
   }
+  print_align_record();
   print_edge_list();
 }
 
@@ -320,7 +336,7 @@ static void print_failsafe_reason(void)
 void adjust_print_last_result(void)
 {
   if (s_result.kind == RESULT_NONE && run_get_longest_wait_us() == 0 && run_get_front_correction_count() == 0
-      && run_get_edge_count() == 0 && wall_ctrl_get_too_close_count() == 0
+      && run_get_edge_count() == 0 && wall_ctrl_get_too_close_count() == 0 && run_get_align_count() == 0
       && control_get_failsafe_reason() == CONTROL_FAILSAFE_NONE) {
     return;
   }
@@ -480,15 +496,16 @@ void adjust_uturn(void)
 /* モード2 No.4 壁合わせだけ：区画のまん中で、前の壁で位置と向きを直して止まる */
 void adjust_front_align(void)
 {
+  s_result.kind = RESULT_NONE;  /* 直進・旋回などの結果はない（前に走らせた動きの結果を、いっしょに出さないように） */
   imu_remeasure_offset();
   log_start(ALIGN_LOG_INTERVAL_MS);
   control_set_wall_control(false);
   control_start();
-  control_set_front_align(true);
-  ui_wait_ms(ALIGN_TIME_MS);
-  control_set_front_align(false);
+  run_clear_align_record();
+  run_front_align();
   control_stop();
   log_stop();
+  adjust_print_last_result();  /* ケーブル・無線でつないだまま走らせたときのために、すぐにも出す */
   signal_end();
 }
 

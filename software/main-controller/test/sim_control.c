@@ -382,6 +382,8 @@ float wall_ctrl_get_right_mm(void) { return 84.0f; }
 float wall_ctrl_get_front_left_mm(void) { return 200.0f; }
 float wall_ctrl_get_front_right_mm(void) { return 200.0f; }
 float wall_ctrl_get_front_distance_mm(void) { return 200.0f; }
+float wall_ctrl_get_align_front_left_mm(void) { return 200.0f; }
+float wall_ctrl_get_align_front_right_mm(void) { return 200.0f; }
 float wall_ctrl_get_side_error(void) { return 0.0f; }
 int wall_ctrl_get_side_walls_used(void) { return 0; }
 void wall_ctrl_reset_end_check(float distance_mm) { (void)distance_mm; }

@@ -53,6 +53,8 @@
  *   ./sim_maze --trace                                      ← 探索の区画ごとの判断を全部出す
  *   ./sim_maze --motions                                    ← 最短走行の動き(直進・ターン)と、そのときの本当の位置を出す
  *   ./sim_maze --explore 7                                  ← 探索をモード0 の No.7(吸引探索)で走らせる(初めは No.1 往復)
+ *   ./sim_maze --align                                      ← 前壁合わせだけを、ずらした位置・向きから始めて試す(run_align_test()。make でも走る)
+ *   ./sim_maze --align --stick 2 --sensor-noise 0.3         ← 静止摩擦を 2 倍、ゆれを 0.3 倍にして試す
  *   python3 ../tools/sim_maze_sweep.py                      ← 迷路をたくさん作り、探索の No.1〜8・最短走行の No.1〜12 を全部走らせる
  */
 #include <math.h>
@@ -116,6 +118,7 @@ static bool s_noise = true;               /* センサのゆれを入れるか *
 static float s_sensor_noise_scale = 1.0f;
 static float s_inductance_h = 0.0001f;    /* インダクタンス [H](test/sim_control.c と同じ仮の値) */
 static float s_friction_n = 0.04f;        /* 転がりの摩擦の力 [N](test/sim_control.c と同じ) */
+static float s_stick_scale = 0.0f;        /* 0 より大きければ、止まっているときに動き出しにくい摩擦も入れる(--align のとき。step_plant()) */
 static int s_explore_number = 1;          /* 探索のモード0 の No.(1〜8。--explore) */
 static float s_sensor_scale = 1.0f;
 static float s_gyro_scale = 1.0f;         /* ジャイロの倍率のずれ(--gyro-scale。1.01 なら 1% 多く読む) */
@@ -428,6 +431,18 @@ static float step_current(float current_a, float duty, float wheel_speed_m_s, fl
 }
 
 /* 機体を dt 秒進める */
+/* speed を amount だけ 0 に近づける(0 を通りこさない)。摩擦で止まる・止まったままになるのを作る */
+static float slow_down(float speed, float amount)
+{
+  if (speed > amount) {
+    return speed - amount;
+  }
+  if (speed < -amount) {
+    return speed + amount;
+  }
+  return 0.0f;
+}
+
 static void step_plant(float dt_s)
 {
   float half_tread_m = TREAD_MM / 2000.0f;
@@ -457,6 +472,18 @@ static void step_plant(float dt_s)
 
   s_plant.speed_m_s = s_plant.speed_m_s + s_plant.accel_m_s2 * dt_s;
   s_plant.omega_rad_s = s_plant.omega_rad_s + alpha * dt_s;
+  if (s_stick_scale > 0.0f) {
+    /* 前壁合わせは、ゆっくり少しだけ動かすので、動き出しにくさ(静止摩擦)が効く。前後と回る向きに分けて、
+     * 摩擦が 1 回に減らせる速さより遅くなったら、止まったままにする。回るときは、タイヤが横にこすれる分
+     * (制御が見込む FF_TURN_FRICTION_MA と同じ大きさ)の摩擦を受ける。
+     * 前後の摩擦は、上の friction が動いているあいだに引いてあるので、止まりかけ(1mm/s より遅い)のときだけ引く */
+    float stop_speed = friction_n * s_stick_scale / mass_kg * dt_s;
+    if (friction == 0.0f) {
+      s_plant.speed_m_s = slow_down(s_plant.speed_m_s, stop_speed);
+    }
+    float turn_friction_nm = force_per_a * FF_TURN_FRICTION_MA / 1000.0f * 2.0f * half_tread_m * s_stick_scale;
+    s_plant.omega_rad_s = slow_down(s_plant.omega_rad_s, turn_friction_nm / inertia * dt_s);
+  }
   s_plant.heading_rad = s_plant.heading_rad + s_plant.omega_rad_s * dt_s;
   s_plant.x_mm = s_plant.x_mm + s_plant.speed_m_s * 1000.0f * cosf(s_plant.heading_rad) * dt_s;
   s_plant.y_mm = s_plant.y_mm + s_plant.speed_m_s * 1000.0f * sinf(s_plant.heading_rad) * dt_s;
@@ -1257,6 +1284,85 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * 前壁合わせだけの試し(--align。2026-12-24)
+ * 前・左・右に壁がある区画のまん中から、前後・向きをずらして置き、run_front_align() を呼ぶ。
+ * ゆれは、実機に近い 0.1 倍(s_sensor_noise_scale のコメント)。静止摩擦も入れる
+ * ------------------------------------------------------------------------- */
+
+#define ALIGN_TEST_X 5
+#define ALIGN_TEST_Y 5
+#define ALIGN_GOOD_MM 0.8f    /* 終わったときに、まん中からこれより離れていたら失敗 [mm] */
+#define ALIGN_GOOD_DEG 0.8f   /* 終わったときに、向きがこれより傾いていたら失敗 [deg] */
+#define ALIGN_GOOD_MS 700     /* これより長くかかったら失敗 [ms] */
+
+/* 1 回試して、1 行出す。forward_mm: まん中から前へのずれ、angle_deg: 向きのずれ(左回りが +)。
+ * expect_aligned が false なら、動いてよい距離の端であきらめるのが正しい(まん中までは戻れない) */
+static void run_align_once(float forward_mm, float angle_deg, float fan_v, bool expect_aligned)
+{
+  place_at_start();
+  s_plant.x_mm = ALIGN_TEST_X * CELL_MM + HALF_CELL_MM;
+  s_plant.y_mm = ALIGN_TEST_Y * CELL_MM + HALF_CELL_MM + forward_mm;
+  s_plant.heading_rad = (90.0f + angle_deg) * DEG_TO_RAD;
+  s_fan_v = fan_v;
+  imu_remeasure_offset();
+  control_set_wall_control(false);
+  control_start();
+  run_clear_align_record();
+  double start_s = s_time_s;
+  bool aligned = run_front_align();
+  int used_ms = (s_time_s - start_s) * 1000.0;
+  float end_mm = s_plant.y_mm - (ALIGN_TEST_Y * CELL_MM + HALF_CELL_MM);
+  float end_deg = s_plant.heading_rad / DEG_TO_RAD - 90.0f;
+  control_stop();
+
+  bool good = aligned == expect_aligned && used_ms <= ALIGN_GOOD_MS && fabsf(end_deg) <= ALIGN_GOOD_DEG && !s_failsafe;
+  if (expect_aligned && fabsf(end_mm) > ALIGN_GOOD_MM) {
+    good = false;
+  }
+  if (!expect_aligned && run_get_align_limit_count() != 1) {
+    good = false;
+  }
+  const char *result_text = "合った";
+  if (!aligned) {
+    result_text = "あきらめた";
+  }
+  const char *good_text = "";
+  if (!good) {
+    good_text = "  ← 失敗";
+    s_fail_count = s_fail_count + 1;
+  }
+  printf("  ファン %.1fV 始め %+5.1f mm・%+5.1f° → 終わり %+5.2f mm・%+5.2f°、%4d ms、%s%s\n", fan_v, forward_mm, angle_deg, end_mm,
+         end_deg, used_ms, result_text, good_text);
+}
+
+static void run_align_test(void)
+{
+  memset(s_true_wall, 0, sizeof(s_true_wall));
+  s_true_wall[ALIGN_TEST_X][ALIGN_TEST_Y][DIR_NORTH] = true;
+  s_true_wall[ALIGN_TEST_X][ALIGN_TEST_Y + 1][DIR_SOUTH] = true;
+  s_true_wall[ALIGN_TEST_X][ALIGN_TEST_Y][DIR_WEST] = true;
+  s_true_wall[ALIGN_TEST_X - 1][ALIGN_TEST_Y][DIR_EAST] = true;
+  s_true_wall[ALIGN_TEST_X][ALIGN_TEST_Y][DIR_EAST] = true;
+  s_true_wall[ALIGN_TEST_X + 1][ALIGN_TEST_Y][DIR_WEST] = true;
+  if (s_stick_scale == 0.0f) {
+    s_stick_scale = 1.0f;  /* --stick で変えられる */
+  }
+
+  printf("■ 前壁合わせ(区画のまん中 = 0mm・0° に直るか。前へのずれが +、左回りが +)\n");
+  float fans[2] = {0.0f, SUCTION_SEARCH_VOLTAGE_V};
+  for (int i = 0; i < 2; i++) {
+    run_align_once(0.0f, 0.0f, fans[i], true);
+    run_align_once(-3.0f, 0.0f, fans[i], true);
+    run_align_once(3.0f, 0.0f, fans[i], true);
+    run_align_once(0.0f, 5.0f, fans[i], true);
+    run_align_once(0.0f, -5.0f, fans[i], true);
+    run_align_once(-8.0f, 3.0f, fans[i], true);
+    run_align_once(4.0f, -3.0f, fans[i], true);
+    run_align_once(9.0f, 2.0f, fans[i], false);  /* 後ろへは 5mm までしか下がらない。端で早くあきらめる */
+  }
+}
+
 /* "1,4,6" のような No. の並びを読む。読めた数を返す */
 static int parse_numbers(const char *text, int numbers[], int max_count)
 {
@@ -1281,9 +1387,16 @@ int main(int argc, char *argv[])
   int maze_count = 0;
   int fast_numbers[FAST_NUMBER_MAX] = {1, 2, 4, 6};
   int fast_count = 4;
+  bool align_test = false;
   for (int i = 1; i < argc; i++) {
     if (strcmp(argv[i], "--no-noise") == 0) {
       s_noise = false;
+    } else if (strcmp(argv[i], "--align") == 0) {
+      align_test = true;
+      s_sensor_noise_scale = 0.1f;  /* 実機に近いゆれ(このあとの --sensor-noise で変えられる) */
+    } else if (strcmp(argv[i], "--stick") == 0 && i + 1 < argc) {
+      s_stick_scale = atof(argv[i + 1]);
+      i++;
     } else if (strcmp(argv[i], "--trace") == 0) {
       s_trace = true;
     } else if (strcmp(argv[i], "--motions") == 0) {
@@ -1333,14 +1446,23 @@ int main(int argc, char *argv[])
   }
   build_value_tables();
   if (s_match_reference) {
-    /* 会場で合わせたとき(モード7 No.3)と同じ: 区画のまん中(壁まで 84mm)での、そのままの値を目標にする */
+    /* 会場で合わせたとき(モード7 No.3・4)と同じ: 区画のまん中(壁まで 84mm)での、そのままの値を目標にする */
     wall_reference_t reference;
     reference.is_set = true;
     reference.left = value_of_mm(3, WALL_DIST_CENTER_MM) * s_sensor_scale;
     reference.right = value_of_mm(2, WALL_DIST_CENTER_MM) * s_sensor_scale;
     wall_ctrl_set_wall_reference(reference);
+    front_reference_t front_reference;
+    front_reference.is_set = true;
+    front_reference.front_left = value_of_mm(1, WALL_DIST_CENTER_MM) * s_sensor_scale;
+    front_reference.front_right = value_of_mm(4, WALL_DIST_CENTER_MM) * s_sensor_scale;
+    wall_ctrl_set_front_reference(front_reference);
     printf("横の壁の補正の目標: 左 %.0f・右 %.0f(区画のまん中の値。--home-reference で家の値 %d・%d)\n", reference.left,
            reference.right, WALL_HOME_CENTER_LEFT, WALL_HOME_CENTER_RIGHT);
+  }
+  if (align_test) {
+    run_align_test();
+    maze_count = 0;  /* 迷路は走らせない */
   }
   for (int i = 0; i < maze_count; i++) {
     run_maze(maze_paths[i], fast_numbers, fast_count);

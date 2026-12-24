@@ -68,13 +68,15 @@
  * 走行ログには、横のセンサのかわりに前のセンサの値を残す（logs/README.md）。斜めの補正の値を決めるため
  *
  * ■ 前壁合わせ（control_set_front_align(true) のあいだ）
- * 目標の速さ・角速度を、ctrl/trajectory.c ではなく、前の壁からのずれで決める（ctrl/wall_ctrl.c）。
+ * 目標の速さ・角速度を、ctrl/trajectory.c ではなく、前の壁からのずれ [mm] で決める（ctrl/wall_ctrl.c）。
  *   目標の速さ   = −距離のずれ × ALIGN_SPEED_GAIN（近すぎれば下がる）
  *   目標の角速度 =  向きのずれ × ALIGN_OMEGA_GAIN（右を向いていれば左へ回す）
+ * ずれは、ゆれを減らしてから使う（ALIGN_FILTER_RATIO。MK4 で足した）。目標は、始めたときの 0 から少しずつ変える
+ * （ALIGN_ACCEL_MM_S2・ALIGN_ALPHA_DEG_S2。ToraNeko の 2026-12-16 の変更から）。いつ終わるかは ctrl/run.c の run_front_align() が決める。
  * あとは、いつもと同じように速さと角速度の制御で電圧を決める。
  * 前センサの値が横の壁の光で大きくなっていると、下がっても距離のずれが減らず、下がり続けてしまう
  * （2026-10-24 の U ターンで 44mm 下がった）。なので、合わせ始めた位置から前後に
- * ALIGN_DISTANCE_LIMIT_MM より遠くへは動かさない（それより先へ動く向きの目標の速さは 0 にする）。
+ * ALIGN_FORWARD_LIMIT_MM・ALIGN_BACKWARD_LIMIT_MM より遠くへは動かさない（それより先へ動く向きの目標の速さは 0 にする）。
  * ログの dist_L・dist_R の列には、ふだんは横の壁までの距離 [mm]、前壁合わせのあいだだけ、
  * 左前・右前のセンサから求めた前の壁までの距離 [mm] を入れる(どれも区画のまん中で 84mm。クラシック)。
  *
@@ -133,6 +135,9 @@ static volatile bool s_wall_control = false;        /* 横の壁に沿って走�
 static volatile bool s_front_align = false;         /* 前壁合わせをしているか */
 static volatile float s_align_speed_mm_s = 0.0f;    /* 前壁合わせの目標の速さ（ログ用） */
 static volatile float s_align_omega_deg_s = 0.0f;   /* 前壁合わせの目標の角速度（ログ用） */
+static volatile bool s_align_at_limit = false;      /* 動いてよい距離の端で止めているか */
+static volatile float s_align_distance_error_mm = 0.0f;  /* 前の壁との距離のずれ [mm]（ゆれを減らしたもの） */
+static volatile float s_align_angle_error_mm = 0.0f;     /* 向きのずれ（左前と右前の差）[mm]（同じ） */
 static volatile float s_align_start_mm = 0.0f;      /* 前壁合わせを始めたときの、走った距離 [mm] */
 static volatile float s_wall_error = 0.0f;          /* 横の壁からのずれ（ゆれを減らしたもの。ログ用） */
 static volatile float s_wall_error_rate = 0.0f;     /* ずれの変わる速さ [1/s] */
@@ -297,7 +302,33 @@ void control_set_front_align(bool on)
 {
   /* 割り込みが使う前に、始めた位置を書いておく（そのあとで「合わせている」にする） */
   s_align_start_mm = odometry_get_distance_mm();
+  s_align_speed_mm_s = 0.0f;   /* 止まっているところから、少しずつ目標を上げる（update_align_target()） */
+  s_align_omega_deg_s = 0.0f;
+  s_align_at_limit = false;
+  if (on) {
+    /* ゆれを減らす前の値は、今のずれから始める（やめるときは、終わったときのずれを残しておく） */
+    s_align_distance_error_mm = wall_ctrl_get_front_distance_error();
+    s_align_angle_error_mm = wall_ctrl_get_front_angle_error();
+  }
   s_front_align = on;
+}
+
+/* 前壁合わせで、動いてよい距離の端で止めているか（その先へ動きたいのに、目標の速さを 0 にしているか）。ctrl/run.c が使う */
+bool control_is_front_align_at_limit(void)
+{
+  return s_align_at_limit;
+}
+
+/* 前壁合わせで見ている、前の壁との距離のずれ [mm]（+ なら近すぎる）。ゆれを減らしたもの。終わったあとは、終わったときの値が残る */
+float control_get_align_distance_error_mm(void)
+{
+  return s_align_distance_error_mm;
+}
+
+/* 前壁合わせで見ている、向きのずれ [mm]（+ なら左前のほうが近い）。同じくゆれを減らしたもの */
+float control_get_align_angle_error_mm(void)
+{
+  return s_align_angle_error_mm;
 }
 
 /* value を -limit〜limit の中にする */
@@ -312,27 +343,58 @@ static float limit_value(float value, float limit)
   return value;
 }
 
-/* 前壁合わせで、合わせ始めた位置から ALIGN_DISTANCE_LIMIT_MM より先へ動く向きなら、目標の速さを 0 にする */
+/* 前壁合わせで、合わせ始めた位置から前へ ALIGN_FORWARD_LIMIT_MM、後ろへ ALIGN_BACKWARD_LIMIT_MM より先へ動く向きなら、
+ * 目標の速さを 0 にする */
 static float limit_align_distance(float speed_mm_s)
 {
   float moved_mm = odometry_get_distance_mm() - s_align_start_mm;
-  if (moved_mm >= ALIGN_DISTANCE_LIMIT_MM && speed_mm_s > 0.0f) {
+  if (moved_mm >= ALIGN_FORWARD_LIMIT_MM && speed_mm_s > 0.0f) {
     return 0.0f;
   }
-  if (moved_mm <= -ALIGN_DISTANCE_LIMIT_MM && speed_mm_s < 0.0f) {
+  if (moved_mm <= -ALIGN_BACKWARD_LIMIT_MM && speed_mm_s < 0.0f) {
     return 0.0f;
   }
   return speed_mm_s;
 }
 
-/* 前壁合わせの、目標の速さと角速度を、前の壁からのずれで決める */
+/* current を goal へ近づける。1 回に動かすのは max_step まで（目標を少しずつ変えるのに使う） */
+static float move_toward(float current, float goal, float max_step)
+{
+  if (goal > current + max_step) {
+    return current + max_step;
+  }
+  if (goal < current - max_step) {
+    return current - max_step;
+  }
+  return goal;
+}
+
+/* 前壁合わせの、目標の速さと角速度を、前の壁からのずれで決める。
+ *   1. ずれを読み、ゆれを減らす
+ *   2. ずれから、動きたい速さと角速度を求める（上限と、動いてよい距離の端も見る）
+ *   3. 今の目標を、2 の値へ少しずつ近づける（急に変えると、動きが荒くなるため） */
 static void update_align_target(void)
 {
-  float speed = -wall_ctrl_get_front_distance_error() * ALIGN_SPEED_GAIN;
-  float omega = wall_ctrl_get_front_angle_error() * ALIGN_OMEGA_GAIN;
-  speed = limit_value(speed, ALIGN_SPEED_LIMIT_MM_S);
-  s_align_speed_mm_s = limit_align_distance(speed);
-  s_align_omega_deg_s = limit_value(omega, ALIGN_OMEGA_LIMIT_DEG_S);
+  float new_distance_error_mm = wall_ctrl_get_front_distance_error();
+  float new_angle_error_mm = wall_ctrl_get_front_angle_error();
+  s_align_distance_error_mm = s_align_distance_error_mm
+                              + (new_distance_error_mm - s_align_distance_error_mm) * ALIGN_FILTER_RATIO;
+  s_align_angle_error_mm = s_align_angle_error_mm + (new_angle_error_mm - s_align_angle_error_mm) * ALIGN_FILTER_RATIO;
+
+  float speed_mm_s = -s_align_distance_error_mm * ALIGN_SPEED_GAIN;
+  float omega_deg_s = s_align_angle_error_mm * ALIGN_OMEGA_GAIN;
+  speed_mm_s = limit_value(speed_mm_s, ALIGN_SPEED_LIMIT_MM_S);
+  omega_deg_s = limit_value(omega_deg_s, ALIGN_OMEGA_LIMIT_DEG_S);
+  /* 動きたい速さがあるのに、limit_align_distance() で 0 にされたら、端で止めている */
+  float limited_mm_s = limit_align_distance(speed_mm_s);
+  if (speed_mm_s != 0.0f && limited_mm_s == 0.0f) {
+    s_align_at_limit = true;
+  } else {
+    s_align_at_limit = false;
+  }
+
+  s_align_speed_mm_s = move_toward(s_align_speed_mm_s, limited_mm_s, ALIGN_ACCEL_MM_S2 * CTRL_PERIOD_S);
+  s_align_omega_deg_s = move_toward(s_align_omega_deg_s, omega_deg_s, ALIGN_ALPHA_DEG_S2 * CTRL_PERIOD_S);
 }
 
 /* 今の目標の速さ [mm/s]（前壁合わせのあいだは、前の壁で決めた値） */
@@ -723,8 +785,8 @@ static void record_log(void)
   }
   if (s_front_align) {
     values.phase = LOG_PHASE_ALIGN;
-    values.wall_dist_left_mm = wall_ctrl_get_front_left_mm();    /* 前壁合わせのあいだは、dist_L の列に左前から求めた前の壁までの距離 */
-    values.wall_dist_right_mm = wall_ctrl_get_front_right_mm();  /* dist_R の列に右前から求めた前の壁までの距離 */
+    values.wall_dist_left_mm = wall_ctrl_get_align_front_left_mm();    /* 前壁合わせのあいだは、dist_L の列に左前から求めた前の壁までの距離 */
+    values.wall_dist_right_mm = wall_ctrl_get_align_front_right_mm();  /* dist_R の列に右前から求めた前の壁までの距離 */
   } else if (s_on_diagonal) {
     /* 斜めの直進のあいだは、横の壁の列に、斜めの補正の値を入れる(ToraNeko と同じ) */
     values.phase = LOG_PHASE_DIAG;

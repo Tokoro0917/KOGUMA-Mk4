@@ -130,6 +130,19 @@ int run_get_front_correction_list_count(void);
 float run_get_front_correction_list_mm(int index);
 float run_get_front_correction_list_traveled_mm(int index);
 
+/* 前の壁で、位置と向きを、合うまで直す（止まっているときに呼ぶ。上限 ALIGN_TIME_MAX_MS）。合ったら true。モード2 No.4 も使う */
+bool run_front_align(void);
+
+/* 前壁合わせの記録（走り始めるたびに 0 に戻る。モード7 No.1 で出す）：回数、そのうち合わずに終わった回数、そのうち動いてよい距離の端で
+ * あきらめた回数、いちばん長くかかった時間 [ms]、終わったときのずれのいちばん大きいもの（距離と、左前・右前の差）[mm] */
+void run_clear_align_record(void);
+int run_get_align_count(void);
+int run_get_align_timeout_count(void);
+int run_get_align_limit_count(void);
+uint32_t run_get_align_longest_ms(void);
+float run_get_align_worst_distance_mm(void);
+float run_get_align_worst_angle_mm(void);
+
 /* 壁切れ（探索・最短走行。run.c の先頭のコメント）の 1 回ごとの記録（最初の 40 回まで。モード7 No.1 で出す）：
  * いちばん近い区画の境目からのずれ [mm]（+ なら思っているより手前）、そのときの目標の速さ [mm/s]、走った距離 [mm]（走り始めてから）、
  * 目標の位置からの遅れ [mm]（ずれからは引いてある）、左のセンサか、柱だけか（壁の終わりなら false）、位置を直すのに使えたか */

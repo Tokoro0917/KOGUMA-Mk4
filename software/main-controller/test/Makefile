@@ -17,7 +17,7 @@
 #   sim_control  制御のシミュレーション(control.c・current_ctrl.c・trajectory.c・odometry.c を、PC の上の機体のモデルで走らせる。
 #                ./sim_control --slip でタイヤが滑る場面。./sim_control --csv /tmp/sim でグラフ用の CSV。係数のくらべは ../tools/sim_sweep.py、グラフは ../tools/sim_plot.py)
 #   sim_maze  迷路を通しで走るシミュレーション(探索 → 最短走行を、run.c・explore.c・shortest.c・wall_ctrl.c も入れて、
-#             迷路と壁センサのモデルの中で走らせる。./sim_maze --csv /tmp/run で跡の CSV、絵は ../tools/sim_maze_plot.py)
+#             迷路と壁センサのモデルの中で走らせる。./sim_maze --align で前壁合わせだけ。./sim_maze --csv /tmp/run で跡の CSV、絵は ../tools/sim_maze_plot.py)
 #   test_wall_ctrl  壁の終わりの見分け（App/ctrl/wall_ctrl.c）、壁の終わり・柱の端（App/ctrl/side_edge.c）。壁センサは仮。
 #                   ./test_wall_ctrl --replay ファイル… で、実機の走行ログから端を見つける
 #   test_wall_table.py  壁までの距離の表を作る道具(../tools/wall_table.py)と、mouse.py の sensor の保存(Python)
@@ -80,6 +80,7 @@ test: test_maze test_mode test_output test_flash test_trajectory test_wall_dist 
 	./sim_control --slip
 	./sim_control --slip --spin-guard
 	./sim_maze
+	./sim_maze --align
 	./test_current
 	./test_cmd
 	./test_uart

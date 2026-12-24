@@ -295,22 +295,40 @@ int wall_ctrl_get_diag_used(void)
   return 0;
 }
 
+/* 前壁合わせで見る距離（ログに残すだけ） */
+float wall_ctrl_get_align_front_left_mm(void)
+{
+  return 84.0f;
+}
+
+float wall_ctrl_get_align_front_right_mm(void)
+{
+  return 84.0f;
+}
+
+/* 仮の前の壁からのずれ [mm]：s_fake_front_distance_error_mm・s_fake_front_angle_error_mm を答える（テストで決める） */
+static float s_fake_front_distance_error_mm = 0.0f;
+static float s_fake_front_angle_error_mm = 0.0f;
 float wall_ctrl_get_front_distance_error(void)
 {
-  return 0.0f;
+  return s_fake_front_distance_error_mm;
 }
 
 float wall_ctrl_get_front_angle_error(void)
 {
-  return 0.0f;
+  return s_fake_front_angle_error_mm;
 }
 
 static int s_last_flags = 0;  /* 最後にログへ渡した異常の印 */
 static float s_last_wall_out_deg_s = 0.0f;  /* 最後にログへ渡した、横の壁の補正で曲げた角速度 */
+static float s_logged_target_speed_mm_s = 0.0f;   /* 最後にログへ渡した、目標の速さ */
+static float s_logged_target_omega_deg_s = 0.0f;  /* 最後にログへ渡した、目標の角速度 */
 void log_record(log_values_t values)
 {
   s_last_flags = values.flags;
   s_last_wall_out_deg_s = values.wall_out_deg_s;
+  s_logged_target_speed_mm_s = values.speed_target_mm_s;
+  s_logged_target_omega_deg_s = values.omega_target_deg_s;
 }
 
 bool failsafe_is_stopped(void)
@@ -745,6 +763,83 @@ static void test_wall_error_after_turn(void)
   s_fake_angle_deg = 0.0f;
 }
 
+/* 前壁合わせで、1 つ前の周期の目標（ログに渡された値）どおりに、機体が動いて回ったことにして、1 周期進める */
+static void tick_align_as_target(void)
+{
+  s_fake_gyro_dps = s_logged_target_omega_deg_s;
+  s_fake_angle_deg = s_fake_angle_deg + s_fake_gyro_dps * CTRL_PERIOD_S;
+  tick(s_logged_target_speed_mm_s);
+}
+
+/* 11. 前壁合わせ（ToraNeko の 2026-12-16・18 の変更から。2026-12-24） */
+static void test_front_align(void)
+{
+  printf("[11] 前壁合わせ：目標を少しずつ変える、動いてよい距離の端\n");
+
+  /* 目標は 0 から始まり、1 周期に ALIGN_ACCEL_MM_S2・ALIGN_ALPHA_DEG_S2 の分しか変わらない */
+  reset();
+  s_fake_front_distance_error_mm = 20.0f;  /* 前の壁に 20mm 近すぎる（後ろへ 5mm より多く下がりたい） */
+  s_fake_front_angle_error_mm = 5.0f;      /* 右を向いている（左へ回したい） */
+  control_set_front_align(true);
+  check(!control_is_front_align_at_limit(), "始めたときは、端で止めていない");
+  tick(0.0f);
+  float last_speed_mm_s = s_logged_target_speed_mm_s;
+  float last_omega_deg_s = s_logged_target_omega_deg_s;
+  float biggest_speed_step = fabsf(last_speed_mm_s);
+  float biggest_omega_step = fabsf(last_omega_deg_s);
+
+  /* 目標どおりに動いたことにして、0.5 秒まわす */
+  bool at_limit_before_end = false;
+  for (int i = 0; i < CTRL_FREQ_HZ / 2; i++) {
+    tick_align_as_target();
+    biggest_speed_step = fmaxf(biggest_speed_step, fabsf(s_logged_target_speed_mm_s - last_speed_mm_s));
+    biggest_omega_step = fmaxf(biggest_omega_step, fabsf(s_logged_target_omega_deg_s - last_omega_deg_s));
+    last_speed_mm_s = s_logged_target_speed_mm_s;
+    last_omega_deg_s = s_logged_target_omega_deg_s;
+    if (control_is_front_align_at_limit() && s_fake_distance_mm > -ALIGN_BACKWARD_LIMIT_MM) {
+      at_limit_before_end = true;
+    }
+  }
+  printf("  下がった距離 %.2f mm、1 周期に変わった目標 %.3f mm/s・%.3f deg/s\n", s_fake_distance_mm, biggest_speed_step,
+         biggest_omega_step);
+  check(biggest_speed_step <= ALIGN_ACCEL_MM_S2 * CTRL_PERIOD_S * 1.01f, "目標の速さは、少しずつ変わる");
+  check(biggest_omega_step <= ALIGN_ALPHA_DEG_S2 * CTRL_PERIOD_S * 1.01f, "目標の角速度も、少しずつ変わる");
+  check(s_logged_target_omega_deg_s > 0.0f, "右を向いていれば、左へ回す");
+  check(s_fake_distance_mm <= -ALIGN_BACKWARD_LIMIT_MM && s_fake_distance_mm > -ALIGN_BACKWARD_LIMIT_MM - 2.0f,
+        "後ろへ ALIGN_BACKWARD_LIMIT_MM（から 2mm 以内）で止まる");
+  check(control_is_front_align_at_limit(), "そこで「端で止めている」になる");
+  check(!at_limit_before_end, "端に来る前は「端で止めている」にならない");
+  check(fabsf(control_get_align_distance_error_mm() - 20.0f) < 0.1f, "見ているずれを読める");
+
+  /* ずれが逆（遠すぎる）になれば、前へは動けるので、端で止めていない。ゆれを減らしているので、少し待ってから見る */
+  s_fake_front_distance_error_mm = -1.0f;
+  s_fake_front_angle_error_mm = 0.0f;
+  for (int i = 0; i < CTRL_FREQ_HZ / 10; i++) {
+    tick_align_as_target();
+  }
+  check(!control_is_front_align_at_limit() && s_logged_target_speed_mm_s > 0.0f, "遠すぎるときは前へ動く。端で止めていない");
+
+  /* センサの値が 1 周期だけ跳んでも、ずれはほとんど変わらない */
+  s_fake_front_distance_error_mm = 9.0f;  /* 1 周期だけ 10mm 跳ぶ */
+  tick(0.0f);
+  s_fake_front_distance_error_mm = -1.0f;
+  check(fabsf(control_get_align_distance_error_mm() + 1.0f) < 0.5f, "1 周期だけの値の跳びは、ほとんど効かない");
+
+  check(!s_failsafe, "ここまで、フェイルセーフにならない");
+
+  /* やめて始め直すと、端の印は消え、始めた位置から数え直す */
+  s_fake_front_distance_error_mm = 20.0f;
+  control_set_front_align(false);
+  control_set_front_align(true);
+  check(!control_is_front_align_at_limit(), "始め直すと、端で止めていない");
+  tick(0.0f);
+  check(!control_is_front_align_at_limit(), "始め直した位置から 5mm までは、また下がれる");
+  control_set_front_align(false);
+  s_fake_front_distance_error_mm = 0.0f;
+  s_fake_gyro_dps = 0.0f;
+  s_fake_angle_deg = 0.0f;
+}
+
 int main(void)
 {
   test_normal();
@@ -757,6 +852,7 @@ int main(void)
   test_target_heading();
   test_spin_guard();
   test_wall_error_after_turn();
+  test_front_align();
 
   if (s_fail_count == 0) {
     printf("すべて成功\n");

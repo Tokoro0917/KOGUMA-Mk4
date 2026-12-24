@@ -266,7 +266,24 @@
 
 /* ---- 前壁合わせ ---- */
 
-#define ALIGN_TIME_MS 500  /* 前壁合わせを続ける時間 [ms]（KOGUMA の Alignment_TIME と同じ 0.5 秒） */
+/* 前の壁との距離と向きが合うまで続ける（ToraNeko の 2026-12-16・18 の変更から。2026-12-24。それまでは 0.5 秒で必ず終わっていた）。
+ * 次の 3 つがそろった状態が ALIGN_STILL_TIME_MS 続いたら終わる（ctrl/run.c の run_front_align()）：
+ *   - 前の壁との距離のずれが ALIGN_DONE_DISTANCE_MM 以下
+ *   - 向きのずれ（左前と右前の距離の差のずれ）が ALIGN_DONE_ANGLE_MM 以下
+ *   - その状態が続き始めてから、前後に ALIGN_STILL_MOVE_MM、向きに ALIGN_STILL_ANGLE_DEG より動いていない（止まっている）
+ * はじめの ALIGN_MIN_TIME_MS は終わらない（止まったまま始まるので、すぐ「止まっている」になるため）。
+ * ALIGN_TIME_MAX_MS たっても合わなければ、あきらめて終わる（その回数を数えて、モード7 No.1 の結果に出す）。
+ * 向きは合っているのに、動いてよい距離の端（config/ctrl_gains.h の ALIGN_FORWARD_LIMIT_MM・ALIGN_BACKWARD_LIMIT_MM）で
+ * 止められたまま ALIGN_LIMIT_GIVE_UP_MS たったときも、待っても動けないので、あきらめて終わる。
+ * MK4 では、左前と右前のセンサは 60.7mm 離れているので、差 0.5mm は向き 0.5° にあたる */
+#define ALIGN_TIME_MAX_MS 1500        /* これだけたっても合わなければ終わる [ms] */
+#define ALIGN_MIN_TIME_MS 100         /* これより早くは終わらない [ms] */
+#define ALIGN_STILL_TIME_MS 50        /* 合って止まっている状態がこれだけ続いたら終わる [ms] */
+#define ALIGN_LIMIT_GIVE_UP_MS 100    /* 動いてよい距離の端で止められたまま、これだけ続いたらあきらめて終わる [ms] */
+#define ALIGN_DONE_DISTANCE_MM 0.5f   /* 前の壁との距離のずれが、これ以下なら合っている [mm] */
+#define ALIGN_DONE_ANGLE_MM 0.5f      /* 左前と右前の距離の差のずれが、これ以下なら合っている [mm] */
+#define ALIGN_STILL_MOVE_MM 0.5f      /* 合っている状態のあいだに、前後にこれより動いていなければ止まっている [mm] */
+#define ALIGN_STILL_ANGLE_DEG 0.5f    /* 合っている状態のあいだに、向きがこれより変わっていなければ止まっている [deg] */
 
 /* ---- 止まるとき ---- */
 

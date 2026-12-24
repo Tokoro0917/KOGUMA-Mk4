@@ -545,21 +545,50 @@ int wall_ctrl_get_diag_used(void)
   return 0;
 }
 
-/* 前の壁との距離のずれ（+ なら近すぎる）。左前と右前の、目標との差の平均 */
-float wall_ctrl_get_front_distance_error(void)
+/* 前壁合わせで見ている、左前から求めた前の壁までの距離 [mm] */
+float wall_ctrl_get_align_front_left_mm(void)
 {
-  float left_error = align_front_left_value() - front_reference_left();
-  float right_error = align_front_right_value() - front_reference_right();
-  return (left_error + right_error) / 2.0f;
+  return wall_dist_front_left_mm(align_front_left_value());
 }
 
-/* 前の壁に対する向きのずれ（+ なら左前のほうが近い）。
+/* 前壁合わせで見ている、右前から求めた前の壁までの距離 [mm] */
+float wall_ctrl_get_align_front_right_mm(void)
+{
+  return wall_dist_front_right_mm(align_front_right_value());
+}
+
+/* 左前のセンサで見た、前の壁が目標より近い分 [mm]（ToraNeko の 2026-12-16 の変更から。それまではセンサの値の差だった）。
+ * 目標の値も、今の値も、同じ表で距離 [mm] に直してから比べる */
+static float front_left_error_mm(void)
+{
+  int32_t reference_value = front_reference_left();  /* 表は整数の値で引くので、小数は切り捨てる */
+  float reference_mm = wall_dist_front_left_mm(reference_value);
+  return reference_mm - wall_ctrl_get_align_front_left_mm();
+}
+
+/* 右前のセンサで見た、前の壁が目標より近い分 [mm]（左前と同じ） */
+static float front_right_error_mm(void)
+{
+  int32_t reference_value = front_reference_right();
+  float reference_mm = wall_dist_front_right_mm(reference_value);
+  return reference_mm - wall_ctrl_get_align_front_right_mm();
+}
+
+/* 前の壁との距離のずれ [mm]（+ なら近すぎる）。左前と右前の、目標との差の平均 */
+float wall_ctrl_get_front_distance_error(void)
+{
+  float left_error_mm = front_left_error_mm();
+  float right_error_mm = front_right_error_mm();
+  return (left_error_mm + right_error_mm) / 2.0f;
+}
+
+/* 前の壁に対する向きのずれ [mm]（+ なら左前のほうが近い）。
  * 機体が右を向くと、左前のセンサが壁に近づき、右前のセンサが遠ざかるので、左前の差 − 右前の差 が + になる */
 float wall_ctrl_get_front_angle_error(void)
 {
-  float left_error = align_front_left_value() - front_reference_left();
-  float right_error = align_front_right_value() - front_reference_right();
-  return left_error - right_error;
+  float left_error_mm = front_left_error_mm();
+  float right_error_mm = front_right_error_mm();
+  return left_error_mm - right_error_mm;
 }
 
 /* 前センサに手がかざされているか（左前と右前の両方が、壁よりずっと近いときの値を超えている） */
