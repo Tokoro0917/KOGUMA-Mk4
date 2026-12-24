@@ -187,7 +187,8 @@ static void stop_after_diag(float speed_mm_s)
 /* ターン turn を、そのターンの速さで、左に 1 つ走る */
 static void run_one_turn(run_fast_turn_t turn)
 {
-  run_fast_turn(turn, true, run_fast_turn_speed_mm_s(turn));
+  float speed_mm_s = run_fast_turn_speed_mm_s(turn);
+  run_fast_turn(turn, true, speed_mm_s, speed_mm_s, TURN_TEST_ACCEL_MM_S2);  /* 後距離でも速さを変えない */
 }
 
 /* 止まったところで、出口のずれを測って s_exit に入れる（先頭のコメントの「出口のずれを壁センサで測る」） */

@@ -1068,12 +1068,17 @@ typedef struct {
 } fast_turn_values_t;
 
 /* 速さ speed_mm_s で、前距離 → 角度 turn.angle_deg のスラローム（is_left が false なら右）→ 後距離 と走る。
- * 前距離・後距離はまっすぐなので、加速度は何でもよい（速さは変わらない）。横の壁に沿って走る補正は入れない。
+ * 前距離とスラロームは speed_mm_s のまま走る（入ってくる速さも speed_mm_s なので、前距離の加速度は何でもよい）。
+ * 後距離は、加速度 post_accel_mm_s2 で、速さを end_speed_mm_s まで変えながら走る（ターンが続くとき、次のターンの速さに近づけるため。
+ * sys/shortest.c の先頭のコメント。ToraNeko の 2026-12-20 の変更から）。end_speed_mm_s は、後距離の中で変えきれる速さにしておく
+ * （呼ぶほうで計算する。変えきれないと、着いたときに速さが飛ぶ）。横の壁に沿って走る補正は入れない。
+ * kind はどのターンか（斜めの向きで走る前距離・後距離で、斜めの補正を入れるため）。
  * そのターンの速さ（turn.design_speed_mm_s）より遅いとき（最短走行で 500mm/s で曲がるとき、スタートの直後で
  * 速さが足りないときなど）は、最高角速度を k 倍、角加速度を k² 倍にする（k = 速さ ÷ そのターンの速さ）。
  * こうすると、曲がる形はまったく同じで、かかる時間だけが 1/k 倍になるので、前距離・後距離はそのまま使える
  * （KOGUMA の最初のターンと同じ考え方） */
-static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left, run_fast_turn_t kind)
+static void fast_turn(float speed_mm_s, float end_speed_mm_s, float post_accel_mm_s2, fast_turn_values_t turn, bool is_left,
+                      run_fast_turn_t kind)
 {
   if (failsafe_is_stopped()) {
     return;
@@ -1124,7 +1129,13 @@ static void fast_turn(float speed_mm_s, fast_turn_values_t turn, bool is_left, r
   if (diag_control_post) {
     set_on_diagonal(true);
   }
-  trajectory_start_straight(post_mm, speed_mm_s, speed_mm_s, SEARCH_ACCEL_MM_S2);
+  /* 後距離：速さを end_speed_mm_s まで変えながら進む。最高速には、今の速さと終わりの速さの速いほうを渡す
+   * （ctrl/trajectory.c は、最高速より上げず、終わりの速さに合わせて加速・減速する） */
+  float post_max_mm_s = speed_mm_s;
+  if (end_speed_mm_s > post_max_mm_s) {
+    post_max_mm_s = end_speed_mm_s;
+  }
+  trajectory_start_straight(post_mm, post_max_mm_s, end_speed_mm_s, post_accel_mm_s2);
   wait_until_done();
   if (diag_control_post) {
     set_on_diagonal(false);
@@ -1409,12 +1420,22 @@ float run_fast_turn_speed_mm_s(run_fast_turn_t turn)
 
 /* 大回り・斜めのターンを 1 つ、速さ speed_mm_s で走る（is_left が true なら左）。その速さで走っているところから呼ぶ。
  * 速さは、そのターンの速さ（run_fast_turn_speed_mm_s()）以下にする。遅いときは同じ形で曲がる（fast_turn() のコメント）。
+ * 後距離では、加速度 post_accel_mm_s2 で速さを end_speed_mm_s まで変える（変えないときは end_speed_mm_s に speed_mm_s を渡す）。
  * 始める位置と終わる位置は、config/turn_params.h の先頭のコメントと test/test_turn.c の表 */
-void run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s)
+void run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s, float end_speed_mm_s, float post_accel_mm_s2)
 {
   fast_turn_values_t values = fast_turn_values(turn);
   add_slip_offsets(turn, speed_mm_s, &values);  /* 滑りの分(MK4。係数が 0 なら何も足さない) */
-  fast_turn(speed_mm_s, values, is_left, turn);
+  fast_turn(speed_mm_s, end_speed_mm_s, post_accel_mm_s2, values, is_left, turn);
+}
+
+/* 今の組の、ターン turn を速さ speed_mm_s で曲がるときの後距離 [mm]（滑りの分も入れたもの。
+ * 最短走行が、後距離で変えられる速さを計算するのに使う。sys/shortest.c） */
+float run_fast_turn_post_mm(run_fast_turn_t turn, float speed_mm_s)
+{
+  fast_turn_values_t values = fast_turn_values(turn);
+  add_slip_offsets(turn, speed_mm_s, &values);
+  return values.post_mm;
 }
 
 /* ターンの速さで走っている → 探索と同じスラロームで左 90° */

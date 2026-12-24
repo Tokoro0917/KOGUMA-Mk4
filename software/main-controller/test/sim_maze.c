@@ -872,7 +872,7 @@ bool flash_save_maze(void) { return true; }
  * 名前と、そのときの本当の位置を出してから、本当の関数(__real_…)を呼ぶ。ファームウェアは変えない
  * ------------------------------------------------------------------------- */
 
-void __real_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s);
+void __real_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s, float end_speed_mm_s, float post_accel_mm_s2);
 void __real_run_fast_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2,
                               float start_in_cell_mm);
 void __real_run_fast_diag_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2);
@@ -896,7 +896,7 @@ static bool turn_has_diagonal_part(run_fast_turn_t turn)
   return true;
 }
 
-void __wrap_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s)
+void __wrap_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s, float end_speed_mm_s, float post_accel_mm_s2)
 {
   if (s_print_motions) {
     const char *side = "右";
@@ -904,11 +904,12 @@ void __wrap_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s)
       side = "左";
     }
     /* ジャイロの角度は、スタートの向き(北 = 90°)からの角度なので、90° を足すと本当の向きとくらべられる */
-    printf("    %7.3f 秒 (%7.1f, %7.1f) 向き %6.1f°(ジャイロ %6.1f°): %s%s %.0fmm/s\n", s_time_s, s_plant.x_mm,
-           s_plant.y_mm, s_plant.heading_rad / DEG_TO_RAD, s_gyro_angle_deg + 90.0, side, fast_turn_name(turn), speed_mm_s);
+    printf("    %7.3f 秒 (%7.1f, %7.1f) 向き %6.1f°(ジャイロ %6.1f°): %s%s %.0fmm/s(終わり %.0fmm/s)\n", s_time_s, s_plant.x_mm,
+           s_plant.y_mm, s_plant.heading_rad / DEG_TO_RAD, s_gyro_angle_deg + 90.0, side, fast_turn_name(turn), speed_mm_s,
+           end_speed_mm_s);
   }
   s_turn_diag_ticks = 0;
-  __real_run_fast_turn(turn, is_left, speed_mm_s);
+  __real_run_fast_turn(turn, is_left, speed_mm_s, end_speed_mm_s, post_accel_mm_s2);
   bool was_corrected = s_turn_diag_ticks > 0;
   if (!s_failsafe && !s_crashed && was_corrected != turn_has_diagonal_part(turn)) {
     s_turn_diag_error_count = s_turn_diag_error_count + 1;
