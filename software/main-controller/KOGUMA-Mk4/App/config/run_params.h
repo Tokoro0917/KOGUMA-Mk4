@@ -236,7 +236,7 @@
  * 1V 10g、2V 50g、3V 80g、4V 110g、5V 130g、6V 150g、7V 170g（はかりの表示が減った分）。
  * 3V から上は 1V で約 20〜30g ずつ、電圧にほぼ比例して増える（電圧の 2 乗ではない。MODES.md のモード6 No.4） */
 #define SUCTION_TEST_STEP_V   1.0f  /* 1 段で上げる電圧 [V] */
-#define SUCTION_TEST_STEPS    7     /* 段の数（7 段目が 7.0V。drv/fan.c の上限 FAN_LIMIT_V と同じ。LED も 7 個） */
+#define SUCTION_TEST_STEPS    7     /* 段の数（7 段目が 7.0V。LED も 7 個。drv/fan.c の上限 FAN_LIMIT_V は 7.4V） */
 #define SUCTION_TEST_HOLD_MS  5000  /* 1 段を回す時間 [ms]（はかりの表示が落ち着いてから読めるように） */
 
 /* ---- グリップの上限（最短走行の直進の加速度。2026-11-11。sys/shortest.c の grip_accel_limit_mm_s2()） ----

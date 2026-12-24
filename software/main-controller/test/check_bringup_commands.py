@@ -4,7 +4,8 @@ check_bringup_commands.py — BRINGUP.md に書いた PC の命令(python tools/
 全部打ってみる(2026-11-29)。命令の書き間違い(オプションの名前のまちがいなど)を、基板が届く前に見つけるため。
 
 使い方(software/main-controller/test で。pyserial がいる: pip install pyserial):
-    python3 check_bringup_commands.py
+    make test_output && python3 check_bringup_commands.py
+(test_output は、にせの機体が返す探索の判断のログ(get explore)の見本を、本物のコードで作るのに使う)
 
 することと、置きかえ:
   - tools/fake_mouse.py を TCP の 5000 番で動かし、--port COM5 を --port socket://localhost:5000 にする
@@ -74,7 +75,10 @@ def main():
             f.write(os.urandom(20000))
         env = dict(os.environ)
         env['KOGUMA_LOGS_DIR'] = logs_dir
-        fake = subprocess.Popen([sys.executable, '-B', 'tools/fake_mouse.py'], cwd=MAIN,
+        samples_path = os.path.join(folder, 'samples.txt')
+        subprocess.run([os.path.join(HERE, 'test_output'), '--samples', samples_path], check=True,
+                       stdout=subprocess.DEVNULL)
+        fake = subprocess.Popen([sys.executable, '-B', 'tools/fake_mouse.py', '--samples', samples_path], cwd=MAIN,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             if not wait_for_fake(10.0):
