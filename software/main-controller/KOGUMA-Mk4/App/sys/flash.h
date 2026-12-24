@@ -28,14 +28,15 @@
 
 #include "ctrl/wall_ctrl.h"
 
-void flash_save_maze(void);
+/* 保存する関数（flash_save_〜）は、消す・書くのが全部うまくいったら true を返す */
+bool flash_save_maze(void);
 bool flash_load_maze(void);
-void flash_save_goal(int goal_x, int goal_y);
+bool flash_save_goal(int goal_x, int goal_y);
 bool flash_load_goal(int *goal_x, int *goal_y);
-void flash_save_sensor_scale(sensor_scale_t scale);
+bool flash_save_sensor_scale(sensor_scale_t scale);
 sensor_scale_t flash_load_sensor_scale(void);
-void flash_save_wall_reference(wall_reference_t reference);
+bool flash_save_wall_reference(wall_reference_t reference);
 wall_reference_t flash_load_wall_reference(void);
-void flash_save_sensor_scale_and_reference(sensor_scale_t scale, wall_reference_t reference);
+bool flash_save_sensor_scale_and_reference(sensor_scale_t scale, wall_reference_t reference);
 
 #endif /* SYS_FLASH_H */

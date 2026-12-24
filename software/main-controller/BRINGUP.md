@@ -96,7 +96,7 @@ PC に入れるもの(VS Code・ビルドの道具・Python・ビューア。STM
 | `KOGUMA-Mk4 boot (SYSCLK 240000000 Hz)` | 240000000 | 違う数なら、時計(HSE 10MHz の水晶 Y1)が動いていない。`Core/Src/main.c` の SystemClock_Config |
 | `Watchdog reset happened before this boot` | **出ないこと** | 出たら、20kHz・4kHz の処理が止まってリセットされた。6 章の `stats` を見る |
 | `Encoder L OK (angle …, warning …)`・`Encoder R OK (…)` | どちらも OK。`warning 1` は「磁界が弱い・強い」の印で、OK なら先へ進んでよい(7 章の 1 で見る) | `NG` なら、うしろの数を見る。`crc_ok 0`: エンコーダ基板のはんだ・J5・J6 の線・SPI1。`error 1`: 磁界が弱すぎるか SPI の誤り(次の行の `ERRFL`。`0x0002` なら磁界が半分より弱い)。左右とも `crc_ok 0` で線が正しければ、CRC の計算(実機でまだ確かめていない)を疑うので、行を Claude に見せる |
-| `IMU OK (LSM6DSR)` | OK | `IMU NG: WHO_AM_I=0x..` なら、IMU のはんだ・SPI2 の線 |
+| `IMU OK (LSM6DSR)` | OK | `IMU NG: WHO_AM_I=0x..` が 2 回出て、LED の外側 4 個と真ん中 3 個が入れ替わりに点くなら、IMU のはんだ・SPI2 の線。モードは選べないが、シリアルのコマンドと書き込みは使える |
 | `Current zero L … R … (2048 = 1.65V)` | どちらも 1950〜2150 くらい | 大きく外れたら、INA241A3 のまわり(REF が電源の半分か) |
 | `Battery 12.00 V` | 電源装置の電圧と ±0.2V | 違えば、分圧の抵抗(47k・10k)か `drv/current.c` の倍率 |
 | `#STATUS state=idle batt=…` | 出ること | — |

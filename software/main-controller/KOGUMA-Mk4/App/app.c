@@ -4,6 +4,7 @@
  * ToraNeko.Mk3 の App/app.c から(2026-11-28。MK4 のドライバ・ブザー・コマンド・値の保存を足した)
  *
  * 起動したら、センサやモーターを使えるようにしてから、モードを選んで走らせる(sys/mode.c)。
+ * IMU が見つからないとき・電池が少ないときは、知らせて止まる(電源を入れ直すまで走れない)。
  * 操作の仕方は MODES.md。
  */
 #include "app.h"
@@ -63,6 +64,23 @@ static void check_battery(void)
   }
 }
 
+/* IMU(ジャイロ)が見つかれば true。1 回目で見つからなくても、読み間違いのこともあるので、もう 1 回だけ読み直す
+ * (ToraNeko の 2026-12-15 の変更から) */
+static bool find_imu(void)
+{
+  bool imu_found = imu_init();
+  if (!imu_found) {
+    printf("IMU NG: WHO_AM_I=0x%02X (expected 0x6B). Retry\r\n", imu_get_who_am_i());
+    imu_found = imu_init();
+  }
+  if (imu_found) {
+    printf("IMU OK (LSM6DSR)\r\n");
+  } else {
+    printf("IMU NG: WHO_AM_I=0x%02X (expected 0x6B)\r\n", imu_get_who_am_i());
+  }
+  return imu_found;
+}
+
 /* 起動時に 1 回だけ呼ばれる。周辺機能を使えるようにして、20kHz・4kHz の処理を始める */
 void app_init(void)
 {
@@ -82,11 +100,7 @@ void app_init(void)
   }
   encoder_init();
   odometry_init();
-  if (imu_init()) {
-    printf("IMU OK (LSM6DSR)\r\n");
-  } else {
-    printf("IMU NG: WHO_AM_I=0x%02X (expected 0x6B)\r\n", imu_get_who_am_i());
-  }
+  bool imu_found = find_imu();
   params_init();
   if (params_load()) {
     printf("Params loaded from Flash\r\n");
@@ -102,6 +116,11 @@ void app_init(void)
   mode_init();
   cmd_init();
   cmd_print_status();  /* 起動した印(PC の書き込みの道具 tools/fw.py は、これで「書けた」を確かめる) */
+  if (!imu_found) {
+    printf("IMU not found. Check the IMU\r\n");
+    current_ctrl_stop();
+    ui_stop_for_imu_error();  /* 戻らない。シリアルのコマンド(status・プログラムの書き込みなど)は、このあいだも使える */
+  }
   ui_show_loading();   /* 電源を入れたときの「ロード中」(MODES.md の 2)。このあいだに、ジャイロのゼロ点も測り終わる */
 }
 

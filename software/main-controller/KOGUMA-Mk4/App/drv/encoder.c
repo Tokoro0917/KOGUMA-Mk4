@@ -55,7 +55,7 @@
 #define ADDRESS_ANGLECOM 0x3FFF   /* 角度(回っているときの遅れを直したもの) */
 #define TOTAL_PER_RAW    4        /* 14 ビットの角度 1 つを、1 回転 65536 の数え方にするときにかける数(65536 ÷ 16384) */
 #define HALF_REV_RAW     8192     /* 半回転(14 ビットの角度で) */
-#define SPI_TIMEOUT_MS   1        /* SPI のやり取りを待つ上限 [ms] */
+#define SPI_TIMEOUT_MS   2        /* SPI のやり取りを待つ上限 [ms]。1 だと、1ms の区切りをまたいだだけで失敗になる(drv/imu.c と同じ) */
 #define SPI1_PRESCALER   SPI_BAUDRATEPRESCALER_16  /* SPI の時計 120MHz ÷ 16 = 7.5MHz(AS5147U は 10MHz まで) */
 
 /* 1 回のやり取りで受け取ったもの */

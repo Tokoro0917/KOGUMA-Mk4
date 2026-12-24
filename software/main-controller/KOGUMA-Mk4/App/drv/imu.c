@@ -53,7 +53,9 @@
 #define GYRO_Z_SIGN           1           /* 左回りで + になるなら 1、- になるなら -1(MK4 の実機で確かめる。LSM6DSR を基板の表に付けているので、たぶん 1) */
 #define OFFSET_SAMPLE_COUNT   2000        /* ゼロ点を測る回数(4kHz の処理 2000 回 = 0.5 秒) */
 #define GYRO_SETTLE_MS        150         /* ジャイロを動かし始めてから、ゼロ点を測り始めるまで待つ時間 [ms] */
-#define SPI_TIMEOUT_MS        1           /* SPI のやり取りを待つ上限 [ms] */
+/* SPI のやり取りを待つ上限 [ms]。HAL は「今の ms − 始めた ms >= 上限」で調べるので、1 にすると、やり取りの途中で
+ * 1ms の区切りをまたいだだけで失敗になる（ToraNeko の 2026-12-13 の直しから） */
+#define SPI_TIMEOUT_MS        2
 
 /* 割り込みの中で書き換える値（volatile の理由は sys/scheduler.c の先頭のコメント） */
 static volatile float s_gyro_z_dps = 0.0f;

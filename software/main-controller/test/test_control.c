@@ -40,6 +40,15 @@
 #include "sys/failsafe.h"
 #include "sys/log.h"
 
+/* 割り込みを止める・戻す（本物は App/drv/irq.c）。PC では割り込みがないので、何もしない */
+void irq_disable(void)
+{
+}
+
+void irq_enable(void)
+{
+}
+
 static int s_fail_count = 0;
 
 /* ok が false なら失敗として数え、message を表示する */
@@ -222,9 +231,11 @@ float wall_ctrl_get_front_right_mm(void)
   return 42.0f;
 }
 
+/* 仮の、横の壁からのずれ：s_fake_side_error を答える（テストで決める） */
+static float s_fake_side_error = 0.0f;
 float wall_ctrl_get_side_error(void)
 {
-  return 0.0f;
+  return s_fake_side_error;
 }
 
 static int s_fake_walls_used = 0;  /* 仮の、横の壁の補正に使える壁（0 なし、1 左、2 右、3 両方） */
@@ -295,9 +306,11 @@ float wall_ctrl_get_front_angle_error(void)
 }
 
 static int s_last_flags = 0;  /* 最後にログへ渡した異常の印 */
+static float s_last_wall_out_deg_s = 0.0f;  /* 最後にログへ渡した、横の壁の補正で曲げた角速度 */
 void log_record(log_values_t values)
 {
   s_last_flags = values.flags;
+  s_last_wall_out_deg_s = values.wall_out_deg_s;
 }
 
 bool failsafe_is_stopped(void)
@@ -700,6 +713,38 @@ static void test_spin_guard(void)
   s_fake_gyro_dps = 0.0f;
 }
 
+/* 10. ターンのあいだに横の壁からのずれが大きく動いても、ターンを抜けた最初の周期に、その変わり方を持ち込まない */
+static void test_wall_error_after_turn(void)
+{
+  printf("[10] ターンを抜けた直進で、横の壁の補正が急に振れない\n");
+  s_fake_walls_used = 3;
+  s_fake_side_error = 0.0f;
+  reset();
+  control_set_wall_control(true);
+  run_up_to(500.0f, 6000.0f);
+
+  /* 1. スラロームのあいだ、横のセンサが壁をなめて、ずれが大きく動く */
+  trajectory_start_slalom(90.0f, 500.0f, 400.0f, 6000.0f);
+  s_fake_angle_deg = 0.0f;
+  for (int i = 0; i < 4000 && !trajectory_is_done(); i++) {
+    s_fake_side_error = s_fake_side_error + 2.0f;
+    s_fake_angle_deg = trajectory_get_angle_deg();  /* 機体は目標どおりに曲がる */
+    tick(500.0f);
+  }
+  check(trajectory_is_done() && !s_failsafe, "ターンが終わる");
+
+  /* 2. 抜けたら、ずれはまん中（0）に近い小さな値。最初の周期の補正は、その小さなずれの分だけのはず */
+  s_fake_side_error = 0.0f;
+  tick(500.0f);
+  trajectory_start_straight(180.0f, 500.0f, 500.0f, 6000.0f);
+  tick(500.0f);
+  printf("  抜けた最初の周期に、壁の補正で曲げる角速度 %.2f deg/s\n", s_last_wall_out_deg_s);
+  check(fabsf(s_last_wall_out_deg_s) < 0.1f, "ターンのあいだのずれの変わり方を、直進に持ち込まない");
+  control_set_wall_control(false);
+  s_fake_walls_used = 0;
+  s_fake_angle_deg = 0.0f;
+}
+
 int main(void)
 {
   test_normal();
@@ -711,6 +756,7 @@ int main(void)
   test_heading_hold();
   test_target_heading();
   test_spin_guard();
+  test_wall_error_after_turn();
 
   if (s_fail_count == 0) {
     printf("すべて成功\n");

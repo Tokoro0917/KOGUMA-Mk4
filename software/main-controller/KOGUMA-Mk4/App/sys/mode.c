@@ -269,6 +269,8 @@ static void run_explore(int number)
       maze_map_init();
     }
     ui_signal_error();
+  } else if (result == EXPLORE_RESULT_SAVE_FAILED) {
+    ui_signal_error();  /* 走り終わったが、迷路を Flash に保存できなかった。電源を切らなければ、RAM の迷路で最短走行はできる */
   }
 }
 
@@ -322,11 +324,16 @@ static void input_goal(void)
     ui_blink_all(2);  /* y の入力 */
     int goal_y = input_goal_value(goal_get_y(), GOAL_Y_MAX);
 
+    if (!goal_is_valid(goal_x, goal_y)) {
+      ui_signal_error();  /* 使えない位置：もう一度、x から入れる */
+      continue;
+    }
     if (goal_set(goal_x, goal_y)) {
       ui_signal_ok();
-      return;
+    } else {
+      ui_signal_error();  /* Flash に保存できなかった（ゴールは変わったが、電源を切ると前のゴールに戻る） */
     }
-    ui_signal_error();
+    return;
   }
 }
 

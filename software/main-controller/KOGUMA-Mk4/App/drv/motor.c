@@ -76,6 +76,12 @@ static void set_one_motor(uint32_t in1_channel, uint32_t in2_channel, float duty
 /* 左右のモーターの duty(−1〜1)を出す。+ が機体の前に進む向き */
 void motor_set_duty(float left_duty, float right_duty)
 {
+  /* NaN（計算できなかった値）は、どの数とくらべても false になり、上限で抑える処理をすり抜ける。
+   * NaN を整数にするのは C では決まっていない動きなので、止める（NaN は自分と等しくない数。ToraNeko の 2026-12-14 の変更から） */
+  if (left_duty != left_duty || right_duty != right_duty) {
+    motor_stop();
+    return;
+  }
   set_one_motor(TIM_CHANNEL_1, TIM_CHANNEL_2, MOTOR_LEFT_SIGN * left_duty);
   set_one_motor(TIM_CHANNEL_3, TIM_CHANNEL_4, MOTOR_RIGHT_SIGN * right_duty);
 }

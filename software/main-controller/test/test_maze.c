@@ -61,6 +61,15 @@
  * そのため Makefile では dijkstra.c を別にコンパイルしない */
 #include "maze/dijkstra.c"
 
+/* 割り込みを止める・戻す（本物は App/drv/irq.c）。PC では割り込みがないので、何もしない */
+void irq_disable(void)
+{
+}
+
+void irq_enable(void)
+{
+}
+
 /* ---------------------------------------------------------------------------
  * テスト結果の数え方
  * ------------------------------------------------------------------------- */
@@ -155,6 +164,14 @@ static bool load_maze_file(const char *path)
  * 1. 壁の地図のテスト
  * ------------------------------------------------------------------------- */
 
+/* スタート区画と、その北の (0,1) を壁で囲む（閉じ込められたときのテスト用。スタート区画の北は規則で必ず開いているので、
+ * (0,1) の北と東をふさいで、2 区画から出られないようにする。西は外周。ToraNeko の test_maze.c から） */
+static void close_start_area(void)
+{
+  maze_map_set_wall(0, 1, DIR_NORTH, WALL_EXIST);
+  maze_map_set_wall(0, 1, DIR_EAST, WALL_EXIST);
+}
+
 static void test_maze_map(void)
 {
   printf("[1] 壁の地図\n");
@@ -177,6 +194,12 @@ static void test_maze_map(void)
   /* 外周の壁は消せない */
   maze_map_set_wall(0, 0, DIR_WEST, WALL_NONE);
   check(maze_map_get_wall(0, 0, DIR_WEST) == WALL_EXIST, "外周の壁は消えない");
+
+  /* スタートの北は、読み間違えて「あり」を書いても、開いたまま（スタートへ戻る道をなくさない） */
+  maze_map_set_wall(0, 0, DIR_NORTH, WALL_EXIST);
+  check(maze_map_get_wall(0, 0, DIR_NORTH) == WALL_NONE, "スタートの北は、壁を書いても開いたまま");
+  maze_map_record_walls(0, 1, DIR_SOUTH, true, false, false);
+  check(maze_map_get_wall(0, 1, DIR_SOUTH) == WALL_NONE, "(0,1) から見て前に壁を記録しても、スタートの北は開いたまま");
 
   /* スタート区画の東の壁（規則で必ずある）も消せない */
   maze_map_set_wall(0, 0, DIR_EAST, WALL_NONE);
@@ -274,14 +297,14 @@ static void test_step_map(void)
   int cell_y;
   direction_t wall_dir;
   maze_map_init();
-  maze_map_set_wall(0, 0, DIR_NORTH, WALL_EXIST);
+  close_start_area();
   check(!search_plan_unknown_walls(10, 10, 1, 1), "閉じ込められていたら未知壁探索の経路は計算できない");
   check(search_check_unknown_walls(&cell_x, &cell_y, &wall_dir) == UNKNOWN_WALL_NO_PLAN,
         "経路が計算できなかったら UNKNOWN_WALL_NO_PLAN（「全部見た」と区別する）");
 
   /* 囲まれていてたどり着けないときは止まる */
   maze_map_init();
-  maze_map_set_wall(0, 0, DIR_NORTH, WALL_EXIST);
+  close_start_area();
   search_set_target(10, 10, 1, 1);
   search_update_step_map();
   check(search_decide_action(0, 0, DIR_NORTH) == ACTION_STOP, "閉じ込められたら ACTION_STOP");
@@ -2161,14 +2184,17 @@ bool failsafe_is_stopped(void)
   return s_sim_failsafe;
 }
 
+static bool s_sim_save_fails = false;  /* true なら、迷路の保存に失敗したと答える */
+
 /* 迷路の保存：止まっているかを調べ、保存した回数を数えて、地図を写しておく */
-void flash_save_maze(void)
+bool flash_save_maze(void)
 {
   if (!s_sim_stopped) {
     sim_error("走っているあいだに Flash に保存した");
   }
   s_sim_save_count = s_sim_save_count + 1;
   copy_map(&s_sim_flash);
+  return !s_sim_save_fails;
 }
 
 /* 全部の壁を知っているときの最短経路のコスト（未知壁探索の目標） */
@@ -2507,6 +2533,27 @@ static void test_explore_no_route(void)
   check(result == EXPLORE_RESULT_FAILSAFE, "道がなくなって止まる途中でぶつかったら、フェイルセーフと答える");
   check(s_sim_save_count == 1, "そのときは、戻してから 1 回保存する");
   check(!maze_map_is_visited(0, 1), "そのときは、最後に記録した区画 (0,1) を、記録する前に戻す");
+}
+
+/* 走り終わって迷路を Flash に保存できなかったとき（往復はスタート、片道はゴールで保存する） */
+static void test_explore_save_failed(void)
+{
+  printf("[9] 探索走行：迷路を保存できなかったとき\n");
+  if (!load_maze_file("mazes/maze16_center2x2.txt")) {
+    check(false, "迷路ファイルが読めない");
+    return;
+  }
+  s_sim_save_fails = true;
+  maze_map_init();
+  sim_place_at_start(-1);
+  explore_result_t round_trip = explore_run(EXPLORE_ROUND_TRIP, s_goal_x, s_goal_y, s_goal_width, s_goal_height);
+  maze_map_init();
+  sim_place_at_start(-1);
+  explore_result_t one_way = explore_run(EXPLORE_ONE_WAY, s_goal_x, s_goal_y, s_goal_width, s_goal_height);
+  s_sim_save_fails = false;
+  check(round_trip == EXPLORE_RESULT_SAVE_FAILED, "往復：保存できなかったと答える");
+  check(one_way == EXPLORE_RESULT_SAVE_FAILED, "片道：保存できなかったと答える");
+  check(s_sim_stopped, "止まっている");
 }
 
 /* 探索を始めるときに、前の走行で記録した区画を忘れる（フェイルセーフで戻すのは、この走行で記録した区画だけ） */
@@ -3407,6 +3454,7 @@ int main(void)
   test_explore_failsafe("mazes/maze16_center2x2.txt");
   test_explore_failsafe("mazes/maze16_offset3x3.txt");
   test_explore_no_route();
+  test_explore_save_failed();
   test_explore_forgets_previous_records();
   test_explore_random(300);
   test_explore_side_align("mazes/maze16_center2x2.txt");

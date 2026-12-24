@@ -79,6 +79,15 @@
 #include "sys/goal.h"
 #include "drv/fan.h"
 
+/* 割り込みを止める・戻す（本物は App/drv/irq.c）。PC では割り込みがないので、何もしない */
+void irq_disable(void)
+{
+}
+
+void irq_enable(void)
+{
+}
+
 #define PI_VALUE 3.14159265f
 #define DEG_TO_RAD (PI_VALUE / 180.0f)
 #define SUB_STEPS 10                 /* 50µs を何回に分けてモデルを進めるか */
@@ -817,7 +826,7 @@ void log_record_explore(int x, int y, int dir, bool wall_front, bool wall_left, 
            s_plant.heading_rad / DEG_TO_RAD);
   }
 }
-void flash_save_maze(void) {}
+bool flash_save_maze(void) { return true; }
 
 /* ---------------------------------------------------------------------------
  * 最短走行の動きを 1 つずつ出す(--motions)。

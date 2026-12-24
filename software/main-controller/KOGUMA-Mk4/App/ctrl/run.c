@@ -464,9 +464,10 @@ static bool use_found_edge(bool is_left, int enable, bool skip_start_cell)
   if (cell == s_last_used_cell && is_left != s_last_used_is_left) {
     correction_mm = error_mm / 2.0f;
   }
-  trajectory_add_distance(correction_mm);
-  /* 直したぶん、思っている位置もずらす（本当の位置は、思っていた位置より correction_mm 手前だった） */
-  s_watch_origin_mm = s_watch_origin_mm - correction_mm;
+  float changed_mm = trajectory_add_distance(correction_mm);
+  /* 本当に直したぶんだけ、思っている位置もずらす。直進の終わり近くでは、残りの距離より多くは短くできない。
+   * そのときに頼んだ量の全部をずらすと、直しきれなかったずれが次の壁切れで見えなくなる（ToraNeko の 2026-12-13 の直しから） */
+  s_watch_origin_mm = s_watch_origin_mm - changed_mm;
   s_last_used_cell = cell;
   s_last_used_is_left = is_left;
   return used;

@@ -672,6 +672,36 @@ static void test_saving_leds(void)
  * main
  * ------------------------------------------------------------------------- */
 
+/* 保存できたか・できなかったかを、保存する関数がそのまま答えるか */
+static void test_save_result(void)
+{
+  printf("[7] 保存できたかどうかの答え\n");
+  wall_reference_t reference;
+  reference.is_set = true;
+  reference.left = 1400.0f;
+  reference.right = 800.0f;
+
+  reset_flash();
+  make_random_maze();
+  check(flash_save_maze(), "迷路：保存できたら true");
+  check(flash_save_goal(5, 6), "ゴール：保存できたら true");
+  check(flash_save_sensor_scale(make_scale(1.1f, 1.0f, 1.0f, 1.0f)), "倍率：保存できたら true");
+  check(flash_save_wall_reference(reference), "壁制御の目標：保存できたら true");
+  check(flash_save_sensor_scale_and_reference(make_scale(1.0f, 1.0f, 1.0f, 1.0f), reference), "元に戻す：保存できたら true");
+
+  s_erase_fails = true;
+  check(!flash_save_maze(), "迷路：消すのに失敗したら false");
+  check(!flash_save_goal(5, 6), "ゴール：消すのに失敗したら false");
+  check(!flash_save_sensor_scale(make_scale(1.1f, 1.0f, 1.0f, 1.0f)), "倍率：消すのに失敗したら false");
+  check(!flash_save_wall_reference(reference), "壁制御の目標：消すのに失敗したら false");
+  check(!flash_save_sensor_scale_and_reference(make_scale(1.0f, 1.0f, 1.0f, 1.0f), reference), "元に戻す：消すのに失敗したら false");
+
+  reset_flash();
+  s_write_limit = 600;
+  check(!flash_save_maze(), "迷路：途中までしか書けなかったら false");
+  reset_flash();
+}
+
 int main(void)
 {
   test_never_saved();
@@ -681,6 +711,7 @@ int main(void)
   test_goal();
   test_separate_areas();
   test_saving_leds();
+  test_save_result();
   test_sensor_scale();
   test_wall_reference();
 

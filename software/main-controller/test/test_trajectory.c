@@ -25,6 +25,15 @@
 #include "config/run_params.h"
 #include "ctrl/trajectory.h"
 
+/* 割り込みを止める・戻す（本物は App/drv/irq.c）。PC では割り込みがないので、何もしない */
+void irq_disable(void)
+{
+}
+
+void irq_enable(void)
+{
+}
+
 #define MAX_STEPS 100000  /* これだけ回しても終わらなければ失敗（50 秒ぶん） */
 
 static int s_fail_count = 0;
@@ -274,7 +283,8 @@ static void test_add_distance(void)
   for (int i = 0; i < 200; i++) {  /* 0.1 秒 = 30mm 進める */
     trajectory_update();
   }
-  trajectory_add_distance(5.0f);
+  float added_mm = trajectory_add_distance(5.0f);
+  check(fabsf(added_mm - 5.0f) < 0.001f, "5mm 足せたと答える");
   run_until_done();
   check(fabsf(trajectory_get_distance_mm() - 95.0f) < 0.001f, "途中で 5mm 足すと、95mm 進んで終わる");
   check(fabsf(trajectory_get_speed_mm_s() - 300.0f) < 0.001f, "終わりの速さ（300mm/s）で終わる");
@@ -292,7 +302,8 @@ static void test_add_distance(void)
     trajectory_update();
   }
   float moved_mm = trajectory_get_distance_mm();
-  trajectory_add_distance(-100.0f);
+  float cut_mm = trajectory_add_distance(-100.0f);
+  check(fabsf(cut_mm + (90.0f - moved_mm)) < 0.05f, "短くできたのは、残っていた分だけと答える");
   trajectory_update();
   check(trajectory_is_done() && trajectory_get_distance_mm() >= moved_mm,
         "もう進んだ量より短くはならない（すぐに終わる）");

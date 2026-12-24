@@ -40,8 +40,10 @@
  *
  * ■ 割り込み
  * trajectory_update() は制御周期の割り込み（ctrl/control.c）から呼ぶ。
- * trajectory_start_*() はメインの処理から呼ぶ。値を書いているあいだに割り込みが中途半端な値を
- * 使わないように、先に「動いていない」にしてから値を書き、最後に「動いている」にする。
+ * trajectory_start_*()・trajectory_add_distance() はメインの処理から呼ぶ。値を書いているあいだも、割り込みは
+ * trajectory_get_speed_mm_s() などで、動きの種類・向き・速さを組み合わせて読む。なので、書いているあいだは
+ * 割り込みを止める（drv/irq.h）。止めないと、たとえばスラロームを始めるときに「種類はスラローム、速さは前の直進の
+ * 速さ」の組み合わせを 1 周期だけ読み、1000deg/s で左に回せという目標になってしまう（ToraNeko の 2026-12-02 の直しから）。
  */
 #include "ctrl/trajectory.h"
 
@@ -49,6 +51,7 @@
 
 #include "config/ctrl_gains.h"
 #include "config/robot_params.h"
+#include "drv/irq.h"
 
 #define MIN_DISTANCE_MM 0.01f  /* 直進の距離のいちばん小さい値 [mm]（あいだに進んだ分を引いて 0 以下になったとき） */
 #define DECEL_SHORT_RATIO 1.2f  /* 要る減速度が、決めた加速度のこれだけ倍を超えたら「止まりきれない」とする(ふつうの減速の終わりの丸めは数 % なので、それより大きく) */
@@ -95,7 +98,8 @@ void trajectory_reset(void)
  * accel_mm_s2 で速くし、終わりに end_speed_mm_s になるように遅くする */
 void trajectory_start_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2)
 {
-  s_running = false;  /* 書いているあいだは、割り込みに使わせない */
+  irq_disable();      /* 書いているあいだは、割り込みを止める（先頭のコメントの「割り込み」） */
+  s_running = false;
   s_speed = trajectory_get_speed_mm_s();  /* 今の、前に進む目標の速さから始める（その場旋回のあとは 0、スラロームのあとはその速さ） */
   s_kind = TRAJECTORY_STRAIGHT;
   /* 前の動きが終わってから進んでしまった分を引く。引きすぎて 0 以下になったら、すぐに終わるように少しだけにする */
@@ -111,14 +115,16 @@ void trajectory_start_straight(float distance_mm, float max_speed_mm_s, float en
   s_accel_limit = accel_mm_s2;
   s_amount = 0.0f;
   s_short_decel = 0.0f;
-  s_running = true;   /* 最後に、動いているにする */
+  s_running = true;
+  irq_enable();
 }
 
 /* まっすぐ後ろへ distance_mm 下がる動きを始める（止まっているところから呼ぶ）。最高速 max_speed_mm_s まで accel_mm_s2 で
  * 速くし、終わりに止まる。中身は前へ進む直進と同じで、速さ・加速度・距離を取り出すときに - が付く（先頭のコメント） */
 void trajectory_start_straight_back(float distance_mm, float max_speed_mm_s, float accel_mm_s2)
 {
-  s_running = false;  /* 書いているあいだは、割り込みに使わせない */
+  irq_disable();      /* 書いているあいだは、割り込みを止める（先頭のコメントの「割り込み」） */
+  s_running = false;
   s_kind = TRAJECTORY_STRAIGHT;
   s_overrun_mm = 0.0f;  /* 止まっているところから始めるので、進んでしまった分はない */
   if (distance_mm < MIN_DISTANCE_MM) {
@@ -132,14 +138,16 @@ void trajectory_start_straight_back(float distance_mm, float max_speed_mm_s, flo
   s_accel_limit = accel_mm_s2;
   s_amount = 0.0f;
   s_short_decel = 0.0f;
-  s_running = true;   /* 最後に、動いているにする */
+  s_running = true;
+  irq_enable();
 }
 
 /* その場で angle_deg 回る動きを始める（左回りが +）。止まったところから始め、最高の角速度 max_omega_deg_s まで
  * alpha_deg_s2 で速くし、終わりに止まる */
 void trajectory_start_pivot(float angle_deg, float max_omega_deg_s, float alpha_deg_s2)
 {
-  s_running = false;  /* 書いているあいだは、割り込みに使わせない */
+  irq_disable();      /* 書いているあいだは、割り込みを止める（先頭のコメントの「割り込み」） */
+  s_running = false;
   s_kind = TRAJECTORY_PIVOT;
   s_forward_speed_mm_s = 0.0f;
   s_overrun_mm = 0.0f;  /* その場旋回は止まったところから始めるので、進んだ分はない */
@@ -156,7 +164,8 @@ void trajectory_start_pivot(float angle_deg, float max_omega_deg_s, float alpha_
   s_accel_limit = alpha_deg_s2;
   s_amount = 0.0f;
   s_short_decel = 0.0f;
-  s_running = true;   /* 最後に、動いているにする */
+  s_running = true;
+  irq_enable();
 }
 
 /* 前に進む速さ speed_mm_s のまま、angle_deg 曲がる動きを始める（左回りが +）。角速度は 0 から始め、
@@ -164,7 +173,8 @@ void trajectory_start_pivot(float angle_deg, float max_omega_deg_s, float alpha_
  * 前に進む速さはそのまま（次の直進は、この速さから始まる） */
 void trajectory_start_slalom(float angle_deg, float speed_mm_s, float max_omega_deg_s, float alpha_deg_s2)
 {
-  s_running = false;  /* 書いているあいだは、割り込みに使わせない */
+  irq_disable();      /* 書いているあいだは、割り込みを止める（先頭のコメントの「割り込み」） */
+  s_running = false;
   s_kind = TRAJECTORY_SLALOM;
   s_forward_speed_mm_s = speed_mm_s;
   s_overrun_mm = 0.0f;  /* スラロームの前は前距離の直進なので、あいだに進んだ分は、その直進で引いてある */
@@ -181,7 +191,8 @@ void trajectory_start_slalom(float angle_deg, float speed_mm_s, float max_omega_
   s_accel_limit = alpha_deg_s2;
   s_amount = 0.0f;
   s_short_decel = 0.0f;
-  s_running = true;   /* 最後に、動いているにする */
+  s_running = true;
+  irq_enable();
 }
 
 /* 速さ speed から終わりの速さまで遅くするのに要る量 */
@@ -416,20 +427,24 @@ float trajectory_get_alpha_deg_s2(void)
 
 /* 旋回・スラロームの、今の動きで回った角度 [deg]（左回りが +。直進のあいだは 0） */
 /* 今の直進の進む距離を delta_mm だけ長くする（− なら短くする）。壁切れ（ctrl/run.c）で、位置のずれを直すのに使う。
- * もう進んだ量より短くはしない。メインの処理から呼ぶ（割り込みは s_goal_amount を読むだけなので、書きかえてよい） */
-void trajectory_add_distance(float delta_mm)
+ * もう進んだ量より短くはしない。本当に変えた量 [mm] を返す（短くしきれなかったときは、頼んだ量より少ない。直進でないときは 0）。
+ * メインの処理から呼ぶ。割り込みが進んだ量（s_amount）を、読んでから書くまでに書きかえないように、割り込みを止める */
+float trajectory_add_distance(float delta_mm)
 {
-  if (s_kind != TRAJECTORY_STRAIGHT || !s_running) {
-    return;
+  float changed_mm = 0.0f;
+  irq_disable();
+  if (s_kind == TRAJECTORY_STRAIGHT && s_running) {
+    float goal = s_goal_amount + delta_mm;
+    if (goal < s_amount + MIN_DISTANCE_MM) {
+      goal = s_amount + MIN_DISTANCE_MM;
+    }
+    changed_mm = goal - s_goal_amount;
+    s_goal_amount = goal;
+    /* 「止まりきれないときの減速度」を決め直す(距離が延びたら、もう要らないこともある。update_speed() が次の周期で見直す。2026-11-29) */
+    s_short_decel = 0.0f;
   }
-  float goal = s_goal_amount + delta_mm;
-  if (goal < s_amount + MIN_DISTANCE_MM) {
-    goal = s_amount + MIN_DISTANCE_MM;
-  }
-  s_goal_amount = goal;
-  /* 「止まりきれないときの減速度」を決め直す(距離が延びたら、もう要らないこともある。update_speed() が次の周期で見直す)。
-   * 割り込みのあいだにここが動いても、1 周期ずれるだけ(2026-11-29) */
-  s_short_decel = 0.0f;
+  irq_enable();
+  return changed_mm;
 }
 
 /* 今の動きが終わってから、まだ次の動きを頼まれていないあいだに進んだ距離 [mm]（次の直進から引く分）。
