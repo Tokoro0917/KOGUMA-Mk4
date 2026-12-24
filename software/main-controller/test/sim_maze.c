@@ -46,6 +46,9 @@
  *   ./sim_maze --no-noise                                   ← センサのゆれをなくす
  *   ./sim_maze --sensor-scale 0.8                           ← 壁センサの値を 0.8 倍にする(表と本当のセンサが合っていないとき)
  *   ./sim_maze --front-drift 0.98 1.02                      ← 前壁合わせの目標を測ったあとに、左前が 0.98 倍・右前が 1.02 倍に変わったことにする
+ *   ./sim_maze --side-drift 1.05 0.95                       ← 同じく、左が 1.05 倍・右が 0.95 倍に変わったことにする(横の壁の補正の目標)
+ *   ./sim_maze --tire-scale 1.005                           ← 本当のタイヤの直径が、決めた値の 1.005 倍だったことにする
+ *   ./sim_maze --battery-v 10.5 --mass-scale 1.1            ← 電池の電圧を 10.5V に、重さと回りにくさを 1.1 倍にする
  *   ./sim_maze --home-reference                             ← 横の壁の補正の目標を、会場で合わせない(家の値のまま)にする
  *   ./sim_maze --gyro-scale 1.01 --gyro-bias-dps 0.14       ← ジャイロの倍率のずれ・かたよりを入れる(初めは どちらもなし)
  *   ./sim_maze --no-heading-reset                           ← 両側の壁で基準の向きをリセットしない(set ctrl.heading_reset 0 と同じ)
@@ -95,7 +98,7 @@ void irq_enable(void)
 #define PI_VALUE 3.14159265f
 #define DEG_TO_RAD (PI_VALUE / 180.0f)
 #define SUB_STEPS 10                 /* 50µs を何回に分けてモデルを進めるか */
-#define BATTERY_V 11.5f              /* 電池の電圧 [V] */
+#define BATTERY_V_DEFAULT 11.5f              /* 電池の電圧 [V] */
 #define ADC_MA_PER_COUNT 3.22f       /* 電流の ADC の 1 カウント [mA](drv/current.c) */
 #define WALL_HALF_MM 6.0f            /* 壁・柱の厚さの半分 [mm] */
 #define RAY_MAX_MM 400.0f            /* センサの光を調べる長さ [mm](これより遠い壁は見えないことにする) */
@@ -126,6 +129,15 @@ static float s_sensor_scale = 1.0f;
 /* 前壁合わせの目標を測ったあとに、左前・右前の値が何倍に変わったか(--front-drift。初めは変わらない) */
 static float s_front_left_drift = 1.0f;
 static float s_front_right_drift = 1.0f;
+/* 壁制御の目標を測ったあとに、左・右の値が何倍に変わったか(--side-drift) */
+static float s_left_drift = 1.0f;
+static float s_right_drift = 1.0f;
+/* 本当のタイヤの直径が、config/robot_params.h の TIRE_DIAMETER_MM の何倍か(--tire-scale)。1.01 なら、機体が思うより 1% 長く進む */
+static float s_tire_scale = 1.0f;
+/* 電池の電圧 [V](--battery-v) */
+static float s_battery_v = BATTERY_V_DEFAULT;
+/* 本当の重さと回りにくさが、決めた値の何倍か(--mass-scale) */
+static float s_mass_scale = 1.0f;
 static float s_gyro_scale = 1.0f;         /* ジャイロの倍率のずれ(--gyro-scale。1.01 なら 1% 多く読む) */
 static float s_gyro_bias_dps = 0.0f;      /* ジャイロのかたより [deg/s](--gyro-bias-dps。ゼロ点を測ったあとに残る流れ。
                                            * 実機では吸引していると止まっていても 1 秒に約 0.14° 流れた。ctrl/control.c の先頭のコメント) */
@@ -431,7 +443,7 @@ static float noise(float size)
 static float step_current(float current_a, float duty, float wheel_speed_m_s, float dt_s)
 {
   float motor_rad_s = wheel_speed_m_s * GEAR_RATIO / (TIRE_DIAMETER_MM / 2000.0f);
-  float voltage_v = duty * BATTERY_V - MOTOR_RESISTANCE_OHM * current_a - MOTOR_KE_V_PER_RAD_S * motor_rad_s;
+  float voltage_v = duty * s_battery_v - MOTOR_RESISTANCE_OHM * current_a - MOTOR_KE_V_PER_RAD_S * motor_rad_s;
   return current_a + voltage_v / s_inductance_h * dt_s;
 }
 
@@ -472,6 +484,8 @@ static void step_plant(float dt_s)
   }
   float mass_kg = EFFECTIVE_MASS_G / 1000.0f;
   float inertia = INERTIA_G_CM2 * 1e-7f + 0.0101f * half_tread_m * half_tread_m;
+  mass_kg = mass_kg * s_mass_scale;
+  inertia = inertia * s_mass_scale;
   s_plant.accel_m_s2 = (left_force + right_force - friction) / mass_kg;
   float alpha = (right_force - left_force) * half_tread_m / inertia;
 
@@ -752,7 +766,7 @@ static void update_sensors(void)
 
 static int32_t wheel_count(double wheel_m)
 {
-  double revolutions = wheel_m * 1000.0 / (TIRE_DIAMETER_MM * PI_VALUE);
+  double revolutions = wheel_m * 1000.0 / (TIRE_DIAMETER_MM * s_tire_scale * PI_VALUE);
   return (int32_t)floor(revolutions * ENCODER_COUNT_PER_REV);
 }
 int32_t encoder_get_left_total(void) { return wheel_count(s_plant.left_wheel_m); }
@@ -766,7 +780,7 @@ float imu_get_accel_y_mps2(void) { return s_plant.accel_m_s2 + noise(0.05f); }
 
 float current_get_left_mA(void) { return s_measured_left_mA; }
 float current_get_right_mA(void) { return s_measured_right_mA; }
-float current_get_battery_v(void) { return BATTERY_V; }
+float current_get_battery_v(void) { return s_battery_v; }
 
 void motor_set_duty(float left_duty, float right_duty)
 {
@@ -1474,6 +1488,19 @@ int main(int argc, char *argv[])
       s_front_left_drift = atof(argv[i + 1]);
       s_front_right_drift = atof(argv[i + 2]);
       i = i + 2;
+    } else if (strcmp(argv[i], "--side-drift") == 0 && i + 2 < argc) {
+      s_left_drift = atof(argv[i + 1]);
+      s_right_drift = atof(argv[i + 2]);
+      i = i + 2;
+    } else if (strcmp(argv[i], "--tire-scale") == 0 && i + 1 < argc) {
+      s_tire_scale = atof(argv[i + 1]);
+      i++;
+    } else if (strcmp(argv[i], "--battery-v") == 0 && i + 1 < argc) {
+      s_battery_v = atof(argv[i + 1]);
+      i++;
+    } else if (strcmp(argv[i], "--mass-scale") == 0 && i + 1 < argc) {
+      s_mass_scale = atof(argv[i + 1]);
+      i++;
     } else if (strcmp(argv[i], "--csv") == 0 && i + 1 < argc) {
       s_csv_prefix = argv[i + 1];
       i++;
@@ -1502,12 +1529,12 @@ int main(int argc, char *argv[])
     /* 会場で合わせたとき(モード7 No.3・4)と同じ: 区画のまん中(壁まで 84mm)での、そのままの値を目標にする */
     wall_reference_t reference;
     reference.is_set = true;
-    reference.left = value_of_mm(3, WALL_DIST_CENTER_MM) * s_sensor_scale;
-    reference.right = value_of_mm(2, WALL_DIST_CENTER_MM) * s_sensor_scale;
+    /* 目標のほうを倍率で割ると、あとから今の値だけがその倍率で変わったのと同じになる */
+    reference.left = value_of_mm(3, WALL_DIST_CENTER_MM) * s_sensor_scale / s_left_drift;
+    reference.right = value_of_mm(2, WALL_DIST_CENTER_MM) * s_sensor_scale / s_right_drift;
     wall_ctrl_set_wall_reference(reference);
     front_reference_t front_reference;
     front_reference.is_set = true;
-    /* 目標のほうを倍率で割ると、あとから今の値だけがその倍率で変わったのと同じになる */
     front_reference.front_left = value_of_mm(1, WALL_DIST_CENTER_MM) * s_sensor_scale / s_front_left_drift;
     front_reference.front_right = value_of_mm(4, WALL_DIST_CENTER_MM) * s_sensor_scale / s_front_right_drift;
     wall_ctrl_set_front_reference(front_reference);
