@@ -21,10 +21,12 @@
  *   - 機体を台などで固定して、はかりの皿のすぐ上（タイヤと皿のあいだに紙 1 枚が通るくらい）に浮かせて置く。
  *     はかりの表示が減った分が、その電圧の吸引の力
  *   - いまの段は、LED1 から順に、段の数だけ点けて出す（1 個 = 1.0V … 7 個 = 7.0V）
- *   - 1 段が終わるたびに、シリアルに `SUCTION_STEP,段,電圧[V],電池の電圧[V]` を出す。電池の電圧は、
+ *   - 1 段が終わるたびに、シリアルに `SUCTION_STEP,段,電圧[V],電池の電圧[V],ファンの電流[mA]` を出す。電池の電圧は、
  *     その電圧で 5 秒回したあと（ファンに電流が流れて下がったところ）の値。かけたい電圧より低ければ、
  *     ファンには電池の電圧までしかかかっていない
- *   - 6V・7V はファンのモーターの定格（3.7V）の 2 倍近いので、熱くなったり、変なにおい・音がしたりしたら、
+ *   - ファンの電流は、電池から出る電流（drv/fan.c。MK4 で足した。2026-12-24）。電圧を直につないだときの電流は、
+ *     これに「電池の電圧 ÷ 段の電圧」を掛けたもの
+ *   - 7V はファンのモーターの定格（7.4V）に近いので、熱くなったり、変なにおい・音がしたりしたら、
  *     スイッチを押して止める
  *   - スイッチを押すと、途中でも止まる
  *
@@ -54,12 +56,13 @@
  *
  * ■ モード2 No.2 U ターン（adjust_uturn）
  * 区画のまん中に置き、前の区画が行き止まり（その区画の前に壁がある）になるようにして始める。
- * 前の区画へ進んでまん中で止まり、前壁合わせ（0.5 秒）→ 左に 90° → 前壁合わせ → 左に 90° で反対を向き、
+ * 前の区画へ進んでまん中で止まり、前壁合わせ（合うまで。上限 1.5 秒）→ 左に 90° → 前壁合わせ → 左に 90° で反対を向き、
  * 元の区画のまん中まで戻って止まる。
  * 探索の U ターンと同じ動き（ctrl/run.c の関数を使う）。元の区画のまん中で、反対を向いて止まれば合っている
  *
  * ■ モード2 No.4 壁合わせだけ（adjust_front_align）
- * 区画のまん中に、前に壁がある向きで置いて始める。前の壁で、位置と向きを 0.5 秒直して止まる。
+ * 区画のまん中に、前に壁がある向きで置いて始める。前の壁で、位置と向きを合うまで（上限 1.5 秒）直して止まる。
+ * 止まったら、かかった時間と残ったずれ（Front align の行）をシリアルに出す。
  * 少し斜めに、または前後にずらして置いて、まっすぐ・まん中に直るかを見る
  *
  * ■ モード2 No.3 その場 180° 旋回（adjust_pivot_180）
@@ -132,7 +135,7 @@
 
 #define SLALOM_LOG_INTERVAL_MS 2       /* 走行ログの間隔 [ms]（約 1.2 秒なので、4096 行に入る） */
 #define UTURN_LOG_INTERVAL_MS  4       /* 走行ログの間隔 [ms]（クラシックでは約 3 秒なので、4096 行（4 秒）に入る。ToraNeko は約 2.5 秒で 3ms） */
-#define ALIGN_LOG_INTERVAL_MS  1       /* 走行ログの間隔 [ms]（0.5 秒） */
+#define ALIGN_LOG_INTERVAL_MS  1       /* 走行ログの間隔 [ms]（4096 行で約 4 秒。前壁合わせの上限 1.5 秒が全部残る） */
 /* 探索の速さ・スラローム・その場旋回・前壁合わせの値は config/run_params.h（探索と同じ値を使う） */
 
 /* 最後に走らせた動きの結果（走り終わったときはケーブルを挿していないので、覚えておいて、あとで出す） */
@@ -252,6 +255,20 @@ static void print_edge_list(void)
   }
 }
 
+/* 前壁合わせの回数と、合わずに終わった回数・いちばん長くかかった時間・終わったときのずれのいちばん大きいもの・
+ * 動いてよい距離の端で止まってあきらめた回数を 1 行出す（ToraNeko の 2026-12-16・18 の変更から）。
+ * 1 行の形：  Front align: 5 times, not aligned 1, longest 230 ms, worst distance 0.6 mm, worst angle 0.8 mm, at limit 1 */
+static void print_align_record(void)
+{
+  if (run_get_align_count() == 0) {
+    return;
+  }
+  uart_wait_free(RESULT_LINE_LENGTH_MAX);
+  printf("Front align: %d times, not aligned %d, longest %lu ms, worst distance %.1f mm, worst angle %.1f mm, at limit %d\r\n",
+         run_get_align_count(), run_get_align_timeout_count(), run_get_align_longest_ms(),
+         run_get_align_worst_distance_mm(), run_get_align_worst_angle_mm(), run_get_align_limit_count());
+}
+
 /* 探索で、区画の入口に着いてから次の動きを頼まれるまでの、いちばん長かった時間と、前壁補正の量・壁切れの位置を出す（探索を走らせていれば） */
 static void print_search_wait(void)
 {
@@ -269,6 +286,7 @@ static void print_search_wait(void)
     printf("Search: side wall too close %d times, nearest %.1f mm (aligned=%d)\r\n",
            wall_ctrl_get_too_close_count(), wall_ctrl_get_too_close_min_mm(), SIDE_ALIGN_ENABLE);
   }
+  print_align_record();
   print_edge_list();
 }
 
@@ -318,7 +336,7 @@ static void print_failsafe_reason(void)
 void adjust_print_last_result(void)
 {
   if (s_result.kind == RESULT_NONE && run_get_longest_wait_us() == 0 && run_get_front_correction_count() == 0
-      && run_get_edge_count() == 0 && wall_ctrl_get_too_close_count() == 0
+      && run_get_edge_count() == 0 && wall_ctrl_get_too_close_count() == 0 && run_get_align_count() == 0
       && control_get_failsafe_reason() == CONTROL_FAILSAFE_NONE) {
     return;
   }
@@ -478,15 +496,22 @@ void adjust_uturn(void)
 /* モード2 No.4 壁合わせだけ：区画のまん中で、前の壁で位置と向きを直して止まる */
 void adjust_front_align(void)
 {
+  s_result.kind = RESULT_NONE;  /* 直進・旋回などの結果はない */
   imu_remeasure_offset();
   log_start(ALIGN_LOG_INTERVAL_MS);
   control_set_wall_control(false);
   control_start();
-  control_set_front_align(true);
-  ui_wait_ms(ALIGN_TIME_MS);
-  control_set_front_align(false);
+  run_clear_align_record();
+  run_front_align();
   control_stop();
   log_stop();
+  /* ケーブル・無線でつないだまま走らせたときのために、すぐにも出す。adjust_print_last_result() は、前の探索の記録も
+   * 出してしまうので、ここでは壁合わせと、フェイルセーフで止まったわけだけを出す */
+  printf("\r\n#BEGIN RESULT\r\n");
+  output_block_start();
+  print_align_record();
+  print_failsafe_reason();
+  output_block_end("RESULT");
   signal_end();
 }
 
@@ -507,7 +532,8 @@ static void show_middle_leds(bool on)
 
 /* モード6 No.3 吸引 ON：吸引ファンを回し、スイッチが押されるまで吸い続ける（機体は動かない）。
  * 机に置いて吸い付くか、手で持ち上げてどれくらいの力が要るかを見て、SUCTION_VOLTAGE_V を決める。
- * 2026-11-04 から、吸っているあいだ、ジャイロの角度を 0.5 秒ごとにシリアルに出す（`SUCTION_GYRO,時間[s],角度[deg]`）。
+ * 2026-11-04 から、吸っているあいだ、ジャイロの角度を 0.5 秒ごとにシリアルに出す
+ * （`SUCTION_GYRO,時間[s],角度[deg],ファンの電流[mA]`。ファンの電流は MK4 で足した。2026-12-24）。
  * 機体は止まっているので、角度が変わった分は、吸引ファンの振動などでジャイロが流れた分（向きを戻す補正が、
  * ジャイロの角度を使うので、どれくらい流れるかを見る。ctrl/control.c の「向きを戻す」） */
 void adjust_suction_on(void)
@@ -524,7 +550,7 @@ void adjust_suction_on(void)
       next_toggle_ms = next_toggle_ms + SUCTION_BLINK_MS;
       /* LED を切り替えるたび（0.5 秒ごと）に、ジャイロの角度を出す */
       float elapsed_s = (timebase_get_ms() - start_ms) / 1000.0f;
-      printf("SUCTION_GYRO,%.1f,%.2f\r\n", elapsed_s, imu_get_angle_deg());
+      printf("SUCTION_GYRO,%.1f,%.2f,%.0f\r\n", elapsed_s, imu_get_angle_deg(), fan_get_current_mA());
     }
     show_middle_leds(lit);
     ui_wait_ms(UI_POLL_MS);
@@ -556,7 +582,7 @@ static bool run_suction_step(int step)
     }
     ui_wait_ms(UI_POLL_MS);
   }
-  printf("SUCTION_STEP,%d,%.1f,%.2f\r\n", step, voltage_v, wall_get_battery_v());
+  printf("SUCTION_STEP,%d,%.1f,%.2f,%.0f\r\n", step, voltage_v, wall_get_battery_v(), fan_get_current_mA());
   return false;
 }
 

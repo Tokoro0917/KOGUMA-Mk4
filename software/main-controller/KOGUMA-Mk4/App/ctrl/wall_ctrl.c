@@ -71,9 +71,11 @@
 /* 区画のまん中にいるときの、前のセンサの値。前壁合わせの目標。
  * 2026-11-02 に、センサを付け直してから、3 枚とも壁ありの区画のまん中で、センサ値の記録（モード5 No.2）で 1 秒の平均を測った値
  * （左前 3333.7、右前 3391.8。付け直す前は 3244・3240）。
- * 2026-11-21 の大会の会場で、作者が 3289・3304 に直した */
-#define FRONT_LEFT_REFERENCE  3289
-#define FRONT_RIGHT_REFERENCE 3304
+ * 2026-11-21 の大会の会場で、作者が 3289・3304 に直した（ここまで ToraNeko の値）。
+ * 会場では、区画の中心に置いて測った値を目標にできる（モード7 No.4。下の align_front_left_value()）。
+ * ここの値は、会場で測っていないときに使う、家の迷路の値 */
+#define FRONT_LEFT_REFERENCE  WALL_HOME_CENTER_FRONT_LEFT   /* 3289（ctrl/wall_ctrl.h） */
+#define FRONT_RIGHT_REFERENCE WALL_HOME_CENTER_FRONT_RIGHT  /* 3304 */
 
 /* 横の壁からのずれの上限（センサの値の差。約 2mm 分）。急に大きく曲げないようにする */
 #define SIDE_ERROR_LIMIT 600.0f
@@ -89,7 +91,15 @@
  * まん中を走ったときの山より上で、ずれていったときの 1 つ目の山（2876）より十分下にした。
  * 左前は、ずれていったときの値をまだ測っていない（右前と同じくらいの余裕にした）。
  * そのあと、補正を入れて（モード3 No.9）右へずれていく置き方で走らせたら、右前が 1500 を超えたところで左へ曲げ、
- * 当たらずに最後まで走れたので、この値に決めた（2026-11-04。logs/20261104-044732_log.txt） */
+ * 当たらずに最後まで走れたので、この値に決めた（2026-11-04。logs/20261104-044732_log.txt）
+ *
+ * MK4 ではまだ決めていない（上の値は ToraNeko のまま）。BRINGUP.md の 11 章の 3 で決める。
+ * 2026-12-25 に、MK4 の寸法（前のセンサは (20.8, ±30.35) から外へ 7°）と仮の距離の表（ctrl/wall_dist.c）で計算した、柱の山の値：
+ *   通り道のまん中         左前  550、右前  880（柱とのすきま 22mm）
+ *   寄った側が  4mm・8mm   左前  770・1090、右前 1140・1520
+ *   寄った側が 12mm        左前 2160、右前 2400
+ * 今のしきい値では、左へ約 11.5mm、右へ約 8mm 寄ってから曲げ始める。本物の柱は壁より細く、返ってくる光が少ないので、実際の値は
+ * これより小さいはず。test/sim_maze.c では、しきい値を 4〜8mm の値にしても、走りきれた数・柱との余裕はほとんど変わらなかった */
 #define DIAG_FRONT_LEFT_THRESHOLD  2000  /* 左前：これより大きければ、左の柱・壁に近い（まん中の山 1740 より上） */
 #define DIAG_FRONT_RIGHT_THRESHOLD 1500  /* 右前：これより大きければ、右の柱・壁に近い（まん中の山 1134 より上） */
 
@@ -165,6 +175,60 @@ static float wall_reference_right(void)
     return s_reference_right_raw / s_scale_right;
   }
   return RIGHT_WALL_REFERENCE;
+}
+
+/* 前壁合わせの目標（wall_ctrl.h の front_reference_t）。会場で測った値（そのままの値）。
+ * メインの処理（モード7 No.4、電源を入れたとき）で書き、制御周期の割り込みでも読むので volatile にする */
+static volatile bool s_front_reference_is_set = false;
+static volatile float s_front_reference_left_raw = 0.0f;
+static volatile float s_front_reference_right_raw = 0.0f;
+
+/* 前壁合わせの目標を、会場で測った値にする（is_set が false なら、家の値に戻す） */
+void wall_ctrl_set_front_reference(front_reference_t reference)
+{
+  s_front_reference_is_set = reference.is_set;
+  s_front_reference_left_raw = reference.front_left;
+  s_front_reference_right_raw = reference.front_right;
+}
+
+/* 今の前壁合わせの目標（会場で測った値） */
+front_reference_t wall_ctrl_get_front_reference(void)
+{
+  front_reference_t reference;
+  reference.is_set = s_front_reference_is_set;
+  reference.front_left = s_front_reference_left_raw;
+  reference.front_right = s_front_reference_right_raw;
+  return reference;
+}
+
+/* 前壁合わせで使う、今の値（左前・右前）。家の迷路での値に直したもの。目標は、いつも家の値（FRONT_LEFT_REFERENCE など）。
+ *
+ * 会場で測った目標があるときは、倍率（モード7 No.2）を使わず、測った目標が家の値になるように直す：
+ *   直した値 = 今のそのままの値 × 家の値 ÷ 会場で測った目標
+ * 測ったときと同じ所にいれば、直した値は家の値とちょうど同じになり、ずれは 0 になる。
+ * 倍率を使わないのは、倍率は前の壁から遠いところで決めるので、近いところの値では合わないことがあるため（ToraNeko の 2026-12-16 の
+ * 直しから。倍率で割った目標が距離の表の端を超えて、右前のずれがわからなくなっていた）。
+ *
+ * 2026-12-25 に、そのままの値をそのまま表で距離に直すのをやめて、この直し方にした（ToraNeko にはない、MK4 の直し）。
+ * 目標が家の値より 5% 大きいだけで、目標も今の値も表のいちばん近い点（68mm）より近いことになり、ずれが 0 と出て、
+ * ずれたまま「合った」になっていた（test/sim_maze.c の --align --sensor-scale 1.05）。この直し方なら、目標はいつも
+ * 表の 84mm（区画のまん中）のあたりになる */
+static int32_t align_front_left_value(void)
+{
+  if (s_front_reference_is_set && s_front_reference_left_raw > 0.0f) {
+    float home_value = wall_ctrl_get_front_left_raw() * FRONT_LEFT_REFERENCE / s_front_reference_left_raw;
+    return home_value + 0.5f;  /* 0.5 を足してから切り捨てて、四捨五入にする（表は整数の値で引く） */
+  }
+  return wall_ctrl_get_front_left();
+}
+
+static int32_t align_front_right_value(void)
+{
+  if (s_front_reference_is_set && s_front_reference_right_raw > 0.0f) {
+    float home_value = wall_ctrl_get_front_right_raw() * FRONT_RIGHT_REFERENCE / s_front_reference_right_raw;
+    return home_value + 0.5f;
+  }
+  return wall_ctrl_get_front_right();
 }
 
 /* そのままの値 raw_value を、倍率 scale で割って、表を作った迷路での値に直す（小数は切り捨てて整数にする） */
@@ -480,21 +544,48 @@ int wall_ctrl_get_diag_used(void)
   return 0;
 }
 
-/* 前の壁との距離のずれ（+ なら近すぎる）。左前と右前の、目標との差の平均 */
-float wall_ctrl_get_front_distance_error(void)
+/* 前壁合わせで見ている、左前から求めた前の壁までの距離 [mm] */
+float wall_ctrl_get_align_front_left_mm(void)
 {
-  float left_error = wall_ctrl_get_front_left() - FRONT_LEFT_REFERENCE;
-  float right_error = wall_ctrl_get_front_right() - FRONT_RIGHT_REFERENCE;
-  return (left_error + right_error) / 2.0f;
+  return wall_dist_front_left_mm(align_front_left_value());
 }
 
-/* 前の壁に対する向きのずれ（+ なら左前のほうが近い）。
+/* 前壁合わせで見ている、右前から求めた前の壁までの距離 [mm] */
+float wall_ctrl_get_align_front_right_mm(void)
+{
+  return wall_dist_front_right_mm(align_front_right_value());
+}
+
+/* 左前のセンサで見た、前の壁が目標より近い分 [mm]（ToraNeko の 2026-12-16 の変更から。それまではセンサの値の差だった）。
+ * 目標の値も、今の値も、家の迷路での値にそろえて、同じ表で距離 [mm] に直してから比べる */
+static float front_left_error_mm(void)
+{
+  float reference_mm = wall_dist_front_left_mm(FRONT_LEFT_REFERENCE);
+  return reference_mm - wall_ctrl_get_align_front_left_mm();
+}
+
+/* 右前のセンサで見た、前の壁が目標より近い分 [mm]（左前と同じ） */
+static float front_right_error_mm(void)
+{
+  float reference_mm = wall_dist_front_right_mm(FRONT_RIGHT_REFERENCE);
+  return reference_mm - wall_ctrl_get_align_front_right_mm();
+}
+
+/* 前の壁との距離のずれ [mm]（+ なら近すぎる）。左前と右前の、目標との差の平均 */
+float wall_ctrl_get_front_distance_error(void)
+{
+  float left_error_mm = front_left_error_mm();
+  float right_error_mm = front_right_error_mm();
+  return (left_error_mm + right_error_mm) / 2.0f;
+}
+
+/* 前の壁に対する向きのずれ [mm]（+ なら左前のほうが近い）。
  * 機体が右を向くと、左前のセンサが壁に近づき、右前のセンサが遠ざかるので、左前の差 − 右前の差 が + になる */
 float wall_ctrl_get_front_angle_error(void)
 {
-  float left_error = wall_ctrl_get_front_left() - FRONT_LEFT_REFERENCE;
-  float right_error = wall_ctrl_get_front_right() - FRONT_RIGHT_REFERENCE;
-  return left_error - right_error;
+  float left_error_mm = front_left_error_mm();
+  float right_error_mm = front_right_error_mm();
+  return left_error_mm - right_error_mm;
 }
 
 /* 前センサに手がかざされているか（左前と右前の両方が、壁よりずっと近いときの値を超えている） */

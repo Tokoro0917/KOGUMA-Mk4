@@ -58,7 +58,8 @@
  * ターンのあとの止まるところ（後距離のあと）は、今までどおり向きを戻さない（run_fast_end_open_area()）。止まったときの
  * 向きで、ターンの向きのずれを見るため（走行ログでは、ターンの終わりの angle と angle_target の差でも見られる）。
  * No.5〜9 は北東を向けて置くので、置いた向きを斜め（北東）として始める。斜めの直進のテスト（No.8・9）はターンがないので、
- * 止まるまで向きを戻す。
+ * No.8（補正なし）は止まるまで向きを戻す。No.9（補正あり）は、斜めの補正を入れているあいだは向きを戻さない（2026-12-25。
+ * ctrl/control.c の should_hold_heading()）。
  *
  * ■ 斜めの直進のテスト（No.8・9。2026-11-04 に足した）
  * 斜めの通り道（階段のような形に壁を並べたもの）で、斜めに DIAG_TEST_STEPS つぶん（6 つ、764mm）走って止まる。
@@ -187,7 +188,8 @@ static void stop_after_diag(float speed_mm_s)
 /* ターン turn を、そのターンの速さで、左に 1 つ走る */
 static void run_one_turn(run_fast_turn_t turn)
 {
-  run_fast_turn(turn, true, run_fast_turn_speed_mm_s(turn));
+  float speed_mm_s = run_fast_turn_speed_mm_s(turn);
+  run_fast_turn(turn, true, speed_mm_s, speed_mm_s, TURN_TEST_ACCEL_MM_S2);  /* 後距離でも速さを変えない */
 }
 
 /* 止まったところで、出口のずれを測って s_exit に入れる（先頭のコメントの「出口のずれを壁センサで測る」） */

@@ -72,6 +72,15 @@ def sample_sensor():
     return with_end('SENSOR', lines)
 
 
+def sample_venue():
+    """見本の倍率と 2 つの目標(モード7 No.2〜5 のあと。sys/venue.c の venue_print() と同じ形)の行を作る"""
+    center = ['#BEGIN CENTER measured=1', 'sensor,scale,measured,home',
+              'FL,1.0110,915.0,905.0', 'L,0.9979,1457.0,1460.0', 'R,1.0098,823.0,815.0', 'FR,0.9992,1254.0,1255.0']
+    reference = ['#BEGIN WALLREF set=1', 'sensor,raw,home', 'L,1450.0,1460', 'R,820.0,815']
+    front = ['#BEGIN FRONTREF set=1', 'sensor,raw,home', 'FL,3250.0,3289', 'FR,3310.0,3304']
+    return with_end('CENTER', center) + with_end('WALLREF', reference) + with_end('FRONTREF', front)
+
+
 def read_sample_blocks(path):
     """test_output --samples が作ったファイルから、種類ごとのかたまり(#BEGIN 〜 #END の行の並び)を読む"""
     blocks = {}
@@ -179,6 +188,8 @@ class FakeMouse:
             self.mode = target
             if target == (5, 2):
                 return ['#OK run 5 2'] + sample_sensor()     # 本物は、手をかざして離すと 1 秒測って出す
+            if target in ((7, 2), (7, 3), (7, 4), (7, 5)):
+                return [f'#OK run 7 {target[1]}'] + sample_venue()   # 本物は、2 秒待って 1 秒測ってから出す(No.5 はすぐ)
             if target[0] == 3 and target[1] in TURN_OF_NUMBER:
                 return [f'#OK run 3 {target[1]}'] + self.turn_exit(line)   # 本物は、止まったところで測って出す
             # 走ったふり: RUN_SECONDS のあいだ running。ログを取り直す(行の数が変わる)

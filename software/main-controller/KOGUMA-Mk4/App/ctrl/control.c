@@ -19,8 +19,7 @@
  *      （ずれ × WALL_KP + ずれの変わる速さ × WALL_KD。左の壁に近ければ右へ曲げる）
  *      斜めの補正が入っているときは（斜めの直進。KOGUMA の calWallConrol_NANAME）、前のセンサがしきい値を超えた分で決めた分を足す
  *      （ずれ × DIAG_KP ×（目標の速さ ÷ 1000）。左の柱・壁に近ければ右へ曲げる。下の「斜めの直進」）
- *      横の壁の補正が入っているのに、左右とも使える壁がないとき（斜めの直進では、斜めの補正を入れているのに、柱や壁が
- *      見えていないとき）は、向きを迷路の向きに戻す分を足す（下の「向きを戻す」）
+ *      横の壁の補正が入っているのに、左右とも使える壁がないときは、向きを迷路の向きに戻す分を足す（下の「向きを戻す」）
  *   4. 左 = 前に進む分 − 向きの分、右 = 前に進む分 + 向きの分 をモーターにかける
  *      （左回りが + なので、左に向けたいときは右を速く、左を遅くする）
  *   5. 走行ログに 1 行渡す（sys/log.c が、決めた間隔ごとに残す）
@@ -43,18 +42,23 @@
  * ■ 向きを戻す（2026-11-04。斜めは 2026-11-23）
  * 横の壁の補正は、横の位置を直すために向きを少し変える。壁がなくなると、変えた向きがそのまま残り、斜めに進んでしまう
  * （柱のテストで、壁のない区間を 2〜4° 向いたまま走り、壁や柱に当たった）。そこで、縦横の直進で、横の壁の補正を入れて
- * いるのに左右とも使える壁がないときは、ジャイロで測った向きを「迷路の向き」（基準の向きから 90° ごと）に戻す：
- *     戻す角速度 ＝ −（向き − いちばん近い迷路の向き）× HEADING_HOLD_GAIN ×（目標の速さ ÷ 1000）（上限 HEADING_HOLD_LIMIT_DEG_S）
+ * いるのに左右とも使える壁がないときは、目標の向きを「迷路の向き」（基準の向きから 90° ごと）に戻す：
+ *     戻す角速度 ＝ −（目標の向き − いちばん近い迷路の向き）× HEADING_HOLD_GAIN ×（目標の速さ ÷ 1000）（上限 HEADING_HOLD_LIMIT_DEG_S）
+ * 戻す角速度は目標の向きに足されるので、目標の向きが迷路の向きへ戻り、機体は角度のフィードバック（ANGLE_KI）でそれについていく。
+ * 2026-12-25 までは、ジャイロで測った向きを見ていた。そうすると、ジャイロの向きと目標の向きの差（ANGLE_KI が直す分）も
+ * 一緒に直そうとして、同じずれを 2 か所で直してしまう（ToraNeko の 2026-12-14 の変更から）。
+ * 迷路の向きの基準（下の「基準の向き」）は、今までどおりジャイロの角度で決める（壁に合わせたときに、本当に向いている向きなので）。
  * 速さに比例させるのは、向きが戻るまでに進む距離を、速さによらずそろえるため（1000 ÷ HEADING_HOLD_GAIN mm で戻る）。
- * 斜めの直進でも、斜めの補正を入れているのに柱や壁が見えていない（前のセンサがしきい値を超えていない）ときは、
- * 同じように戻す。斜めの迷路の向きは、基準の向きから 45° ずらして 90° ごと（45°・135°・−45°・−135°）。
- * 斜めの補正で向きを変えたあと、柱を過ぎたら向きを戻すので、ずれた向きのまま次の柱へ向かって進まない。
+ * 斜めの直進では、斜めの補正を入れているときは戻さない（ToraNeko の 2026-12-19 の変更から。わけは should_hold_heading()）。
+ * 斜めの補正を切っているとき（ターンの調整）は、下の「壁を見ないで戻す」で戻す。斜めの迷路の向きは、基準の向きから
+ * 45° ずらして 90° ごと（45°・135°・−45°・−135°）。
  * 壁を見ないで戻す（control_set_heading_hold_without_walls(true)。ターンの調整。2026-11-23）：ターンの調整は、壁のない
  * 広いところで走るので、横の壁の補正も斜めの補正も切っている。そのときも、最短走行と同じように直進のあいだ向きを戻す
- * （補正を切ったまま、いつも戻す。斜めの補正を入れているときは、ふだんと同じく柱や壁が見えていないときだけ）。
+ * （補正を切ったまま、いつも戻す。斜めの補正を入れているときは、斜めでは戻さない）。
  * 基準の向き：
  *   - 制御を始めたときの向き（control_start()。最短走行は、これだけ）
- *   - 壁で姿勢を合わせたとき（前壁合わせ・横壁合わせのあと。ctrl/run.c が control_reset_heading_reference() を呼ぶ）
+ *   - 壁で姿勢を合わせたとき（前壁合わせ・横壁合わせのあと。ctrl/run.c が control_fix_heading_reference() を呼ぶ。
+ *     1 回に動かすのは ALIGN_HEADING_FIX_LIMIT_DEG まで。2026-12-25）
  *   - 両側の壁が使えて、まん中に近く、横に動いていない状態が HEADING_RESET_DISTANCE_MM 続いたとき
  *     （control_set_heading_auto_reset(true) のときだけ。探索と最短走行で入れる。ジャイロの角度は、たくさん曲がるうちに
  *      誤差がたまり（探索の 8 秒で 2〜3°）、吸引していると止まっていても 1 秒に約 0.14° 流れる（2026-11-04、モード6 No.3）
@@ -65,16 +69,19 @@
  * 横のセンサは斜めの直進では使えない（壁が斜めに並ぶので、まん中の値が決まらない）。そのかわり、前のセンサで柱や壁に
  * 近づいたことを見て、離れるように曲げる（control_set_diag_control(true) のときだけ）。
  * 速さに比例させる（KOGUMA と同じ）のは、同じ角度だけ向きを変えても、速いほど早く横にずれるため。
- * 走行ログには、横のセンサのかわりに前のセンサの値を残す（logs/README.md）。斜めの補正の値を決めるため
+ * 走行ログには、横のセンサのかわりに前のセンサの値を残す（logs/README.md）。斜めの補正の値を決めるため。
+ * 最短走行では、斜めのターンの、斜めの向きで走る前距離・後距離も、ここに入る（ctrl/run.c の fast_turn()。2026-12-25）
  *
  * ■ 前壁合わせ（control_set_front_align(true) のあいだ）
- * 目標の速さ・角速度を、ctrl/trajectory.c ではなく、前の壁からのずれで決める（ctrl/wall_ctrl.c）。
+ * 目標の速さ・角速度を、ctrl/trajectory.c ではなく、前の壁からのずれ [mm] で決める（ctrl/wall_ctrl.c）。
  *   目標の速さ   = −距離のずれ × ALIGN_SPEED_GAIN（近すぎれば下がる）
  *   目標の角速度 =  向きのずれ × ALIGN_OMEGA_GAIN（右を向いていれば左へ回す）
+ * ずれは、ゆれを減らしてから使う（ALIGN_FILTER_RATIO。MK4 で足した）。目標は、始めたときの 0 から少しずつ変える
+ * （ALIGN_ACCEL_MM_S2・ALIGN_ALPHA_DEG_S2。ToraNeko の 2026-12-16 の変更から）。いつ終わるかは ctrl/run.c の run_front_align() が決める。
  * あとは、いつもと同じように速さと角速度の制御で電圧を決める。
  * 前センサの値が横の壁の光で大きくなっていると、下がっても距離のずれが減らず、下がり続けてしまう
  * （2026-10-24 の U ターンで 44mm 下がった）。なので、合わせ始めた位置から前後に
- * ALIGN_DISTANCE_LIMIT_MM より遠くへは動かさない（それより先へ動く向きの目標の速さは 0 にする）。
+ * ALIGN_FORWARD_LIMIT_MM・ALIGN_BACKWARD_LIMIT_MM より遠くへは動かさない（それより先へ動く向きの目標の速さは 0 にする）。
  * ログの dist_L・dist_R の列には、ふだんは横の壁までの距離 [mm]、前壁合わせのあいだだけ、
  * 左前・右前のセンサから求めた前の壁までの距離 [mm] を入れる(どれも区画のまん中で 84mm。クラシック)。
  *
@@ -133,6 +140,9 @@ static volatile bool s_wall_control = false;        /* 横の壁に沿って走�
 static volatile bool s_front_align = false;         /* 前壁合わせをしているか */
 static volatile float s_align_speed_mm_s = 0.0f;    /* 前壁合わせの目標の速さ（ログ用） */
 static volatile float s_align_omega_deg_s = 0.0f;   /* 前壁合わせの目標の角速度（ログ用） */
+static volatile bool s_align_at_limit = false;      /* 動いてよい距離の端で止めているか */
+static volatile float s_align_distance_error_mm = 0.0f;  /* 前の壁との距離のずれ [mm]（ゆれを減らしたもの） */
+static volatile float s_align_angle_error_mm = 0.0f;     /* 向きのずれ（左前と右前の差）[mm]（同じ） */
 static volatile float s_align_start_mm = 0.0f;      /* 前壁合わせを始めたときの、走った距離 [mm] */
 static volatile float s_wall_error = 0.0f;          /* 横の壁からのずれ（ゆれを減らしたもの。ログ用） */
 static volatile float s_wall_error_rate = 0.0f;     /* ずれの変わる速さ [1/s] */
@@ -151,7 +161,7 @@ static volatile bool s_heading_auto_reset = false;     /* 両側の壁が続い�
 static volatile float s_both_walls_mm = 0.0f;          /* 両側の壁で、まっすぐ・まん中を走れている状態が続いた距離 [mm] */
 static volatile int s_heading_auto_reset_count = 0;    /* 両側の壁で、基準の向きをリセットした回数（control_start() で 0 に戻す。sim で使う） */
 static volatile bool s_heading_hold_active = false;    /* 今、向きを戻しているか（ログ用） */
-static volatile float s_heading_error_deg = 0.0f;      /* 迷路の向きからのずれ [deg]（+ なら左を向いている。ログ用） */
+static volatile float s_heading_error_deg = 0.0f;      /* 目標の向きの、迷路の向きからのずれ [deg]（+ なら左を向いている。ログ用） */
 static volatile float s_heading_hold_omega_deg_s = 0.0f;  /* 向きを戻すために足した角速度（ログ用） */
 static volatile int s_slow_ticks = 0;               /* 「目標よりずっと遅い」が続いた制御周期の数 */
 static volatile int s_stall_ticks = 0;              /* 「ほとんど進んでいない」が続いた制御周期の数 */
@@ -263,8 +273,15 @@ float control_get_heading_error_45_deg(void)
   return turned_deg - eighth_count * 45.0f;
 }
 
+/* 今のジャイロの角度の、いちばん近い迷路の向き（縦横。90° ごと）からのずれ [deg]（+ なら左を向いている）。
+ * その場の 90° を始めるときに使う（ctrl/run.c の pivot()） */
+float control_get_heading_error_90_deg(void)
+{
+  return heading_error_from_grid_deg(imu_get_angle_deg());
+}
+
 /* 今の向きを、迷路の向き（90° ごと）とみなして、基準の向きをリセットする。
- * 壁で姿勢を合わせたあとに呼ぶ（ctrl/run.c）。割り込みの中（両側の壁が続いたとき）からも呼ぶ */
+ * 割り込みの中（両側の壁が続いたとき）から呼ぶ */
 void control_reset_heading_reference(void)
 {
   float angle_deg = imu_get_angle_deg();
@@ -273,6 +290,22 @@ void control_reset_heading_reference(void)
   irq_disable();
   /* 今の向きのずれの分だけ基準を動かすと、今の向きのずれが 0 になる（90° ごとの数は変わらない） */
   s_heading_reference_deg = s_heading_reference_deg + heading_error_from_grid_deg(angle_deg);
+  irq_enable();
+}
+
+/* 今の向きを、迷路の向き（90° ごと）とみなして、基準の向きを近づける。1 回に動かすのは limit_deg [deg] まで。
+ * 前の壁で姿勢を合わせたあとに呼ぶ（ctrl/run.c）。わけは config/run_params.h の ALIGN_HEADING_FIX_LIMIT_DEG */
+void control_fix_heading_reference(float limit_deg)
+{
+  float fix_deg = heading_error_from_grid_deg(imu_get_angle_deg());
+  if (fix_deg > limit_deg) {
+    fix_deg = limit_deg;
+  }
+  if (fix_deg < -limit_deg) {
+    fix_deg = -limit_deg;
+  }
+  irq_disable();  /* 上と同じ理由 */
+  s_heading_reference_deg = s_heading_reference_deg + fix_deg;
   irq_enable();
 }
 
@@ -297,7 +330,33 @@ void control_set_front_align(bool on)
 {
   /* 割り込みが使う前に、始めた位置を書いておく（そのあとで「合わせている」にする） */
   s_align_start_mm = odometry_get_distance_mm();
+  s_align_speed_mm_s = 0.0f;   /* 止まっているところから、少しずつ目標を上げる（update_align_target()） */
+  s_align_omega_deg_s = 0.0f;
+  s_align_at_limit = false;
+  if (on) {
+    /* ゆれを減らす前の値は、今のずれから始める（やめるときは、終わったときのずれを残しておく） */
+    s_align_distance_error_mm = wall_ctrl_get_front_distance_error();
+    s_align_angle_error_mm = wall_ctrl_get_front_angle_error();
+  }
   s_front_align = on;
+}
+
+/* 前壁合わせで、動いてよい距離の端で止めているか（その先へ動きたいのに、目標の速さを 0 にしているか）。ctrl/run.c が使う */
+bool control_is_front_align_at_limit(void)
+{
+  return s_align_at_limit;
+}
+
+/* 前壁合わせで見ている、前の壁との距離のずれ [mm]（+ なら近すぎる）。ゆれを減らしたもの。終わったあとは、終わったときの値が残る */
+float control_get_align_distance_error_mm(void)
+{
+  return s_align_distance_error_mm;
+}
+
+/* 前壁合わせで見ている、向きのずれ [mm]（+ なら左前のほうが近い）。同じくゆれを減らしたもの */
+float control_get_align_angle_error_mm(void)
+{
+  return s_align_angle_error_mm;
 }
 
 /* value を -limit〜limit の中にする */
@@ -312,27 +371,58 @@ static float limit_value(float value, float limit)
   return value;
 }
 
-/* 前壁合わせで、合わせ始めた位置から ALIGN_DISTANCE_LIMIT_MM より先へ動く向きなら、目標の速さを 0 にする */
+/* 前壁合わせで、合わせ始めた位置から前へ ALIGN_FORWARD_LIMIT_MM、後ろへ ALIGN_BACKWARD_LIMIT_MM より先へ動く向きなら、
+ * 目標の速さを 0 にする */
 static float limit_align_distance(float speed_mm_s)
 {
   float moved_mm = odometry_get_distance_mm() - s_align_start_mm;
-  if (moved_mm >= ALIGN_DISTANCE_LIMIT_MM && speed_mm_s > 0.0f) {
+  if (moved_mm >= ALIGN_FORWARD_LIMIT_MM && speed_mm_s > 0.0f) {
     return 0.0f;
   }
-  if (moved_mm <= -ALIGN_DISTANCE_LIMIT_MM && speed_mm_s < 0.0f) {
+  if (moved_mm <= -ALIGN_BACKWARD_LIMIT_MM && speed_mm_s < 0.0f) {
     return 0.0f;
   }
   return speed_mm_s;
 }
 
-/* 前壁合わせの、目標の速さと角速度を、前の壁からのずれで決める */
+/* current を goal へ近づける。1 回に動かすのは max_step まで（目標を少しずつ変えるのに使う） */
+static float move_toward(float current, float goal, float max_step)
+{
+  if (goal > current + max_step) {
+    return current + max_step;
+  }
+  if (goal < current - max_step) {
+    return current - max_step;
+  }
+  return goal;
+}
+
+/* 前壁合わせの、目標の速さと角速度を、前の壁からのずれで決める。
+ *   1. ずれを読み、ゆれを減らす
+ *   2. ずれから、動きたい速さと角速度を求める（上限と、動いてよい距離の端も見る）
+ *   3. 今の目標を、2 の値へ少しずつ近づける（急に変えると、動きが荒くなるため） */
 static void update_align_target(void)
 {
-  float speed = -wall_ctrl_get_front_distance_error() * ALIGN_SPEED_GAIN;
-  float omega = wall_ctrl_get_front_angle_error() * ALIGN_OMEGA_GAIN;
-  speed = limit_value(speed, ALIGN_SPEED_LIMIT_MM_S);
-  s_align_speed_mm_s = limit_align_distance(speed);
-  s_align_omega_deg_s = limit_value(omega, ALIGN_OMEGA_LIMIT_DEG_S);
+  float new_distance_error_mm = wall_ctrl_get_front_distance_error();
+  float new_angle_error_mm = wall_ctrl_get_front_angle_error();
+  s_align_distance_error_mm = s_align_distance_error_mm
+                              + (new_distance_error_mm - s_align_distance_error_mm) * ALIGN_FILTER_RATIO;
+  s_align_angle_error_mm = s_align_angle_error_mm + (new_angle_error_mm - s_align_angle_error_mm) * ALIGN_FILTER_RATIO;
+
+  float speed_mm_s = -s_align_distance_error_mm * ALIGN_SPEED_GAIN;
+  float omega_deg_s = s_align_angle_error_mm * ALIGN_OMEGA_GAIN;
+  speed_mm_s = limit_value(speed_mm_s, ALIGN_SPEED_LIMIT_MM_S);
+  omega_deg_s = limit_value(omega_deg_s, ALIGN_OMEGA_LIMIT_DEG_S);
+  /* 動きたい速さがあるのに、limit_align_distance() で 0 にされたら、端で止めている */
+  float limited_mm_s = limit_align_distance(speed_mm_s);
+  if (speed_mm_s != 0.0f && limited_mm_s == 0.0f) {
+    s_align_at_limit = true;
+  } else {
+    s_align_at_limit = false;
+  }
+
+  s_align_speed_mm_s = move_toward(s_align_speed_mm_s, limited_mm_s, ALIGN_ACCEL_MM_S2 * CTRL_PERIOD_S);
+  s_align_omega_deg_s = move_toward(s_align_omega_deg_s, omega_deg_s, ALIGN_ALPHA_DEG_S2 * CTRL_PERIOD_S);
 }
 
 /* 今の目標の速さ [mm/s]（前壁合わせのあいだは、前の壁で決めた値） */
@@ -509,8 +599,7 @@ static void update_heading_auto_reset(void)
   }
 }
 
-/* 今、向きを戻すときか（先頭のコメントの「向きを戻す」）。使える壁（s_wall_used）と、斜めの補正で使ったセンサ（s_diag_used）を
- * 決めてから呼ぶ */
+/* 今、向きを戻すときか（先頭のコメントの「向きを戻す」）。使える壁（s_wall_used）を決めてから呼ぶ */
 static bool should_hold_heading(float speed_mm_s)
 {
   if (!s_heading_hold_enabled || s_front_align) {
@@ -521,8 +610,12 @@ static bool should_hold_heading(float speed_mm_s)
   }
   if (s_on_diagonal) {
     if (s_diag_control) {
-      /* 斜めの補正を入れている：柱や壁が見えていないときだけ */
-      return s_diag_used == 0;
+      /* 斜めの補正を入れている：戻さない（ToraNeko の 2026-12-19 の変更から）。
+       * 前は「柱や壁が見えていないときだけ戻す」にしていた。そうすると、柱に近づいて向きを変えても、柱が見えなくなった
+       * とたんに元の向きへ戻してしまい、横にはほとんど戻れない（ToraNeko の実機のログ 20261219-160954 など）。
+       * 斜めでは、クラシックなら柱が 127mm ごとに左右交互に並ぶので、変えた向きを残しておき、寄りすぎたら反対側の柱で押し返す。
+       * 柱が見えないあいだは、ジャイロで向きを保つだけ */
+      return false;
     }
     /* 斜めの補正を切っている：壁を見ないで戻すとき（ターンの調整）だけ */
     return s_hold_without_walls;
@@ -540,7 +633,8 @@ static bool should_hold_heading(float speed_mm_s)
 static float heading_hold_omega_deg_s(void)
 {
   float speed_mm_s = trajectory_get_speed_mm_s();
-  s_heading_error_deg = heading_error_now_deg(imu_get_angle_deg());
+  /* ジャイロの角度ではなく、目標の向きのずれを見る（先頭のコメントの「向きを戻す」） */
+  s_heading_error_deg = heading_error_now_deg(s_target_heading_deg);
   s_heading_hold_active = should_hold_heading(speed_mm_s);
   if (!s_heading_hold_active) {
     s_heading_hold_omega_deg_s = 0.0f;
@@ -621,8 +715,8 @@ static float spin_guard_current_mA(void)
 static float turn_current_mA(void)
 {
   float target_omega = target_omega_deg_s();
-  /* 横の壁の補正・斜めの補正・向きを戻す分（同時には入らない。向きを戻すのは、使える壁や柱がないときだけ）。
-   * wall_omega_deg_s() が使える壁（s_wall_used）を、diag_omega_deg_s() が使ったセンサ（s_diag_used）を決めるので、
+  /* 横の壁の補正・斜めの補正・向きを戻す分（同時には入らない。向きを戻すのは、使える壁がないときだけで、
+   * 斜めの補正を入れているあいだは戻さない）。wall_omega_deg_s() が使える壁（s_wall_used）を決めるので、
    * 向きを戻す分より先に、1 行ずつ順に呼ぶ */
   float wall_deg_s = wall_omega_deg_s();
   float diag_deg_s = diag_omega_deg_s();
@@ -716,15 +810,15 @@ static void record_log(void)
   values.fan_current_mA = fan_get_current_mA();
   values.flags = log_flags();
   if (s_heading_hold_active) {
-    /* 向きを戻しているあいだは、wall_err の列に迷路の向きからのずれ [deg]、wall_out の列に戻す角速度(+ なら右へ)を入れる
+    /* 向きを戻しているあいだは、wall_err の列に目標の向きの、迷路の向きからのずれ [deg]、wall_out の列に戻す角速度(+ なら右へ)を入れる
      * (横の壁の補正は入っていないので、その列はあいている。ToraNeko と同じ) */
     values.wall_error = s_heading_error_deg;
     values.wall_out_deg_s = -s_heading_hold_omega_deg_s;
   }
   if (s_front_align) {
     values.phase = LOG_PHASE_ALIGN;
-    values.wall_dist_left_mm = wall_ctrl_get_front_left_mm();    /* 前壁合わせのあいだは、dist_L の列に左前から求めた前の壁までの距離 */
-    values.wall_dist_right_mm = wall_ctrl_get_front_right_mm();  /* dist_R の列に右前から求めた前の壁までの距離 */
+    values.wall_dist_left_mm = wall_ctrl_get_align_front_left_mm();    /* 前壁合わせのあいだは、dist_L の列に左前から求めた前の壁までの距離 */
+    values.wall_dist_right_mm = wall_ctrl_get_align_front_right_mm();  /* dist_R の列に右前から求めた前の壁までの距離 */
   } else if (s_on_diagonal) {
     /* 斜めの直進のあいだは、横の壁の列に、斜めの補正の値を入れる(ToraNeko と同じ) */
     values.phase = LOG_PHASE_DIAG;

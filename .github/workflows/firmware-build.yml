@@ -83,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: PC 上のテスト(test_mode・test_current・test_cmd・test_trajectory・test_wall_dist・test_turn・test_control・test_wall_ctrl・test_output・test_flash・test_maze・test_uart・test_wall_table.py)
+      - name: PC 上のテスト(test_mode・test_current・test_cmd・test_trajectory・test_wall_dist・test_turn・test_control・test_wall_ctrl・test_output・test_flash・test_maze・test_uart・test_venue・test_wall_table.py)
         run: make
 
   viewer-test:

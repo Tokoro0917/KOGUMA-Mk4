@@ -350,7 +350,7 @@ function summaryBody(b) {
   return `${b.lines.length} 行`;
 }
 const typeName = { EXPLORE: "探索の判断", LOG: "走行ログ", EDGE: "壁切れ", MAZE: "迷路", CENTER: "感度合わせ", NOISE: "センサのノイズ", SCUT: "探索の直進の壁切れ", FWALL: "前壁の読み分かれ",
-  WALLREF: "壁制御の目標", SENSOR: "センサ値の記録", RESULT: "調整の結果" };
+  WALLREF: "壁制御の目標", FRONTREF: "前壁合わせの目標", SENSOR: "センサ値の記録", RESULT: "調整の結果" };
 
 let bulk = false;	//ファイルを読み込むあいだは、データ1つごとに描き直さない(終わってから1回だけ)
 /* 測っているあいだ出し続ける種類。続けて届いたら一覧に増やさず、いちばん新しい値に置き換える。
@@ -1825,10 +1825,11 @@ function copyLine(text) {
   btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(text); btn.textContent = "コピーした"; setTimeout(() => (btn.textContent = "コピー"), 1200); } catch (e) { /* */ } });
   return el("div", { class: "copyline" }, btn, el("code", { text }));
 }
-/* MK4 の CSV のかたまり(1 行目が列の名前、あとが値)を表にする。CENTER・WALLREF・SENSOR(sys/venue.c・sensor_record.c) */
+/* MK4 の CSV のかたまり(1 行目が列の名前、あとが値)を表にする。CENTER・WALLREF・FRONTREF・SENSOR(sys/venue.c・sensor_record.c) */
 const CSV_TITLES = {
   CENTER: ["感度合わせ", "センサごとの今の倍率、最後に測った値、家の迷路で同じ置き方で測った値(measured=1 なら、この電源で測った)"],
   WALLREF: ["壁制御の目標", "区画のまん中で測った左右の値と、家の値(set=1 なら、会場で測った目標を使っている)"],
+  FRONTREF: ["前壁合わせの目標", "3 方に壁がある区画のまん中で測った左前・右前の値と、家の値(set=1 なら、会場で測った目標を使っている)"],
   SENSOR: ["センサ値の記録", "壁センサ 4 つを 1 秒測った平均・最小・最大と、平均を今の表で直した距離 [mm]"],
 };
 function isCsvBlock(b) {
@@ -2125,7 +2126,7 @@ function renderView() {
     else if (b.type === "EDGE") renderEdge(view, b);
     else if (b.type === "MAZE") renderMaze(view, b);
     else if (b.type === "CENTER") renderCenter(view, b);
-    else if ((b.type === "WALLREF" || b.type === "SENSOR") && isCsvBlock(b)) renderCsvBlock(view, b);
+    else if ((b.type === "WALLREF" || b.type === "FRONTREF" || b.type === "SENSOR") && isCsvBlock(b)) renderCsvBlock(view, b);
     else if (b.type === "NOISE") renderNoise(view, b);
     else if (b.type === "SCUT") renderScut(view, b);
     else if (b.type === "FWALL") renderFwall(view, b);

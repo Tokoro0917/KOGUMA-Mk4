@@ -69,9 +69,12 @@ void run_search_align_to_side(bool is_left);
  *                                                     始める位置は、うしろの区画の境目から何 mm 先か（壁切れに使う）
  *   run_fast_diag_straight(…)                         斜めの直進（同じ。横の壁に沿う補正のかわりに、斜めの補正を入れる）
  *   run_fast_turn_left()・_right()                     探索の速さ（500mm/s）で、小回りのスラローム 90°
- *   run_fast_turn(ターン, 左なら true, 速さ)           大回り・斜めのターン（そのターンの速さ以下。遅くても同じ形で曲がる）
+ *   run_fast_turn(ターン, 左なら true, 速さ, 終わりの速さ, 後距離の加速度)
+ *                                                     大回り・斜めのターン（そのターンの速さ以下。遅くても同じ形で曲がる）。
+ *                                                     後距離で、速さを終わりの速さまで変える（変えないなら、同じ速さを渡す）
+ *   run_fast_turn_post_mm(ターン, 速さ)               そのターンの後距離（変えられる速さの計算に使う）
  *   run_fast_turn_speed_mm_s(ターン)                  そのターンを曲がる速さ（config/turn_params.h の *_SPEED_MM_S）
- *   run_fast_set_turn_set(組)                         ターンの値の組を選ぶ（1：800・600mm/s、2：7 つとも 1000mm/s、3：ゆるい 1200・きつい 1000mm/s、5・6 は config/turn_params.h。はじめは 1）
+ *   run_fast_set_turn_set(組)                         ターンの値の組を選ぶ（1〜5 は 1000・2000・2400・2800・3200mm/s。config/turn_params.h。はじめは 1）
  *   run_fast_stop(距離, 最高速, 加速度)                進みながら止まり、モーターの出力を 0 にして、ログを止める
  *   run_fast_diag_stop(…)                             斜めに進みながら止まる（同じ。横の壁に沿う補正のかわりに、斜めの補正を入れる）
  *   run_fast_set_diag_correction(入れるなら true)      斜めの直進で、斜めの補正を入れるか（ふつうは入れる。ターンの調整では入れない）
@@ -99,7 +102,8 @@ void run_fast_straight(float distance_mm, float max_speed_mm_s, float end_speed_
 void run_fast_diag_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2);
 void run_fast_turn_left(void);
 void run_fast_turn_right(void);
-void run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s);
+void run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s, float end_speed_mm_s, float post_accel_mm_s2);
+float run_fast_turn_post_mm(run_fast_turn_t turn, float speed_mm_s);
 float run_fast_turn_speed_mm_s(run_fast_turn_t turn);
 void run_fast_set_turn_extra(run_fast_turn_t turn, float pre_mm, float post_mm);
 void run_fast_set_slip(float creep, float slip_rad_per_mm_s2);
@@ -129,6 +133,19 @@ float run_get_front_correction_max_mm(void);
 int run_get_front_correction_list_count(void);
 float run_get_front_correction_list_mm(int index);
 float run_get_front_correction_list_traveled_mm(int index);
+
+/* 前の壁で、位置と向きを、合うまで直す（止まっているときに呼ぶ。上限 ALIGN_TIME_MAX_MS）。合ったら true。モード2 No.4 も使う */
+bool run_front_align(void);
+
+/* 前壁合わせの記録（走り始めるたびに 0 に戻る。モード7 No.1 で出す）：回数、そのうち合わずに終わった回数、そのうち動いてよい距離の端で
+ * あきらめた回数、いちばん長くかかった時間 [ms]、終わったときのずれのいちばん大きいもの（距離と、左前・右前の差）[mm] */
+void run_clear_align_record(void);
+int run_get_align_count(void);
+int run_get_align_timeout_count(void);
+int run_get_align_limit_count(void);
+uint32_t run_get_align_longest_ms(void);
+float run_get_align_worst_distance_mm(void);
+float run_get_align_worst_angle_mm(void);
 
 /* 壁切れ（探索・最短走行。run.c の先頭のコメント）の 1 回ごとの記録（最初の 40 回まで。モード7 No.1 で出す）：
  * いちばん近い区画の境目からのずれ [mm]（+ なら思っているより手前）、そのときの目標の速さ [mm/s]、走った距離 [mm]（走り始めてから）、

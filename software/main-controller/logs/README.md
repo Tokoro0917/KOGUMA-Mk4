@@ -36,5 +36,5 @@ git config alias.logs '!bash software/main-controller/tools/push_logs.sh'
 | `EXPLORE` | 探索の判断(区画ごとの壁・選んだ動き) | `get explore` |
 | `MAZE` | 迷路と、最短走行の動きの並び | `get maze`、モード7 No.1 |
 | `SENSOR` | センサ値の記録: 壁センサ 4 つを 1 秒測った平均・最小・最大と、今の表で直した距離 | モード5 No.2 のすぐあと、モード7 No.1 |
-| `CENTER`・`WALLREF` | 会場ごとの倍率合わせ・壁制御の目標 | モード7 No.2〜4 のすぐあと、モード7 No.1 |
+| `CENTER`・`WALLREF`・`FRONTREF` | 会場ごとの倍率合わせ・壁制御の目標・前壁合わせの目標 | モード7 No.2〜5 のすぐあと、モード7 No.1 |
 | `RESULT` | 調整の動きの結果 | モード7 No.1 |

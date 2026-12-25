@@ -34,7 +34,7 @@
 /* 迷路を保存したときに書く語の数（目印、大きさ、区画ごとに 5 語、確かめの数） */
 #define MAZE_WORD_COUNT (2 + MAZE_SIZE * MAZE_SIZE * 5 + 1)
 /* ゴールを保存したときに書く語の数（目印、x、y、確かめの数） */
-#define GOAL_WORD_COUNT 10  /* 目印、x、y、感度の倍率 4 つ、壁制御の目標 2 つ、確かめの数（2026-11-10 から） */
+#define GOAL_WORD_COUNT 12  /* 目印、x、y、感度の倍率 4 つ、壁制御の目標 2 つ、前壁合わせの目標 2 つ、確かめの数（2026-12-24 から） */
 
 /* ---------------------------------------------------------------------------
  * テスト結果の数え方
@@ -458,9 +458,9 @@ static void test_goal(void)
   flash_save_goal(10, 3);
   check(flash_load_goal(&goal_x, &goal_y), "保存したゴールを読める");
   check(goal_x == 10 && goal_y == 3, "読んだゴールは (10, 3)");
-  /* 書くのは 10 語。壁制御の目標を測っていないときの 2 語は、消したままと同じ 0xFFFFFFFF を書くので、数えると 8 */
-  check(count_written_words(FLASH_AREA_GOAL, FLASH_AREA_WORD_COUNT) == GOAL_WORD_COUNT - 2,
-        "書く語の数は 10（目印、x、y、感度の倍率 4 つ、壁制御の目標 2 つ、確かめの数）");
+  /* 書くのは 12 語。壁制御・前壁合わせの目標を測っていないときの 4 語は、消したままと同じ 0xFFFFFFFF を書くので、数えると 8 */
+  check(count_written_words(FLASH_AREA_GOAL, FLASH_AREA_WORD_COUNT) == GOAL_WORD_COUNT - 4,
+        "書く語の数は 12（目印、x、y、感度の倍率 4 つ、壁制御の目標 2 つ、前壁合わせの目標 2 つ、確かめの数）");
 
   flash_save_goal(5, 14);
   check(flash_load_goal(&goal_x, &goal_y) && goal_x == 5 && goal_y == 14, "保存し直すと、新しいゴール (5, 14) を読める");
@@ -593,6 +593,24 @@ static void test_sensor_scale(void)
   check(flash_load_goal(&goal_x, &goal_y) && goal_x == 3 && goal_y == 4, "途中の形で保存したゴールも読める");
   check(scale_matches(flash_load_sensor_scale(), 1.1f, 0.9f, 1.0f, 1.0f), "途中の形で保存した倍率も読める");
   check(!flash_load_wall_reference().is_set, "途中の形には壁制御の目標がないので、目標は「測っていない」");
+
+  /* 2026-12-24 より前の形（目印 "GOA3"、x、y、倍率 4 つ、壁制御の目標 2 つ、確かめの数） */
+  reset_flash();
+  s_goal_words[0] = 0x474F4133;
+  s_goal_words[1] = 7;
+  s_goal_words[2] = 8;
+  s_goal_words[3] = 10500;
+  s_goal_words[4] = 10000;
+  s_goal_words[5] = 10000;
+  s_goal_words[6] = 10000;
+  s_goal_words[7] = 14000;
+  s_goal_words[8] = 8500;
+  fix_check_number(FLASH_AREA_GOAL, 10);
+  check(flash_load_goal(&goal_x, &goal_y) && goal_x == 7 && goal_y == 8, "GOA3 の形で保存したゴールも読める");
+  check(scale_matches(flash_load_sensor_scale(), 1.05f, 1.0f, 1.0f, 1.0f), "GOA3 の形で保存した倍率も読める");
+  check(flash_load_wall_reference().is_set && fabsf(flash_load_wall_reference().left - 1400.0f) < 0.06f
+        && fabsf(flash_load_wall_reference().right - 850.0f) < 0.06f, "GOA3 の形で保存した壁制御の目標も読める");
+  check(!flash_load_front_reference().is_set, "GOA3 の形には前壁合わせの目標がないので、「測っていない」");
 }
 
 /* ---------------------------------------------------------------------------
@@ -627,12 +645,35 @@ static void test_wall_reference(void)
   flash_save_goal(8, 8);
   check(flash_load_wall_reference().is_set, "ゴールを保存しても、目標は消えない");
 
+  /* 前壁合わせの目標（2026-12-24）：ほかのものを消さず、ほかを保存しても消えない */
+  check(!flash_load_front_reference().is_set, "前壁合わせの目標は、測るまでは「測っていない」");
+  front_reference_t front;
+  front.is_set = true;
+  front.front_left = 3123.4f;
+  front.front_right = 3056.7f;
+  flash_save_front_reference(front);
+  front_reference_t loaded_front = flash_load_front_reference();
+  check(loaded_front.is_set && fabsf(loaded_front.front_left - 3123.4f) < 0.06f && fabsf(loaded_front.front_right - 3056.7f) < 0.06f,
+        "保存した前壁合わせの目標を読める（小数 1 けたまで）");
+  check(flash_load_wall_reference().is_set && scale_matches(flash_load_sensor_scale(), 1.2f, 1.0f, 1.0f, 1.0f)
+        && flash_load_goal(&goal_x, &goal_y) && goal_x == 8 && goal_y == 8,
+        "前壁合わせの目標を保存しても、壁制御の目標・倍率・ゴールは消えない");
+  flash_save_wall_reference(reference);
+  flash_save_sensor_scale(make_scale(1.2f, 1.0f, 1.0f, 1.0f));
+  flash_save_goal(8, 8);
+  check(flash_load_front_reference().is_set, "壁制御の目標・倍率・ゴールを保存しても、前壁合わせの目標は消えない");
+
   /* 元に戻す（倍率 1、目標なし） */
   wall_reference_t none;
   none.is_set = false;
   none.left = 0.0f;
   none.right = 0.0f;
-  flash_save_sensor_scale_and_reference(make_scale(1.0f, 1.0f, 1.0f, 1.0f), none);
+  front_reference_t no_front;
+  no_front.is_set = false;
+  no_front.front_left = 0.0f;
+  no_front.front_right = 0.0f;
+  flash_save_venue_values(make_scale(1.0f, 1.0f, 1.0f, 1.0f), none, no_front);
+  check(!flash_load_front_reference().is_set, "元に戻すと、前壁合わせの目標も「測っていない」");
   check(!flash_load_wall_reference().is_set && scale_matches(flash_load_sensor_scale(), 1.0f, 1.0f, 1.0f, 1.0f),
         "元に戻すと、倍率は 1、目標は「測っていない」");
   check(flash_load_goal(&goal_x, &goal_y) && goal_x == 8 && goal_y == 8, "元に戻しても、ゴールは消えない");
@@ -680,6 +721,10 @@ static void test_save_result(void)
   reference.is_set = true;
   reference.left = 1400.0f;
   reference.right = 800.0f;
+  front_reference_t front;
+  front.is_set = true;
+  front.front_left = 3000.0f;
+  front.front_right = 3100.0f;
 
   reset_flash();
   make_random_maze();
@@ -687,14 +732,16 @@ static void test_save_result(void)
   check(flash_save_goal(5, 6), "ゴール：保存できたら true");
   check(flash_save_sensor_scale(make_scale(1.1f, 1.0f, 1.0f, 1.0f)), "倍率：保存できたら true");
   check(flash_save_wall_reference(reference), "壁制御の目標：保存できたら true");
-  check(flash_save_sensor_scale_and_reference(make_scale(1.0f, 1.0f, 1.0f, 1.0f), reference), "元に戻す：保存できたら true");
+  check(flash_save_front_reference(front), "前壁合わせの目標：保存できたら true");
+  check(flash_save_venue_values(make_scale(1.0f, 1.0f, 1.0f, 1.0f), reference, front), "元に戻す：保存できたら true");
 
   s_erase_fails = true;
   check(!flash_save_maze(), "迷路：消すのに失敗したら false");
   check(!flash_save_goal(5, 6), "ゴール：消すのに失敗したら false");
   check(!flash_save_sensor_scale(make_scale(1.1f, 1.0f, 1.0f, 1.0f)), "倍率：消すのに失敗したら false");
   check(!flash_save_wall_reference(reference), "壁制御の目標：消すのに失敗したら false");
-  check(!flash_save_sensor_scale_and_reference(make_scale(1.0f, 1.0f, 1.0f, 1.0f), reference), "元に戻す：消すのに失敗したら false");
+  check(!flash_save_front_reference(front), "前壁合わせの目標：消すのに失敗したら false");
+  check(!flash_save_venue_values(make_scale(1.0f, 1.0f, 1.0f, 1.0f), reference, front), "元に戻す：消すのに失敗したら false");
 
   reset_flash();
   s_write_limit = 600;

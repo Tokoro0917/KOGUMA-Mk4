@@ -45,6 +45,10 @@
  *   python3 ../tools/sim_maze_plot.py mazes/maze16_center2x2.txt /tmp/run ../../../docs/img/sim_maze.png   ← 迷路の上に跡を描く
  *   ./sim_maze --no-noise                                   ← センサのゆれをなくす
  *   ./sim_maze --sensor-scale 0.8                           ← 壁センサの値を 0.8 倍にする(表と本当のセンサが合っていないとき)
+ *   ./sim_maze --front-drift 0.98 1.02                      ← 前壁合わせの目標を測ったあとに、左前が 0.98 倍・右前が 1.02 倍に変わったことにする
+ *   ./sim_maze --side-drift 1.05 0.95                       ← 同じく、左が 1.05 倍・右が 0.95 倍に変わったことにする(横の壁の補正の目標)
+ *   ./sim_maze --tire-scale 1.005                           ← 本当のタイヤの直径が、決めた値の 1.005 倍だったことにする
+ *   ./sim_maze --battery-v 10.5 --mass-scale 1.1            ← 電池の電圧を 10.5V に、重さと回りにくさを 1.1 倍にする
  *   ./sim_maze --home-reference                             ← 横の壁の補正の目標を、会場で合わせない(家の値のまま)にする
  *   ./sim_maze --gyro-scale 1.01 --gyro-bias-dps 0.14       ← ジャイロの倍率のずれ・かたよりを入れる(初めは どちらもなし)
  *   ./sim_maze --no-heading-reset                           ← 両側の壁で基準の向きをリセットしない(set ctrl.heading_reset 0 と同じ)
@@ -53,6 +57,8 @@
  *   ./sim_maze --trace                                      ← 探索の区画ごとの判断を全部出す
  *   ./sim_maze --motions                                    ← 最短走行の動き(直進・ターン)と、そのときの本当の位置を出す
  *   ./sim_maze --explore 7                                  ← 探索をモード0 の No.7(吸引探索)で走らせる(初めは No.1 往復)
+ *   ./sim_maze --align                                      ← 前壁合わせだけを、ずらした位置・向きから始めて試す(run_align_test()。make でも走る)
+ *   ./sim_maze --align --stick 2 --sensor-noise 0.3         ← 静止摩擦を 2 倍、ゆれを 0.3 倍にして試す
  *   python3 ../tools/sim_maze_sweep.py                      ← 迷路をたくさん作り、探索の No.1〜8・最短走行の No.1〜12 を全部走らせる
  */
 #include <math.h>
@@ -69,6 +75,7 @@
 #include "ctrl/current_ctrl.h"
 #include "ctrl/odometry.h"
 #include "ctrl/run.h"
+#include "ctrl/trajectory.h"
 #include "ctrl/wall_ctrl.h"
 #include "ctrl/wall_dist.h"
 #include "drv/encoder.h"
@@ -91,7 +98,7 @@ void irq_enable(void)
 #define PI_VALUE 3.14159265f
 #define DEG_TO_RAD (PI_VALUE / 180.0f)
 #define SUB_STEPS 10                 /* 50µs を何回に分けてモデルを進めるか */
-#define BATTERY_V 11.5f              /* 電池の電圧 [V] */
+#define BATTERY_V_DEFAULT 11.5f              /* 電池の電圧 [V] */
 #define ADC_MA_PER_COUNT 3.22f       /* 電流の ADC の 1 カウント [mA](drv/current.c) */
 #define WALL_HALF_MM 6.0f            /* 壁・柱の厚さの半分 [mm] */
 #define RAY_MAX_MM 400.0f            /* センサの光を調べる長さ [mm](これより遠い壁は見えないことにする) */
@@ -116,8 +123,21 @@ static bool s_noise = true;               /* センサのゆれを入れるか *
 static float s_sensor_noise_scale = 1.0f;
 static float s_inductance_h = 0.0001f;    /* インダクタンス [H](test/sim_control.c と同じ仮の値) */
 static float s_friction_n = 0.04f;        /* 転がりの摩擦の力 [N](test/sim_control.c と同じ) */
+static float s_stick_scale = 0.0f;        /* 0 より大きければ、止まっているときに動き出しにくい摩擦も入れる(--align のとき。step_plant()) */
 static int s_explore_number = 1;          /* 探索のモード0 の No.(1〜8。--explore) */
 static float s_sensor_scale = 1.0f;
+/* 前壁合わせの目標を測ったあとに、左前・右前の値が何倍に変わったか(--front-drift。初めは変わらない) */
+static float s_front_left_drift = 1.0f;
+static float s_front_right_drift = 1.0f;
+/* 壁制御の目標を測ったあとに、左・右の値が何倍に変わったか(--side-drift) */
+static float s_left_drift = 1.0f;
+static float s_right_drift = 1.0f;
+/* 本当のタイヤの直径が、config/robot_params.h の TIRE_DIAMETER_MM の何倍か(--tire-scale)。1.01 なら、機体が思うより 1% 長く進む */
+static float s_tire_scale = 1.0f;
+/* 電池の電圧 [V](--battery-v) */
+static float s_battery_v = BATTERY_V_DEFAULT;
+/* 本当の重さと回りにくさが、決めた値の何倍か(--mass-scale) */
+static float s_mass_scale = 1.0f;
 static float s_gyro_scale = 1.0f;         /* ジャイロの倍率のずれ(--gyro-scale。1.01 なら 1% 多く読む) */
 static float s_gyro_bias_dps = 0.0f;      /* ジャイロのかたより [deg/s](--gyro-bias-dps。ゼロ点を測ったあとに残る流れ。
                                            * 実機では吸引していると止まっていても 1 秒に約 0.14° 流れた。ctrl/control.c の先頭のコメント) */
@@ -423,11 +443,23 @@ static float noise(float size)
 static float step_current(float current_a, float duty, float wheel_speed_m_s, float dt_s)
 {
   float motor_rad_s = wheel_speed_m_s * GEAR_RATIO / (TIRE_DIAMETER_MM / 2000.0f);
-  float voltage_v = duty * BATTERY_V - MOTOR_RESISTANCE_OHM * current_a - MOTOR_KE_V_PER_RAD_S * motor_rad_s;
+  float voltage_v = duty * s_battery_v - MOTOR_RESISTANCE_OHM * current_a - MOTOR_KE_V_PER_RAD_S * motor_rad_s;
   return current_a + voltage_v / s_inductance_h * dt_s;
 }
 
 /* 機体を dt 秒進める */
+/* speed を amount だけ 0 に近づける(0 を通りこさない)。摩擦で止まる・止まったままになるのを作る */
+static float slow_down(float speed, float amount)
+{
+  if (speed > amount) {
+    return speed - amount;
+  }
+  if (speed < -amount) {
+    return speed + amount;
+  }
+  return 0.0f;
+}
+
 static void step_plant(float dt_s)
 {
   float half_tread_m = TREAD_MM / 2000.0f;
@@ -452,11 +484,25 @@ static void step_plant(float dt_s)
   }
   float mass_kg = EFFECTIVE_MASS_G / 1000.0f;
   float inertia = INERTIA_G_CM2 * 1e-7f + 0.0101f * half_tread_m * half_tread_m;
+  mass_kg = mass_kg * s_mass_scale;
+  inertia = inertia * s_mass_scale;
   s_plant.accel_m_s2 = (left_force + right_force - friction) / mass_kg;
   float alpha = (right_force - left_force) * half_tread_m / inertia;
 
   s_plant.speed_m_s = s_plant.speed_m_s + s_plant.accel_m_s2 * dt_s;
   s_plant.omega_rad_s = s_plant.omega_rad_s + alpha * dt_s;
+  if (s_stick_scale > 0.0f) {
+    /* 前壁合わせは、ゆっくり少しだけ動かすので、動き出しにくさ(静止摩擦)が効く。前後と回る向きに分けて、
+     * 摩擦が 1 回に減らせる速さより遅くなったら、止まったままにする。回るときは、タイヤが横にこすれる分
+     * (制御が見込む FF_TURN_FRICTION_MA と同じ大きさ)の摩擦を受ける。
+     * 前後の摩擦は、上の friction が動いているあいだに引いてあるので、止まりかけ(1mm/s より遅い)のときだけ引く */
+    float stop_speed = friction_n * s_stick_scale / mass_kg * dt_s;
+    if (friction == 0.0f) {
+      s_plant.speed_m_s = slow_down(s_plant.speed_m_s, stop_speed);
+    }
+    float turn_friction_nm = force_per_a * FF_TURN_FRICTION_MA / 1000.0f * 2.0f * half_tread_m * s_stick_scale;
+    s_plant.omega_rad_s = slow_down(s_plant.omega_rad_s, turn_friction_nm / inertia * dt_s);
+  }
   s_plant.heading_rad = s_plant.heading_rad + s_plant.omega_rad_s * dt_s;
   s_plant.x_mm = s_plant.x_mm + s_plant.speed_m_s * 1000.0f * cosf(s_plant.heading_rad) * dt_s;
   s_plant.y_mm = s_plant.y_mm + s_plant.speed_m_s * 1000.0f * sinf(s_plant.heading_rad) * dt_s;
@@ -720,7 +766,7 @@ static void update_sensors(void)
 
 static int32_t wheel_count(double wheel_m)
 {
-  double revolutions = wheel_m * 1000.0 / (TIRE_DIAMETER_MM * PI_VALUE);
+  double revolutions = wheel_m * 1000.0 / (TIRE_DIAMETER_MM * s_tire_scale * PI_VALUE);
   return (int32_t)floor(revolutions * ENCODER_COUNT_PER_REV);
 }
 int32_t encoder_get_left_total(void) { return wheel_count(s_plant.left_wheel_m); }
@@ -734,7 +780,7 @@ float imu_get_accel_y_mps2(void) { return s_plant.accel_m_s2 + noise(0.05f); }
 
 float current_get_left_mA(void) { return s_measured_left_mA; }
 float current_get_right_mA(void) { return s_measured_right_mA; }
-float current_get_battery_v(void) { return BATTERY_V; }
+float current_get_battery_v(void) { return s_battery_v; }
 
 void motor_set_duty(float left_duty, float right_duty)
 {
@@ -761,7 +807,20 @@ void failsafe_stop(void) { s_failsafe = true; }
 
 void log_start(int interval_ms) { (void)interval_ms; }
 void log_stop(void) {}
-void log_record(log_values_t values) { (void)values; }
+
+/* 大回り・斜めのターン 1 つのあいだに、「斜めの直進」(斜めの補正を入れるところ)として走った制御の回数。
+ * 斜めのターンの前距離・後距離で斜めの補正が入っているかを、__wrap_run_fast_turn() で確かめる(2026-12-25) */
+static int s_turn_diag_ticks = 0;
+#define TURN_END_SPEED_GOOD_MM_S 5.0f         /* ターンの終わりの速さが、頼んだ速さからこれより離れていたら失敗 [mm/s] */
+static int s_turn_end_speed_error_count = 0;  /* 終わりの速さが、頼んだ速さと違ったターンの数 */
+static int s_turn_diag_error_count = 0;  /* 入るはずなのに入らなかった・入らないはずなのに入ったターンの数 */
+
+void log_record(log_values_t values)
+{
+  if (values.phase == LOG_PHASE_DIAG) {
+    s_turn_diag_ticks = s_turn_diag_ticks + 1;
+  }
+}
 void log_explore_start(void) {}
 /* 探索が区画ごとの判断を残すとき(sys/log.c の代わり)。機体が思っている区画・見た壁と、本当の区画・壁をくらべ、
  * 最初に食い違ったところを出す(どこで数え間違え・読み違えが始まったかを見るため) */
@@ -834,7 +893,7 @@ bool flash_save_maze(void) { return true; }
  * 名前と、そのときの本当の位置を出してから、本当の関数(__real_…)を呼ぶ。ファームウェアは変えない
  * ------------------------------------------------------------------------- */
 
-void __real_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s);
+void __real_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s, float end_speed_mm_s, float post_accel_mm_s2);
 void __real_run_fast_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2,
                               float start_in_cell_mm);
 void __real_run_fast_diag_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2);
@@ -849,7 +908,16 @@ static const char *fast_turn_name(run_fast_turn_t turn)
   return "?";
 }
 
-void __wrap_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s)
+/* 斜めの向きで走る前距離か後距離があるターンか(大回り 90°・180° のほかは全部ある) */
+static bool turn_has_diagonal_part(run_fast_turn_t turn)
+{
+  if (turn == RUN_FAST_TURN_BIG90 || turn == RUN_FAST_TURN_BIG180) {
+    return false;
+  }
+  return true;
+}
+
+void __wrap_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s, float end_speed_mm_s, float post_accel_mm_s2)
 {
   if (s_print_motions) {
     const char *side = "右";
@@ -857,10 +925,20 @@ void __wrap_run_fast_turn(run_fast_turn_t turn, bool is_left, float speed_mm_s)
       side = "左";
     }
     /* ジャイロの角度は、スタートの向き(北 = 90°)からの角度なので、90° を足すと本当の向きとくらべられる */
-    printf("    %7.3f 秒 (%7.1f, %7.1f) 向き %6.1f°(ジャイロ %6.1f°): %s%s %.0fmm/s\n", s_time_s, s_plant.x_mm,
-           s_plant.y_mm, s_plant.heading_rad / DEG_TO_RAD, s_gyro_angle_deg + 90.0, side, fast_turn_name(turn), speed_mm_s);
+    printf("    %7.3f 秒 (%7.1f, %7.1f) 向き %6.1f°(ジャイロ %6.1f°): %s%s %.0fmm/s(終わり %.0fmm/s)\n", s_time_s, s_plant.x_mm,
+           s_plant.y_mm, s_plant.heading_rad / DEG_TO_RAD, s_gyro_angle_deg + 90.0, side, fast_turn_name(turn), speed_mm_s,
+           end_speed_mm_s);
   }
-  __real_run_fast_turn(turn, is_left, speed_mm_s);
+  s_turn_diag_ticks = 0;
+  __real_run_fast_turn(turn, is_left, speed_mm_s, end_speed_mm_s, post_accel_mm_s2);
+  /* 後距離の終わりで、頼んだ速さになっているか(ターンが続くとき、後距離で次のターンの速さまで変える。2026-12-25) */
+  if (!s_failsafe && !s_crashed && fabsf(trajectory_get_speed_mm_s() - end_speed_mm_s) > TURN_END_SPEED_GOOD_MM_S) {
+    s_turn_end_speed_error_count = s_turn_end_speed_error_count + 1;
+  }
+  bool was_corrected = s_turn_diag_ticks > 0;
+  if (!s_failsafe && !s_crashed && was_corrected != turn_has_diagonal_part(turn)) {
+    s_turn_diag_error_count = s_turn_diag_error_count + 1;
+  }
 }
 
 void __wrap_run_fast_straight(float distance_mm, float max_speed_mm_s, float end_speed_mm_s, float accel_mm_s2,
@@ -1015,6 +1093,8 @@ static void place_at_start(void)
   s_time_s = 0.0;
   s_min_clearance_mm = 1000.0f;
   s_min_post_gap_mm = 1000.0f;
+  s_turn_diag_error_count = 0;
+  s_turn_end_speed_error_count = 0;
   s_fan_v = 0.0f;
   current_ctrl_stop();
   current_ctrl_unlock();
@@ -1251,9 +1331,97 @@ static void run_maze(const char *path, const int fast_numbers[], int fast_count)
       printf("    ぶつかった所 (%.0f, %.0f) mm = 区画 (%d, %d)\n", s_crash_x_mm, s_crash_y_mm,
              (int)(s_crash_x_mm / CELL_MM), (int)(s_crash_y_mm / CELL_MM));
     }
+    if (s_turn_end_speed_error_count > 0) {
+      printf("    失敗: 終わりの速さが頼んだ速さと違ったターン %d 回\n", s_turn_end_speed_error_count);
+      good = false;
+    }
+    if (s_turn_diag_error_count > 0) {
+      printf("    失敗: 斜めの補正の入り方がおかしいターン %d 回(斜めのターンの前距離・後距離で入り、大回りでは入らないはず)\n",
+             s_turn_diag_error_count);
+      good = false;
+    }
     if (!good) {
       s_fail_count = s_fail_count + 1;
     }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 前壁合わせだけの試し(--align。2026-12-24)
+ * 前・左・右に壁がある区画のまん中から、前後・向きをずらして置き、run_front_align() を呼ぶ。
+ * ゆれは、実機に近い 0.1 倍(s_sensor_noise_scale のコメント)。静止摩擦も入れる
+ * ------------------------------------------------------------------------- */
+
+#define ALIGN_TEST_X 5
+#define ALIGN_TEST_Y 5
+#define ALIGN_GOOD_MM 0.8f    /* 終わったときに、まん中からこれより離れていたら失敗 [mm] */
+#define ALIGN_GOOD_DEG 0.8f   /* 終わったときに、向きがこれより傾いていたら失敗 [deg] */
+#define ALIGN_GOOD_MS 700     /* これより長くかかったら失敗 [ms] */
+
+/* 1 回試して、1 行出す。forward_mm: まん中から前へのずれ、angle_deg: 向きのずれ(左回りが +)。
+ * expect_aligned が false なら、動いてよい距離の端であきらめるのが正しい(まん中までは戻れない) */
+static void run_align_once(float forward_mm, float angle_deg, float fan_v, bool expect_aligned)
+{
+  place_at_start();
+  s_plant.x_mm = ALIGN_TEST_X * CELL_MM + HALF_CELL_MM;
+  s_plant.y_mm = ALIGN_TEST_Y * CELL_MM + HALF_CELL_MM + forward_mm;
+  s_plant.heading_rad = (90.0f + angle_deg) * DEG_TO_RAD;
+  s_fan_v = fan_v;
+  imu_remeasure_offset();
+  control_set_wall_control(false);
+  control_start();
+  run_clear_align_record();
+  double start_s = s_time_s;
+  bool aligned = run_front_align();
+  int used_ms = (s_time_s - start_s) * 1000.0;
+  float end_mm = s_plant.y_mm - (ALIGN_TEST_Y * CELL_MM + HALF_CELL_MM);
+  float end_deg = s_plant.heading_rad / DEG_TO_RAD - 90.0f;
+  control_stop();
+
+  bool good = aligned == expect_aligned && used_ms <= ALIGN_GOOD_MS && fabsf(end_deg) <= ALIGN_GOOD_DEG && !s_failsafe;
+  if (expect_aligned && fabsf(end_mm) > ALIGN_GOOD_MM) {
+    good = false;
+  }
+  if (!expect_aligned && run_get_align_limit_count() != 1) {
+    good = false;
+  }
+  const char *result_text = "合った";
+  if (!aligned) {
+    result_text = "あきらめた";
+  }
+  const char *good_text = "";
+  if (!good) {
+    good_text = "  ← 失敗";
+    s_fail_count = s_fail_count + 1;
+  }
+  printf("  ファン %.1fV 始め %+5.1f mm・%+5.1f° → 終わり %+5.2f mm・%+5.2f°、%4d ms、%s%s\n", fan_v, forward_mm, angle_deg, end_mm,
+         end_deg, used_ms, result_text, good_text);
+}
+
+static void run_align_test(void)
+{
+  memset(s_true_wall, 0, sizeof(s_true_wall));
+  s_true_wall[ALIGN_TEST_X][ALIGN_TEST_Y][DIR_NORTH] = true;
+  s_true_wall[ALIGN_TEST_X][ALIGN_TEST_Y + 1][DIR_SOUTH] = true;
+  s_true_wall[ALIGN_TEST_X][ALIGN_TEST_Y][DIR_WEST] = true;
+  s_true_wall[ALIGN_TEST_X - 1][ALIGN_TEST_Y][DIR_EAST] = true;
+  s_true_wall[ALIGN_TEST_X][ALIGN_TEST_Y][DIR_EAST] = true;
+  s_true_wall[ALIGN_TEST_X + 1][ALIGN_TEST_Y][DIR_WEST] = true;
+  if (s_stick_scale == 0.0f) {
+    s_stick_scale = 1.0f;  /* --stick で変えられる */
+  }
+
+  printf("■ 前壁合わせ(区画のまん中 = 0mm・0° に直るか。前へのずれが +、左回りが +)\n");
+  float fans[2] = {0.0f, SUCTION_SEARCH_VOLTAGE_V};
+  for (int i = 0; i < 2; i++) {
+    run_align_once(0.0f, 0.0f, fans[i], true);
+    run_align_once(-3.0f, 0.0f, fans[i], true);
+    run_align_once(3.0f, 0.0f, fans[i], true);
+    run_align_once(0.0f, 5.0f, fans[i], true);
+    run_align_once(0.0f, -5.0f, fans[i], true);
+    run_align_once(-8.0f, 3.0f, fans[i], true);
+    run_align_once(4.0f, -3.0f, fans[i], true);
+    run_align_once(9.0f, 2.0f, fans[i], false);  /* 後ろへは 5mm までしか下がらない。端で早くあきらめる */
   }
 }
 
@@ -1281,9 +1449,16 @@ int main(int argc, char *argv[])
   int maze_count = 0;
   int fast_numbers[FAST_NUMBER_MAX] = {1, 2, 4, 6};
   int fast_count = 4;
+  bool align_test = false;
   for (int i = 1; i < argc; i++) {
     if (strcmp(argv[i], "--no-noise") == 0) {
       s_noise = false;
+    } else if (strcmp(argv[i], "--align") == 0) {
+      align_test = true;
+      s_sensor_noise_scale = 0.1f;  /* 実機に近いゆれ(このあとの --sensor-noise で変えられる) */
+    } else if (strcmp(argv[i], "--stick") == 0 && i + 1 < argc) {
+      s_stick_scale = atof(argv[i + 1]);
+      i++;
     } else if (strcmp(argv[i], "--trace") == 0) {
       s_trace = true;
     } else if (strcmp(argv[i], "--motions") == 0) {
@@ -1309,6 +1484,23 @@ int main(int argc, char *argv[])
     } else if (strcmp(argv[i], "--sensor-scale") == 0 && i + 1 < argc) {
       s_sensor_scale = atof(argv[i + 1]);
       i++;
+    } else if (strcmp(argv[i], "--front-drift") == 0 && i + 2 < argc) {
+      s_front_left_drift = atof(argv[i + 1]);
+      s_front_right_drift = atof(argv[i + 2]);
+      i = i + 2;
+    } else if (strcmp(argv[i], "--side-drift") == 0 && i + 2 < argc) {
+      s_left_drift = atof(argv[i + 1]);
+      s_right_drift = atof(argv[i + 2]);
+      i = i + 2;
+    } else if (strcmp(argv[i], "--tire-scale") == 0 && i + 1 < argc) {
+      s_tire_scale = atof(argv[i + 1]);
+      i++;
+    } else if (strcmp(argv[i], "--battery-v") == 0 && i + 1 < argc) {
+      s_battery_v = atof(argv[i + 1]);
+      i++;
+    } else if (strcmp(argv[i], "--mass-scale") == 0 && i + 1 < argc) {
+      s_mass_scale = atof(argv[i + 1]);
+      i++;
     } else if (strcmp(argv[i], "--csv") == 0 && i + 1 < argc) {
       s_csv_prefix = argv[i + 1];
       i++;
@@ -1329,18 +1521,29 @@ int main(int argc, char *argv[])
   if (maze_count == 0) {
     maze_paths[0] = "mazes/maze16_center2x2.txt";
     maze_paths[1] = "mazes/maze16_offset3x3.txt";
-    maze_count = 2;
+    maze_paths[2] = "mazes/maze16_turn_start.txt";  /* スタートですぐ曲がり、後距離で速くなる経路(2026-12-25) */
+    maze_count = 3;
   }
   build_value_tables();
   if (s_match_reference) {
-    /* 会場で合わせたとき(モード7 No.3)と同じ: 区画のまん中(壁まで 84mm)での、そのままの値を目標にする */
+    /* 会場で合わせたとき(モード7 No.3・4)と同じ: 区画のまん中(壁まで 84mm)での、そのままの値を目標にする */
     wall_reference_t reference;
     reference.is_set = true;
-    reference.left = value_of_mm(3, WALL_DIST_CENTER_MM) * s_sensor_scale;
-    reference.right = value_of_mm(2, WALL_DIST_CENTER_MM) * s_sensor_scale;
+    /* 目標のほうを倍率で割ると、あとから今の値だけがその倍率で変わったのと同じになる */
+    reference.left = value_of_mm(3, WALL_DIST_CENTER_MM) * s_sensor_scale / s_left_drift;
+    reference.right = value_of_mm(2, WALL_DIST_CENTER_MM) * s_sensor_scale / s_right_drift;
     wall_ctrl_set_wall_reference(reference);
+    front_reference_t front_reference;
+    front_reference.is_set = true;
+    front_reference.front_left = value_of_mm(1, WALL_DIST_CENTER_MM) * s_sensor_scale / s_front_left_drift;
+    front_reference.front_right = value_of_mm(4, WALL_DIST_CENTER_MM) * s_sensor_scale / s_front_right_drift;
+    wall_ctrl_set_front_reference(front_reference);
     printf("横の壁の補正の目標: 左 %.0f・右 %.0f(区画のまん中の値。--home-reference で家の値 %d・%d)\n", reference.left,
            reference.right, WALL_HOME_CENTER_LEFT, WALL_HOME_CENTER_RIGHT);
+  }
+  if (align_test) {
+    run_align_test();
+    maze_count = 0;  /* 迷路は走らせない */
   }
   for (int i = 0; i < maze_count; i++) {
     run_maze(maze_paths[i], fast_numbers, fast_count);

@@ -38,7 +38,7 @@ void wall_ctrl_update_end_check(float distance_mm);
 float wall_ctrl_get_diag_error(void);
 int wall_ctrl_get_diag_used(void);
 
-/* 前の壁からのずれ（前壁合わせに使う。区画のまん中にいるときの値との差）。
+/* 前の壁からのずれ [mm]（前壁合わせに使う。区画のまん中にいるときの距離との差）。
  *   距離のずれ：+ なら前の壁に近すぎる（下がるとよい）
  *   向きのずれ：+ なら左前のほうが近い＝右を向いている（左へ回すとよい） */
 float wall_ctrl_get_front_distance_error(void);
@@ -74,7 +74,8 @@ typedef struct {
  *   左前・右前：前の壁まで 87mm のときの、距離の表（ctrl/wall_dist.c。左右の壁ありで測った）の値（ToraNeko）
  *   左・右：これまでの横の壁の目標（2026-11-02 に止めて測った左 1426・1495 の平均と、2026-11-03 に探索の走行ログで、
  *          まん中を走っているときの右 805〜830 から決めた値）
- * 家で、モード7 No.4 で元に戻してから、この置き方でモード5 No.2 を測ったら、その平均をここに入れる */
+ * 家で、モード7 No.5 で元に戻してから、この置き方でメモ「edge」を付けてモード5 No.2 を測ると、tools/wall_table.py がこの 4 行を出す
+ * （BRINGUP.md の 10 章の 4） */
 #define WALL_HOME_EDGE_FRONT_LEFT  905
 #define WALL_HOME_EDGE_LEFT        1460
 #define WALL_HOME_EDGE_RIGHT       815
@@ -87,6 +88,11 @@ sensor_scale_t wall_ctrl_get_sensor_scale(void);
  * （下の wall_reference_t の is_set が false の）ときに使う。中身と決め方は wall_ctrl.c の LEFT_WALL_REFERENCE のコメント */
 #define WALL_HOME_CENTER_LEFT  1460
 #define WALL_HOME_CENTER_RIGHT 815
+
+/* 家の迷路で、3 方に壁がある区画の中心にいるときの、左前・右前のセンサの値（倍率 1。仮。ToraNeko の値）。前壁合わせの目標で、
+ * 会場で測っていない（下の front_reference_t の is_set が false の）ときに使う。決め方は wall_ctrl.c の FRONT_LEFT_REFERENCE のコメント */
+#define WALL_HOME_CENTER_FRONT_LEFT  3289
+#define WALL_HOME_CENTER_FRONT_RIGHT 3304
 
 /* 壁があるかを決めるしきい値(倍率をかけたあとのセンサの値。wall_ctrl.c が使う)。
  * 壁までの距離の表(ctrl/wall_dist.c)を測り直したら、test/sim_maze.c が出す「しきい値の案」を見て決め直す */
@@ -107,12 +113,28 @@ typedef struct {
 void wall_ctrl_set_wall_reference(wall_reference_t reference);
 wall_reference_t wall_ctrl_get_wall_reference(void);
 
+/* 前壁合わせの目標（3 方に壁がある区画の中心にいるときの、左前・右前のセンサの値。ToraNeko の 2026-12-15 の変更から）。
+ * 会場で測った「そのままの値（倍率で割る前）」を入れる（モード7 No.4。sys/venue.c が Flash から読んで入れる）。
+ * is_set が false のあいだは、家の迷路の値（WALL_HOME_CENTER_FRONT_LEFT・RIGHT）を使う */
+typedef struct {
+  bool is_set;        /* 会場で測った値が入っているか */
+  float front_left;   /* 左前のセンサの、そのままの値 */
+  float front_right;  /* 右前のセンサの、そのままの値 */
+} front_reference_t;
+
+void wall_ctrl_set_front_reference(front_reference_t reference);
+front_reference_t wall_ctrl_get_front_reference(void);
+
 /* 4 つの壁センサの値を、壁までの距離 [mm] に直したもの（ctrl/wall_dist.c。区画のまん中で 84mm） */
 float wall_ctrl_get_front_left_mm(void);
 float wall_ctrl_get_left_mm(void);
 float wall_ctrl_get_right_mm(void);
 float wall_ctrl_get_front_right_mm(void);
 float wall_ctrl_get_front_distance_mm(void);  /* 左前と右前の平均 */
+
+/* 前壁合わせで見ている、前の壁までの距離 [mm]。会場で測った目標があるときは、倍率ではなく、その目標で直した値から求める（走行ログに残す） */
+float wall_ctrl_get_align_front_left_mm(void);
+float wall_ctrl_get_align_front_right_mm(void);
 
 /* 横の壁が近すぎるか（探索の横壁合わせ。config/run_params.h の SIDE_*）と、その記録 */
 bool wall_ctrl_is_left_too_close(void);
