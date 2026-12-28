@@ -153,7 +153,11 @@ def solve_contact(K, basis, D_screw, zdofs, F, use_frame):
     """フレームが押す向きだけ受ける条件で解く。use_frame が False ならねじだけで支える"""
     if not use_frame:
         return solve_fixed(K, basis, D_screw, F)
-    active = np.ones(len(zdofs), bool)
+    # はじめの支え: ねじだけで支えて解き、下の面がフレームに食い込む所(下へ動く所)を支えにする。
+    # 全部を支えにして始めるより、くり返しの回数がずっと少なくてすむ(2026-12-28: 全部からだと 10 回以上かかった)
+    u0 = solve_fixed(K, basis, D_screw, F)
+    active = u0[zdofs] < 0
+    print(f'  ねじだけで解いたとき、フレームに食い込む所 {active.sum()}', flush=True)
     for it in range(15):
         D = np.concatenate([D_screw, zdofs[active]])
         u = solve_fixed(K, basis, D, F)
@@ -207,8 +211,11 @@ def main(step, use_frame):
     n, f = ws.wheel_loads(1000)
     n600, f600 = ws.wheel_loads(600)
     scale600 = n600 / n
-    for title, f_in in (('ターンの外の車輪(滑る限界、横の力は内向き)', f),
-                        ('横の力が外向き(悪い場合、t24_wheel_strength.py の足し合わせ)', -f)):
+    patterns = [('ターンの外の車輪(滑る限界、横の力は内向き)', f),
+                ('横の力が外向き(悪い場合、t24_wheel_strength.py の足し合わせ)', -f)]
+    if '--turn-only' in sys.argv:      # 実際のターンの向きだけ解く(形を比べるとき、時間を半分にする)
+        patterns = patterns[:1]
+    for title, f_in in patterns:
         out_z, in_z, axial = bearing_forces(n, f_in)
         print(f'\n{title}、吸引 1,000g: タイヤ 縦 {n:.1f}N・横 {f_in:.1f}N → マウントが受ける力 外の軸受 {out_z:+.0f}N・内の軸受 {in_z:+.0f}N・車軸の向き {axial:+.1f}N'
               f'(600g はこの {scale600:.2f} 倍)', flush=True)
