@@ -1,6 +1,7 @@
 """タイヤ24mm のモーターマウント(t24v15、右)の強さとたわみを、立体の FEM で調べる(2026-12-28、ユーザー「モータマウントの強度は大丈夫?」)。
 使い方(gmsh・scikit-fem・pyamg のある Python で、リポジトリの一番上から):
     python3 docs/calc/t24_mount_fem.py [STEP]   → 数字(ログは mechanical/motor_mount/fem_t24v15/ に残す)
+    --turn-only でターンの向きだけ、--save 名前.npz で図のための網目・応力・動きをファイルに残す
 やり方(ホイールの FEM docs/calc/t24_wheel_fem.py・t24_wheel_detail.py と同じ道具):
   - 形は mechanical/order_t24/02_motor_mount_R_t24v15.step(機体の座標。車軸 (0, y, 12.0)、右、外が -y)
   - 材料はホイールと同じ見方(弾性率 2,650MPa、引っ張り強さ 41MPa で安全率を見る。Temp Resin は 60〜71MPa なので厳しめ)
@@ -202,6 +203,13 @@ def bore_tilt_deg(m, basis, ut):
     return np.degrees(np.arctan2(np.hypot(dz, dx), Y_SEAT_IN - Y_SEAT_OUT)), uz[out_end].mean(), uz[in_end].mean()
 
 
+def option_value(name):
+    """コマンドの「--save 名前」のような指定から、名前を取り出す(無ければ None)"""
+    if name not in sys.argv:
+        return None
+    return sys.argv[sys.argv.index(name) + 1]
+
+
 def main(step, use_frame):
     m, basis, K, D_screw, zdofs, loads = prepare(step)
     cen = m.p[:, m.t].mean(axis=1)
@@ -227,12 +235,21 @@ def main(step, use_frame):
             print(f'  吸引 {suction}g: 最大主応力 {s1.max() * sc:.1f} MPa → 安全率 {fem.STRENGTH_MPA / (s1.max() * sc):.1f}'
                   f'(要素の 99.9% はこれより低い {p999 * sc:.1f} MPa → {fem.STRENGTH_MPA / (p999 * sc):.1f})'
                   f'、車軸の傾き {tilt * sc:.3f}°、軸受の穴の縦の動き 外の端 {uz_out * 1000 * sc:+.1f} µm・内の端 {uz_in * 1000 * sc:+.1f} µm', flush=True)
+        save_path = option_value('--save')
+        if save_path is not None:      # 図を描くために、網目と応力と動きをファイルに残す(1,000g の値)
+            np.savez_compressed(save_path, p=m.p, t=m.t, s1=s1, u=ut[basis.nodal_dofs], scale600=scale600)
         order = np.argsort(-s1)
         for j in order[:8]:
             print(f'  PEAK(1,000g) s1 {s1[j]:.1f} MPa  x {cen[0, j]:.2f}  y {cen[1, j]:.2f}  z {cen[2, j]:.2f}', flush=True)
 
 
 if __name__ == '__main__':
-    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    args = []
+    for i in range(1, len(sys.argv)):
+        if sys.argv[i].startswith('--'):
+            continue
+        if sys.argv[i - 1] == '--save':        # --save のあとの名前は STEP ではない
+            continue
+        args.append(sys.argv[i])
     step = args[0] if args else os.path.join(ROOT, 'mechanical/order_t24/02_motor_mount_R_t24v15.step')
     main(step, '--no-frame' not in sys.argv)
