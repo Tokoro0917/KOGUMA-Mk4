@@ -1,4 +1,8 @@
 """二次スカート(フィルム)の型紙(2026-11-27、ユーザー「ここにデジキーのあおい袋を切って貼る」「外向きに垂らすよ」)。
+t24v4(2026-12-16、ユーザー「2次スカートの切るようのやつ、46*95で作って」): 袋の外を 96 × 49 → 95 × 46mm(前後 ±47.5、横 ±23)にした。
+  真ん中の穴は、一次スカート t24v5(ユーザーが作った、内の穴 72 × 24.4mm・角 R5)の内の穴と同じにした。
+  滑り板の穴はあけない(ユーザー「勝手に切り取るな、当てる部分は、2次スカートのフレーム側に貼る」)。
+  滑り板は袋のフレーム側(上の面)に貼り、袋の上から床に当たる。
 t24v3(2026-11-27、ユーザー「ギアに被っても大丈夫」): 横を ±22 → ±24.5mm に広げた(71T の下まで。タイヤの 0.3mm 手前)。
 t24v2(2026-11-27、ユーザーが前の機体の裏の写真で「こんな感じにつける」): 袋を機体の裏のほぼ全体を覆う大きな 1 枚にした。
   角の丸い長方形(横 ±22mm、前後 ±48mm、角 R8)で、真ん中を一次スカートの枠の内側(75 × 27.4mm)と同じ形に抜き、滑り板(φ5、x ±45)に穴をあける。
@@ -20,28 +24,32 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-VER = 't24v3'
+VER = 't24v4'
 HERE = os.path.dirname(os.path.abspath(__file__))
 X_OUT = 40.0      # 枠の外のふち(skirt_t24.py の t24v3 と同じ)
 Y_OUT = 16.2
 W = 2.5           # 枠の幅
 HANG = 1.0        # t24v1: 外へはみ出させて下へ折る長さ
-FILM_X = 48.0     # t24v2: 袋の前後の端(フレームの端 x ±50 の少し手前)
-FILM_Y = 24.5     # t24v3(ユーザー「ギアに被っても大丈夫」): 袋の横のふち。71T(|y| 22.8〜24.8、下の端は床から 1.35mm)の下まで広げ、
+FILM_X = 47.5     # t24v4(ユーザー): 袋の前後の端(95mm)。t24v2・v3 は 48.0
+FILM_Y = 23.0     # t24v4(ユーザー): 袋の横のふち(46mm)。t24v3 は 24.5
+                  # t24v3(ユーザー「ギアに被っても大丈夫」): 袋の横のふち。71T(|y| 22.8〜24.8、下の端は床から 1.35mm)の下まで広げ、
                   # タイヤ(|y| 24.8 から)の 0.3mm 手前まで。t24v2 は 22.0(71T に当たらない幅)
 CORNER_R = 8.0    # t24v2: 角の丸み(両端を半円にすると、枠の四隅の外に 0.6mm しか残らないので、角の丸い長方形にした)
 SKIDS = [(45.0, 0.0), (-45.0, 0.0)]
 SKID_HOLE_R = 3.0 # 滑り板(φ5)を通す穴
+HOLE_X = 36.0     # t24v4: 真ん中の穴の半分(前後)。一次スカート t24v5 の内の穴(72 × 24.4mm、角 R5)と同じ
+HOLE_Y = 12.2
+HOLE_R = 5.0
 
 
 def film_outline():
     """t24v2 の袋の形(切る線): 角の丸い長方形から、真ん中の四角(枠の内側)と滑り板の穴を抜く"""
     # 角の丸い長方形 = 小さい長方形を CORNER_R だけ丸く太らせる
     outer = box(-FILM_X + CORNER_R, -FILM_Y + CORNER_R, FILM_X - CORNER_R, FILM_Y - CORNER_R).buffer(CORNER_R, 64)
-    inner = box(-X_OUT + W, -Y_OUT + W, X_OUT - W, Y_OUT - W)
+    # 真ん中の穴(t24v4): 一次スカート t24v5 の内の穴と同じ、角の丸い長方形
+    inner = box(-HOLE_X + HOLE_R, -HOLE_Y + HOLE_R, HOLE_X - HOLE_R, HOLE_Y - HOLE_R).buffer(HOLE_R, 64)
     film = outer.difference(inner)
-    for x, y in SKIDS:
-        film = film.difference(Point(x, y).buffer(SKID_HOLE_R, 64))
+    # t24v4: 滑り板の穴はあけない(滑り板は袋のフレーム側に貼る。ユーザー)
     return film
 
 
@@ -58,7 +66,7 @@ def film_outline_t24v1():
 
 
 film = film_outline()
-fold = box(-X_OUT, -Y_OUT, X_OUT, Y_OUT)     # 折る線(枠の外のふち)
+fold = box(-X_OUT, -Y_OUT, X_OUT, Y_OUT)     # 一次スカートの枠の外のふち(貼る位置の目安)
 
 # DXF(切る線だけ)
 doc = ezdxf.new(units=4)
@@ -89,15 +97,18 @@ draw(film.exterior, 'k-', 0.6)
 for hole in film.interiors:
     draw(hole, 'k-', 0.6)
 draw(fold.exterior, 'b--', 0.4)     # 一次スカートの枠の外のふち(ここに枠が来る)
+for x, y in SKIDS:                 # 滑り板を貼る位置(袋のフレーム側。切らない)
+    draw(Point(x, y).buffer(2.5, 64).exterior, '-', 0.4)
+    ax.lines[-1].set_color('0.6')
 ax.text(OX, OY + FILM_X + 4, 'FRONT(前)', ha='center', fontsize=9)
 ax.text(20, 285, f'MK4 t24 二次スカート(Digi-Key の青い袋)型紙 {VER}  1:1', fontsize=11)
 ax.text(20, 278, '「実際のサイズ」(100%)で印刷。下の 50mm の線をものさしで測って確かめる', fontsize=8)
-ax.text(20, 272, '実線: 切る線(外のふち・真ん中の四角・滑り板の丸い穴) / 青い点線: 一次スカートの枠の外のふち(貼る位置の目安)', fontsize=8)
-ax.text(20, 266, f'袋の外 {2 * FILM_X:g} × {2 * FILM_Y:g}mm(角 R{CORNER_R:g})、真ん中の穴 {2 * (X_OUT - W):g} × {2 * (Y_OUT - W):g}mm(枠 t24v3 の内側)、滑り板の穴 φ{2 * SKID_HOLE_R:g}', fontsize=8)
+ax.text(20, 272, '実線: 切る線(外のふち・真ん中の穴) / 青い点線: 一次スカートの枠の外のふち(貼る位置の目安) / 灰色の丸: 滑り板を貼る位置(袋のフレーム側)', fontsize=8)
+ax.text(20, 266, f'袋の外 {2 * FILM_X:g} × {2 * FILM_Y:g}mm(角 R{CORNER_R:g})、真ん中の穴 {2 * HOLE_X:g} × {2 * HOLE_Y:g}mm 角 R{HOLE_R:g}(一次スカート t24v5 の内の穴)。滑り板の穴はあけない', fontsize=8)
 ax.plot([20, 70], [30, 30], 'k-', lw=0.8)
 ax.plot([20, 20], [30, 80], 'k-', lw=0.8)
 ax.text(22, 33, '50 mm', fontsize=8)
 ax.text(22, 75, '50 mm', fontsize=8)
 fig.savefig(os.path.join(HERE, f'film_{VER}_template_A4_1to1.pdf'))
 fig.savefig(os.path.join(HERE, f'film_{VER}_template.png'), dpi=110)
-print(f'袋 {VER}: 外 {2 * FILM_X:g} × {2 * FILM_Y:g}mm、真ん中の穴 {2 * (X_OUT - W):g} × {2 * (Y_OUT - W):g}mm、面積 {film.area:.0f} mm²')
+print(f'袋 {VER}: 外 {2 * FILM_X:g} × {2 * FILM_Y:g}mm、真ん中の穴 {2 * HOLE_X:g} × {2 * HOLE_Y:g}mm 角 R{HOLE_R:g}、面積 {film.area:.0f} mm²、穴の数 {len(film.interiors)}')

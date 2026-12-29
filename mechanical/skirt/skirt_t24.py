@@ -1,4 +1,7 @@
 """タイヤ24mm の機体の一次スカート(2026-11-26、ユーザー「一次スカートを作ろうと」)。
+t24v4(2026-12-16、ユーザー「一次スカートちゃんとした長方形にしてほしい、こちらで改良したいので」): 寸法は t24v3 のまま、
+  きれいな長方形の枠(外の箱 − 内の箱、角は丸めない)にした。t24v3 はフレームの形(三角に分けた面)と重ねて角を丸めた
+  折れ線から作っていたので、STEP の面が細かく分かれ、Fusion で寸法を直しにくかった。t24v4 の STEP は面が 10 枚だけ。
 t24v3(2026-11-27、ユーザー「2.5mm にして」): 枠の幅を 2.0 → 2.5mm にした(外のふちはそのまま)。
 t24v2(2026-11-26、ユーザー「それは吸着できない。ネジの内側に入れて」): 枠の横をマウントのねじの頭より内側に入れた。
   t24v1 は吸引する面(80 × 42.6mm)のふちに沿い、ねじの頭(床から 0.9mm、枠より低い)が囲む面の中に入っていた。
@@ -27,7 +30,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-VER = 't24v3'
+VER = 't24v4'
 HERE = os.path.dirname(os.path.abspath(__file__))
 FRAME_STEP = os.path.join(HERE, '..', 'order_t24', '01_frame_t24v10.step')
 
@@ -46,7 +49,6 @@ SCREW_CLEAR = 0.3
 SKIDS = [(45.0, 0.0), (-45.0, 0.0)]
 SKID_R = 2.5
 SKID_CLEAR = 0.5
-CORNER_R = 1.0            # 外の角の丸み
 
 
 def frame_bottom_outline():
@@ -65,18 +67,19 @@ def frame_bottom_outline():
 
 
 def skirt_outline(carbon):
-    """枠の形(上から見た形、shapely)"""
-    outer = box(-X_OUT, -Y_OUT, X_OUT, Y_OUT).intersection(carbon)
+    """枠の形(上から見た形、shapely)。外の長方形から内の長方形を抜いただけ(t24v4)"""
+    outer = box(-X_OUT, -Y_OUT, X_OUT, Y_OUT)
     inner = box(-X_OUT + W, -Y_OUT + W, X_OUT - W, Y_OUT - W)
     ring = outer.difference(inner)
-    for x, y in SCREWS:      # ねじの頭とは重ならないはず(t24v2 では枠の外)
+    # 枠がフレームのカーボンの上にほぼ全部乗ること。前の端 x 40 の y 12.4〜13.7 で、フレームの窓の角の丸みに
+    # 0.02mm だけかかる(0.02mm²。t24v3 はここをフレームの形で切っていた)。貼るのには困らない
+    off_area = ring.difference(carbon).area
+    print(f'フレームの窓にかかる面積 {off_area:.3f} mm²')
+    assert off_area < 0.1, 'フレームの窓にかかる'
+    for x, y in SCREWS:      # ねじの頭とは重ならないはず(t24v2 から枠の外)
         assert ring.distance(Point(x, y).buffer(SCREW_HEAD_R, 64)) >= SCREW_CLEAR - 1e-6, 'ねじの頭に近すぎる'
-    for x, y in SKIDS:
-        ring = ring.difference(Point(x, y).buffer(SKID_R + SKID_CLEAR, 64))
-    # 外の角を丸める(引っかかりにくく、印刷のはがれも減る)。小さな切れ端は捨てる
-    ring = ring.buffer(-CORNER_R / 2, join_style=1).buffer(CORNER_R / 2, join_style=1)
-    if ring.geom_type == 'MultiPolygon':
-        ring = max(ring.geoms, key=lambda g: g.area)
+    for x, y in SKIDS:       # 滑り板とも重ならないはず(x ±45、枠の外のふちは x ±40)
+        assert ring.distance(Point(x, y).buffer(SKID_R, 64)) >= SKID_CLEAR - 1e-6, '滑り板に近すぎる'
     return ring
 
 
@@ -97,13 +100,20 @@ print(f'枠 {VER}: 面積 {ring.area:.0f} mm²、厚さ {THICK:.2f}mm、体積 {
 inner_area = Polygon(ring.interiors[0]).area
 print(f'囲む面積 {inner_area:.0f} mm²(フレームの吸引する面 80 × 42.6 = 3,408mm²。t24v1 は 3,035mm²)')
 
-# 立体: 機体の座標(枠は z 1.0〜1.85。上にテープ 0.15mm)
-pts = list(ring.exterior.coords)[:-1]
-solid = cq.Workplane('XY').workplane(offset=Z_BOTTOM).polyline(pts).close().extrude(THICK)
-for hole in ring.interiors:
-    h = cq.Workplane('XY').workplane(offset=Z_BOTTOM - 0.1).polyline(list(hole.coords)[:-1]).close().extrude(THICK + 0.2)
-    solid = solid.cut(h)
+# 立体: 機体の座標(枠は z 1.0〜1.85。上にテープ 0.15mm)。
+# 外の長方形と内の長方形を同じ面に描き(内の長方形は穴になる)、そのまま押し出す。箱から箱を抜く(ブール演算)と、
+# STEP の辺に余計な曲線の情報が付くので、押し出しだけで作る(2026-12-16、ユーザー「内側の角も」「作り直して」)
+solid = (cq.Workplane('XY').workplane(offset=Z_BOTTOM)
+         .rect(2 * X_OUT, 2 * Y_OUT)
+         .rect(2 * (X_OUT - W), 2 * (Y_OUT - W))
+         .extrude(THICK))
 assert solid.val().isValid()
+# 角がすべて直角であること: 辺は直線だけで、上の面の角は外 4 つ・内 4 つ
+assert set(e.geomType() for e in solid.edges().vals()) == {'LINE'}
+top_face = solid.faces('>Z').val()
+assert len(top_face.outerWire().Vertices()) == 4 and len(top_face.innerWires()) == 1
+assert len(top_face.innerWires()[0].Vertices()) == 4
+print(f'面の数 {len(solid.faces().vals())}、外 {2 * X_OUT:.1f} × {2 * Y_OUT:.1f}mm、内 {2 * (X_OUT - W):.1f} × {2 * (Y_OUT - W):.1f}mm')
 cq.exporters.export(solid, os.path.join(HERE, f'skirt_{VER}.step'))
 cq.exporters.export(solid, os.path.join(HERE, '..', 'order_t24', f'14_skirt_{VER}.step'))
 # 印刷の向き: フレームに貼る面(上の面)を下にする(裏返して、下の面を z 0 に)

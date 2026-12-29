@@ -241,6 +241,16 @@ def spoke_windows(W):
     return out
 
 
+def inner_windows(W):
+    """内の円板(71T を貼る側)の窓(xz 面の多角形のリスト、車軸が原点、shapely)。t24v11 の案(2026-12-27、ユーザー: 機体から見て内側を肉抜き)。
+    外の面の窓と同じ作り方(spoke_windows)で、半径を in_win_r0〜in_win_r1 に、スポークの向きを in_phase_offset_deg だけずらす"""
+    w = dict(W)
+    w['win_r0'] = W['in_win_r0']
+    w['win_r1'] = W['in_win_r1']
+    w['phase_deg'] = W['phase_deg'] + W['in_phase_offset_deg']
+    return spoke_windows(w)
+
+
 def cap_bottom_round(W):
     """くぼみの底の角(半径 cap_r、y cap_y1)を埋める丸み。
     角の四角の輪(半径 cap_r - rad〜cap_r、y cap_y1 - rad〜cap_y1)から、断面が円の輪(トーラス)を引いて作る"""
@@ -261,6 +271,14 @@ def build_t24v10(W):
     for p in spoke_windows(W):
         pts = [(AX[0] + u, AX[1] + v) for u, v in p.exterior.coords]
         body = body.cut(cq_arcs.prism_xz(pts, y0, y1))
+    # 内の円板の窓(in_win が True のとき、t24v11 の案)。71T を貼る面から、内の円板の一番厚い所(ハブの側)+ 少しまで抜く。
+    # 窓の奥は箱の中の空きなので、深く抜いても形は同じ(窓の外の端 in_win_r1 は、外の輪の角の丸みの始まりより内)
+    if W.get('in_win'):
+        y0_in = W['y_glue'] - W['web_t_hub'] - 0.05
+        y1_in = W['y_glue'] + 0.1
+        for p in inner_windows(W):
+            pts = [(AX[0] + u, AX[1] + v) for u, v in p.exterior.coords]
+            body = body.cut(cq_arcs.prism_xz(pts, y0_in, y1_in))
     # 71T の芯出しの段と、軸受の内輪に当たる段(角は丸めない: 71T の穴と軸受がここに当たる)
     body = body.union(ycyl(W['boss_r'], W['y_glue'], W['boss_y1']))
     body = body.union(ycyl(W['spacer_r'], W['boss_y1'], W['spacer_y1']))
